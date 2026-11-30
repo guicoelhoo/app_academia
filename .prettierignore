@@ -1,0 +1,7 @@
+/legacy/
+.next/
+node_modules/
+package-lock.json
+docs/
+PROMPT-CLAUDE-CODE-WEB.md
+AGENTS.md
