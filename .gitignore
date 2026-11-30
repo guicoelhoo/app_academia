@@ -49,3 +49,9 @@ next-env.d.ts
 
 # folha de teste da marca (gerada)
 /brand/preview.html
+
+# dados pessoais: ficam só na máquina (ver docs/PLANO.md)
+/private/
+/legacy/
+/docs/CONTEXTO-PROJETO-TREINO.md
+/PROMPT-CLAUDE-CODE-WEB.md

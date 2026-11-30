@@ -328,3 +328,14 @@ Cada fase vira commits pequenos numa branch, com um PR para a `main`.
 - **A. Check-in de domingo:** fica como diário semanal (3 perguntas e resumo em números) ou sai de vez?
 - **B. Testes de RLS:** rodo contra o Supabase na nuvem com dois usuários de teste descartáveis, ou você prefere instalar o Docker Desktop para ter um Supabase local?
 - **C. Ficha em Word:** o gerador do `.docx` entra no site como um botão "Baixar ficha para imprimir" mais tarde, ou fica só no legado?
+
+## Dados pessoais fora do Git (decidido em 30/11/2026)
+
+O repositório pode ficar público, então nada com dado pessoal entra no Git:
+
+- `docs/CONTEXTO-PROJETO-TREINO.md`, `PROMPT-CLAUDE-CODE-WEB.md` e `legacy/` ficam só na máquina, listados no `.gitignore`.
+- O gerador do programa separa as **fichas** (exercícios, séries e descansos, sem dado pessoal, versionadas) do
+  **perfil do atleta** (nome, peso, observações), lido de `private/` (fora do Git).
+- O seed final com dados do Guilherme é gerado em `private/` e gravado no Supabase pelo script. Testes usam uma
+  fixture anonimizada.
+- E-mails de usuários só existem no Supabase e em `.env.local`.
