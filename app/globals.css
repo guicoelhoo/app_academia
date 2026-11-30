@@ -1,0 +1,68 @@
+@import "tailwindcss";
+
+/* Design system (docs/CONTEXTO-PROJETO-TREINO.md, seção 7). Só modo escuro. */
+:root {
+  --bg: #0a0a0a;
+  --card: #18181b;
+  --card-2: #1f1f23;
+  --card-3: #27272a;
+  --line: rgb(255 255 255 / 0.06);
+  --line-2: rgb(255 255 255 / 0.1);
+  --ink: #fafafa;
+  --ink-2: #d4d4d8;
+  --mute: #9ca3af;
+  --dim: #52525b;
+  --acc: #ff5722;
+  --acc-2: #ff7a4d;
+  --acc-soft: rgb(255 87 34 / 0.16);
+  --radius: 20px;
+  --radius-poster: 30px;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-card-2: var(--card-2);
+  --color-card-3: var(--card-3);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-mute: var(--mute);
+  --color-dim: var(--dim);
+  --color-acc: var(--acc);
+  --color-acc-2: var(--acc-2);
+  --color-acc-soft: var(--acc-soft);
+  --radius-card: var(--radius);
+  --radius-poster: var(--radius-poster);
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html {
+  background: var(--bg);
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

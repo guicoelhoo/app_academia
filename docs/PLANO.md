@@ -1,0 +1,330 @@
+# Plano do site (seção 9 do prompt)
+
+Status: **aguardando aprovação**. Nenhum código escrito ainda.
+
+## Decisões já tomadas (respostas de 30/11/2026)
+
+| Tema | Decisão |
+|---|---|
+| Prazo | Sem prazo. Projeto de estudo e de uso. O Guilherme usa o app antigo enquanto isso. |
+| Repositório | `github.com/guicoelhoo/app_academia`, clonado em `C:\Users\coelh\projetos\app_academia` |
+| Custos | Tudo no plano gratuito: Supabase Free e Vercel Hobby |
+| Usuários | Foco no Guilherme (usuário `guicoelhoo`; e-mail guardado fora do repositório). A Larissa entra depois. |
+| Técnico | **Sai a voz do técnico.** Sem `coachReply`, sem `coachLine` e sem "volte ao chat". O app registra e mostra os dados. |
+| Treino perdido | Só um treino recuperado por dia (corrige um bug do legado) |
+| Autorregulação | Uma regra só: 3 "Brutal" seguidos dão −10% na carga sugerida e 3 "Fácil" seguidos dão +5%. A regra dos 2,5 kg sai junto com o check-in do técnico. |
+| Deload | Validado pelo total de séries da semana, entre 50 e 60%. Hoje dá 57%. |
+| Programa | Fica como está (`legacy/program2.json`) |
+| Nome | Uma palavra, com impacto. As propostas vêm da skill de logo. |
+| Plugins | `unslop` e `logo-design` instalados com escopo local nesta pasta |
+| Testes de RLS (B) | Supabase local com Docker Desktop, instalado pelo usuário. Os testes nunca tocam o banco de produção. |
+| Ficha em Word (C) | Entra depois, como botão "Baixar ficha para imprimir" (fase 2 do produto) |
+| Check-in (A) | Sem resposta ainda. Por padrão vira diário semanal com resumo em números. |
+| Plano aprovado | 30/11/2026 |
+
+### Como as regras do técnico ficam sem o técnico
+Elas continuam como **funções do app**, com texto neutro e informativo:
+
+- **Autorregulação:** a carga sugerida aparece como placeholder em cada série, com um aviso curto, por exemplo "Carga sugerida −10%: os 3 últimos treinos foram marcados como Brutal".
+- **Séries puladas:** na primeira tentativa de finalizar aparece "Ficaram 4 séries sem marcar. Quer anotar o motivo?". Na segunda, o treino conclui.
+- **Dor:** se o último treino marcou dor, aparece um lembrete para trocar o movimento por uma variação sem dor. Se passar de uma semana, a orientação é procurar um fisioterapeuta.
+- **Dor muscular ≥ 8:** aviso para baixar 1 ponto de RPE e cortar a última série.
+- **Recorde automático, ofensiva, recuperar treino perdido e deload:** sem mudança.
+- **Check-in de domingo:** vira um **diário semanal** com as 3 perguntas e um resumo automático em números (treinos feitos, sono, proteína, recordes), sem frase de técnico. *Ver a pergunta A no fim.*
+
+---
+
+## 1. Multiusuário desde já
+
+- **Nada no código sabe quem é o Guilherme.** Nome, metas, fichas, calendário, macros e refeições vêm de duas fontes:
+  - a linha do usuário em `programs`, com o JSON do programa;
+  - a linha dele em `profiles`.
+- O PROGRAM tem um **schema Zod único** (`src/domain/program/schema.ts`). Ele valida o seed do Guilherme e, no futuro, o da Larissa.
+- O shell do app carrega `profile` e `activeProgram` uma vez e os guarda no Zustand e no Dexie. As telas recebem o programa por parâmetro e nunca o importam como constante.
+- **Sem programa (Larissa nesta fase):**
+  - o layout detecta `activeProgram === null` e mostra um `EmptyState` de tela inteira: "Seu programa está sendo preparado", com avatar, nome e botão de sair;
+  - a navegação mostra só Perfil;
+  - nenhuma consulta de treino roda, então não há erro possível;
+  - a RLS garante que ela não lê nada do Guilherme, mesmo que o front tente.
+- **Login por e-mail ou por usuário.**
+  - O campo aceita o e-mail ou o nome de usuário (ex.: `guicoelhoo`).
+  - Quando não há "@", uma server action busca o e-mail pelo `profiles.username` com a service role e faz o `signInWithPassword` **no servidor**.
+  - O e-mail nunca volta ao navegador, então ninguém descobre e-mails testando nomes de usuário.
+  - O erro é sempre o mesmo genérico: "Usuário ou senha incorretos".
+- **Cadastro do programa da Larissa (preparado, não implementado):** `scripts/seed-program.ts <email> <arquivo.json>` valida com o mesmo Zod e grava em `programs`.
+
+## 2. Stack final
+
+| Camada | Escolha | Versão verificada em 30/11 |
+|---|---|---|
+| Framework | Next.js com App Router e TypeScript strict | 16.4.x |
+| Estilo | Tailwind CSS v4 com tokens em CSS vars (`--bg`, `--card`, `--acc`…). Sem kit de UI. | — |
+| Auth e dados | Supabase (Postgres, Auth e Storage) com `@supabase/ssr` | ssr 0.12 |
+| Estado | Zustand | — |
+| Offline | Dexie (IndexedDB) e fila de sincronização própria | — |
+| PWA | Serwist (`@serwist/next`) | 9.6 |
+| Validação | Zod | — |
+| Gráficos | SVG próprio, portado de `lineSVG`, `bodySVG` e `ProgressRing` do legado | — |
+| Testes | Vitest para o domínio, Playwright para os fluxos e testes de RLS contra o Supabase | — |
+| Qualidade | ESLint, Prettier, `tsc --noEmit` e hook de pre-commit (lefthook) | — |
+
+### Contra-argumentos e riscos
+1. **Offline com App Router.**
+   - Server Components buscam dados no servidor, e isso quebra sem sinal.
+   - Por isso as telas logadas são **client components** que leem do Dexie. O servidor só cuida de sessão, login e do shell da página.
+   - É a decisão mais importante do projeto. Sem ela, o offline não funciona.
+2. **Next 16 e Serwist.**
+   - O Next 16 renomeou `middleware.ts` para `proxy.ts` e usa Turbopack por padrão.
+   - O `@serwist/next` historicamente pedia webpack.
+   - Na fase 1 valido a combinação. Se não funcionar, o build de produção usa `next build --webpack`. Isso não muda nada para o usuário.
+3. **Sem Docker nesta máquina, sem Supabase local.**
+   - Migrações vão direto para o projeto na nuvem, pelo `npx supabase` ou pelo conector.
+   - Os testes de RLS rodam contra a nuvem com **dois usuários de teste descartáveis** (`rls-a@example.test` e `rls-b@example.test`), criados e apagados pelo próprio teste.
+   - Alternativa: instalar o Docker Desktop e ter tudo local. *Ver a pergunta B.*
+4. **Supabase Free pausa após ~7 dias sem uso.**
+   - Um cron diário da Vercel (o Hobby permite 1 por dia) chama `/api/keepalive`, que faz um `select 1`.
+   - Também documento como reativar pelo painel.
+5. **iOS e o cronômetro com a tela bloqueada.**
+   - O tempo é calculado a partir do horário de término, então continua certo ao desbloquear.
+   - Alerta sonoro com a tela bloqueada só com Web Push, que fica para a fase 2.
+
+## 3. Árvore de pastas
+
+```
+app_academia/
+├─ app/
+│  ├─ (auth)/login/page.tsx            # login e "esqueci minha senha"
+│  ├─ (auth)/redefinir-senha/page.tsx
+│  ├─ (app)/layout.tsx                 # shell: nav, sync, guarda de "sem programa"
+│  ├─ (app)/page.tsx                   # Início
+│  ├─ (app)/treinos/page.tsx
+│  ├─ (app)/treinos/[dia]/page.tsx     # Execução em tela cheia
+│  ├─ (app)/progresso/page.tsx
+│  ├─ (app)/nutricao/page.tsx
+│  ├─ (app)/perfil/page.tsx
+│  ├─ (app)/perfil/configuracoes/page.tsx   # inclui importar o legado
+│  ├─ auth/callback/route.ts
+│  ├─ api/keepalive/route.ts
+│  ├─ manifest.ts
+│  └─ sw.ts                            # service worker do Serwist
+├─ proxy.ts                            # protege rotas e renova a sessão
+├─ src/
+│  ├─ domain/                          # TypeScript puro, sem React e sem Supabase
+│  │  ├─ dates.ts  program/  progress.ts  autoreg.ts  streak.ts
+│  │  ├─ makeup.ts  volume.ts  nutrition.ts  prs.ts  weekly-summary.ts
+│  │  └─ legacy-import.ts
+│  ├─ components/                      # AppHeader, WeeklyCalendar, ProgressRing, WorkoutCard,
+│  │                                   # StatCard, FloatingBottomNav, Fab, BottomSheet, RestTimer,
+│  │                                   # EmptyState, charts/ (LineChart, BodyMap, Donut, Heatmap)
+│  ├─ screens/                         # composição de cada tela
+│  ├─ store/                           # Zustand (ui, sessão ativa, cronômetro)
+│  ├─ offline/                         # db.ts (Dexie), outbox.ts, sync.ts, conflict.ts
+│  ├─ lib/supabase/                    # client.ts, server.ts, admin.ts (só servidor), types.ts (gerado)
+│  └─ lib/today.ts                     # "hoje" forçável em dev (?dia=)
+├─ supabase/
+│  ├─ migrations/                      # SQL versionado
+│  └─ seed/guilherme.program.json      # gerado por script, nunca à mão
+├─ scripts/
+│  ├─ program/guilherme.ts             # porte de build_program.py + enrich.py, com asserts
+│  ├─ build-seed.ts                    # gera e valida o JSON do seed
+│  ├─ create-users.ts                  # service role, roda só local
+│  └─ seed-program.ts                  # <email> <arquivo.json> (Larissa no futuro)
+├─ tests/  e2e/  rls/
+├─ public/brand/                       # saída da skill de logo
+├─ docs/                               # CONTEXTO, PLANO, MARCA, OPERACAO (reativar o Supabase etc.)
+└─ legacy/                             # referência, intocado
+```
+
+## 4. Schema SQL e RLS
+
+Regras gerais:
+- Toda tabela tem `user_id uuid not null references auth.users on delete cascade` e `updated_at timestamptz` (atualizado por trigger).
+- As tabelas sincronizadas também têm `deleted_at timestamptz`. É soft delete, para a exclusão também chegar aos outros aparelhos.
+- Os IDs são `uuid` **gerados no cliente**, o que permite criar registros offline.
+
+```sql
+-- perfil (1:1 com auth.users, criado por trigger no signup administrativo)
+create table profiles (
+  id uuid primary key references auth.users on delete cascade,
+  name text not null, username text unique not null check (username ~ '^[a-z0-9._]{3,30}$'),
+  avatar_path text, updated_at timestamptz not null default now()
+);
+
+-- programa: o JSON imutável do bloco. O usuário só lê; quem grava é o script (service role).
+create table programs (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users on delete cascade,
+  data jsonb not null,                 -- PROGRAM validado por Zod
+  schema_version int not null default 1,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create unique index on programs (user_id) where is_active;
+
+-- estado mutável do bloco: data de início, recuperação de treino e checklist pré-bloco
+create table program_state (
+  program_id uuid primary key references programs on delete cascade,
+  user_id uuid not null references auth.users on delete cascade,
+  start_date date not null,
+  makeup jsonb,                        -- { date, dayIndex } | null
+  prep jsonb not null default '{}',
+  updated_at timestamptz not null default now()
+);
+
+create table workout_sessions (
+  id uuid primary key, user_id uuid not null references auth.users on delete cascade,
+  program_id uuid not null references programs on delete cascade,
+  day_index smallint not null check (day_index between 0 and 27),
+  checked jsonb not null default '{}', -- { "ua1-1": true, "w0": true, ... } (mesmas chaves do legado)
+  weights jsonb not null default '{}', -- { "ua1-1": "55" }
+  feel text check (feel in ('easy','right','brutal')),
+  notes text, pain boolean not null default false, skip_ack boolean not null default false,
+  done_on date, started_at timestamptz, finished_at timestamptz,
+  updated_at timestamptz not null default now(), deleted_at timestamptz,
+  unique (program_id, day_index)
+);
+
+create table daily_logs (
+  id uuid primary key, user_id uuid not null references auth.users on delete cascade,
+  date date not null, slept_well boolean, protein_hit boolean,
+  water_cups smallint check (water_cups between 0 and 30),
+  soreness smallint check (soreness between 1 and 10),
+  steps int check (steps between 0 and 100000),
+  updated_at timestamptz not null default now(), deleted_at timestamptz,
+  unique (user_id, date)
+);
+
+create table meals (                   -- refeição planejada marcada ou alimento extra
+  id uuid primary key, user_id uuid not null references auth.users on delete cascade,
+  date date not null, slot text,       -- 'cafe'|'almoco'|... (id vindo do programa) ou null se extra
+  option_index smallint,               -- 0..2 para refeição planejada
+  name text, kcal numeric, p numeric, c numeric, g numeric,   -- preenchidos para extra
+  updated_at timestamptz not null default now(), deleted_at timestamptz
+);
+create unique index on meals (user_id, date, slot) where slot is not null and deleted_at is null;
+
+create table body_weights (id uuid primary key, user_id uuid not null references auth.users on delete cascade,
+  date date not null, kg numeric(5,2) not null check (kg between 30 and 250),
+  updated_at timestamptz not null default now(), deleted_at timestamptz, unique (user_id, date));
+
+create table prs (id uuid primary key, user_id uuid not null references auth.users on delete cascade,
+  key text not null, weight_kg numeric(6,2) not null, reps smallint, date date not null, note text,
+  updated_at timestamptz not null default now(), deleted_at timestamptz, unique (user_id, key));
+
+create table wins (id uuid primary key, user_id uuid not null references auth.users on delete cascade,
+  date date not null, text text not null check (length(text) <= 280),
+  updated_at timestamptz not null default now(), deleted_at timestamptz);
+
+create table checkins (id uuid primary key, user_id uuid not null references auth.users on delete cascade,
+  program_id uuid not null references programs on delete cascade, week smallint not null check (week between 0 and 3),
+  worked text, off text, adjust text, summary jsonb,   -- resumo em números, sem texto de técnico
+  date date not null, updated_at timestamptz not null default now(), deleted_at timestamptz,
+  unique (program_id, week));
+```
+
+Índices: `(user_id, date)` em `daily_logs`, `meals`, `body_weights`, `wins` e `checkins`, e `(user_id, updated_at)` em todas as tabelas sincronizadas, para o *pull* incremental.
+
+**RLS:** habilitada em todas as tabelas. O padrão abaixo vale para cada tabela sincronizada:
+```sql
+alter table workout_sessions enable row level security;
+create policy "own_select" on workout_sessions for select to authenticated using ((select auth.uid()) = user_id);
+create policy "own_insert" on workout_sessions for insert to authenticated with check ((select auth.uid()) = user_id);
+create policy "own_update" on workout_sessions for update to authenticated
+  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "own_delete" on workout_sessions for delete to authenticated using ((select auth.uid()) = user_id);
+```
+
+Exceções:
+- **`programs`:** só `select` próprio. Não há política de escrita, então só a service role grava.
+- **`workout_sessions` e `checkins`:** o `with check` também confere que o `program_id` pertence ao usuário.
+- **`profiles`:** `select` e `update` do próprio `id`. Um trigger impede alterar `username`.
+- **Storage:** bucket privado `avatars`, com o caminho `{uid}/avatar.jpg`. As políticas comparam `(storage.foldername(name))[1] = auth.uid()::text`.
+
+**Auth:**
+- `enable_signup = false`, só e-mail e senha.
+- Site URL e redirect URLs para produção, previews (curinga no padrão de URL de preview da Vercel, confirmado na fase 1) e `localhost`.
+
+## 5. Mapeamento legado → novo
+
+| Legado (`app.html`) | Novo |
+|---|---|
+| `isoOf`, `parseISO`, `addDays`, `diffDays`, `fmt*`, `sunOf`, `pdow`, `num`, `nf`, `short` | `src/domain/dates.ts`, `src/domain/format.ts` |
+| `today()` com `?dia=` | `src/lib/today.ts`: `?dia=` só fora de produção |
+| `blank`, `load`, `save`, `flush`, `adopt` | `src/offline/` com Dexie, outbox e sync por registro |
+| `start`, `idxOf`, `dateOf`, `codeAt`, `weekOf` | `src/domain/program/calendar.ts` |
+| `exList`, `setKeys`, `keysOf`, `repsN`, `groupsOf`, `restSec` | `src/domain/program/sessions.ts` |
+| `progressOf` | `src/domain/progress.ts` |
+| `lastWeight`, `trend` | `src/domain/autoreg.ts`: sugestão −10%/+5% arredondada a 0,5 kg |
+| `sessVolume`, `prevVolume` | `src/domain/volume.ts` |
+| `doneList`, `missedIn`, `activeIdx` e o `makeup` | `src/domain/makeup.ts`, já com a correção de um por dia |
+| `streak` | `src/domain/streak.ts` |
+| `mealsOf`, `proteinHit` | `src/domain/nutrition.ts` |
+| `prBest`, `autoPR` | `src/domain/prs.ts` (decisão pura) e o toast no componente |
+| `coachLine` | **Removido.** Os avisos de séries puladas e dor viram `src/domain/alerts.ts`, com texto neutro. |
+| `coachReply` | **Removido.** Entra `src/domain/weekly-summary.ts`, que só gera números. |
+| `FloatingBottomNav`, `AppHeader`, `WeeklyCalendar`, `ProgressRing`, `WorkoutCard`, `StatCard`, `ck` | `src/components/*` |
+| `lineSVG`, `ghostWave`, `ghostBars`, `bodySVG`, `donut` | `src/components/charts/*` |
+| `heroCard`, `ringsFor`, `Inicio` | `screens/Inicio` |
+| `Treinos` | `screens/Treinos` |
+| `Execucao`, `finishSheet`, `startRest`/`restTick` | `screens/Execucao` e `components/RestTimer` |
+| `Progresso`, `bwCard`, `winsCard`, `checkinsHist` | `screens/Progresso` |
+| `Nutricao`, `mealSheet` | `screens/Nutricao` |
+| `Perfil`, `settingsSheet`, `editProf`, reset em 3 passos | `screens/Perfil` e `/perfil/configuracoes` |
+| `fabSheet`, `inputSheet` | `components/Fab` e `components/BottomSheet` |
+| avatar em dataURL | upload redimensionado para 192 px no Supabase Storage |
+| `build_program.py` + `enrich.py` | `scripts/program/guilherme.ts` com os asserts (≤ 75 min, deload semanal de 50 a 60%, sem dois CNS altos seguidos) |
+| `build_app.py` | Deixa de existir: o programa vem do banco |
+| `build_docx.js` | Fica em `legacy/`. Vira o item opcional C. |
+| `localStorage['treino-gcg-4s-v1']` | `src/domain/legacy-import.ts`: JSON → linhas, com prévia em Configurações |
+
+**Testes de paridade:** os testes do domínio usam o mesmo `program2.json` e cenários das datas da seção 10 do contexto (29/11, 30/11, 03/12, 06/12, 21/12 e 05/01). Eles conferem que o novo calcula o mesmo que o legado para ofensiva, faltas, sugestão de carga, volume e macros.
+
+## 6. Offline-first
+
+1. **Instalação:** o Serwist faz precache do shell (HTML, JS, CSS, fonte Inter self-hosted e ícones).
+2. **Após o login:** o app puxa tudo do usuário para o Dexie: programa, estado e registros do bloco.
+3. **Leitura:** as telas leem **sempre do Dexie**, com `useLiveQuery`. A rede nunca bloqueia a tela.
+4. **Escrita:**
+   - marcar série, digitar carga ou finalizar grava no Dexie com `updated_at = agora`;
+   - em seguida enfileira um `upsert` no **outbox**, agrupando por registro para não enviar 30 escritas por série.
+5. **Sync:**
+   - roda ao voltar a conexão (`online`), ao voltar para o app (`visibilitychange`) e a cada 30 s com o app aberto;
+   - **push:** envia o outbox em lote;
+   - **pull:** busca `updated_at > ultimoPull`;
+   - **conflito:** vence o `updated_at` mais recente, comparado por registro.
+6. **Indicador na nav:** "Sincronizado", "Salvo no aparelho" ou "Sincronizando…".
+7. **Sessão expirada offline:** os dados continuam visíveis e gravando. O login só é pedido quando houver rede e o refresh token falhar.
+
+## 7. Fases e critério de pronto
+
+| # | Fase | Pronto quando |
+|---|---|---|
+| 1 | **Setup e identidade.** Next, lint, CI básico, projeto Supabase Free, projeto Vercel conectado ao repositório e skill de logo até o checkpoint com 3 nomes/direções. | `main` publica na Vercel. Preview por PR funcionando. Você escolheu nome e logo, e o kit está em `public/brand` validado pelos scripts da skill. |
+| 2 | **Domínio e testes.** Porte das funções puras e do gerador do programa. | Vitest verde, com paridade nos cenários de data. Asserts do programa passando. Seed gerado e validado pelo Zod. |
+| 3 | **Auth, schema e RLS.** | Migrações aplicadas. Guilherme loga por e-mail e por `guicoelhoo`. Cadastro público fechado. Testes de RLS provam que A não lê nem escreve dados de B. "Esqueci minha senha" funciona. Usuário sem programa vê o estado vazio. |
+| 4 | **Design system e componentes.** | Tokens e os 10 componentes numa página `/dev/componentes` (fora de produção). Screenshots em 390 px. |
+| 5 | **Telas, uma por vez:** Início → Treinos → Execução → Progresso → Nutrição → Perfil. | Para cada tela: mesmo comportamento do legado e screenshot em 390 px antes e depois do `/unslop`. Playwright cobre o fluxo login → iniciar → marcar → finalizar → ver no Progresso. |
+| 6 | **Offline e PWA.** | Instalado no iPhone, em modo avião, dá para executar e finalizar o treino. Ao voltar a rede, os dados aparecem no Supabase. Lighthouse PWA sem erros. |
+| 7 | **Importação do legado.** | Colar o JSON do app antigo mostra a prévia (X treinos, Y pesos…) e grava. Um teste cobre um JSON real anonimizado. |
+| 8 | **Produção.** | Domínio `*.vercel.app` ativo, cabeçalhos de segurança, cron de keepalive, `docs/OPERACAO.md` (reativar o Supabase, criar usuário, cadastrar programa) e o Guilherme usando. |
+
+Cada fase vira commits pequenos numa branch, com um PR para a `main`.
+
+## 8. O que preciso de você (na fase 1)
+
+1. **GitHub:** permissão para dar push no `guicoelhoo/app_academia`. Se o `git push` daqui pedir login, você entra pelo navegador uma vez.
+2. **Supabase:**
+   - criar uma conta gratuita em supabase.com (pode ser com o GitHub);
+   - depois, autorizar o conector do Supabase nesta sessão;
+   - com isso eu crio o projeto `app-academia` no plano Free, na região São Paulo (`sa-east-1`), e mostro o custo zero antes de confirmar.
+3. **Vercel:** importar o repositório no painel (é um clique) ou me autorizar a fazer pelo conector. Também cadastrar as variáveis de ambiente: passo os nomes, e os valores você copia do Supabase.
+4. **Senha do Guilherme:**
+   - você mesmo define pelo "Esqueci minha senha" depois que eu criar o usuário;
+   - eu não vejo nem digito senha.
+5. **Escolher o nome e o logo** no checkpoint da skill.
+
+## Perguntas em aberto
+
+- **A. Check-in de domingo:** fica como diário semanal (3 perguntas e resumo em números) ou sai de vez?
+- **B. Testes de RLS:** rodo contra o Supabase na nuvem com dois usuários de teste descartáveis, ou você prefere instalar o Docker Desktop para ter um Supabase local?
+- **C. Ficha em Word:** o gerador do `.docx` entra no site como um botão "Baixar ficha para imprimir" mais tarde, ou fica só no legado?
