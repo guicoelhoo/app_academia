@@ -8,10 +8,12 @@ const inter = Inter({
   weight: ["400", "500", "600", "700", "800", "900"],
 });
 
-// Nome provisório: o definitivo sai da etapa de identidade (logo-design).
 export const metadata: Metadata = {
-  title: "App Academia",
-  description: "Treinos, cargas, nutrição e recuperação num só lugar.",
+  title: { default: "Brasa", template: "%s · Brasa" },
+  description: "Treinos, cargas e nutrição.",
+  applicationName: "Brasa",
+  appleWebApp: { capable: true, title: "Brasa", statusBarStyle: "black-translucent" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {

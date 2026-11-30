@@ -1,4 +1,4 @@
-# app_academia
+# Brasa (app_academia)
 
 Site de treino pessoal: Next.js + Supabase + Vercel, instalável como PWA e com uso offline.
 
