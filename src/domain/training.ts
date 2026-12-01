@@ -144,6 +144,29 @@ export function makeupOptions(
   return missedIn(program, sessions, weekOf(todayIdx), todayIdx);
 }
 
+/**
+ * Treinos que dá para fazer hoje no lugar do que está ativo (troca), em qualquer dia do bloco:
+ * os da semana ainda não feitos, os que ficaram para trás e os dos próximos dias. Se hoje já tem
+ * uma troca, o treino do próprio dia aparece para voltar a ele. Um treino por dia: depois de
+ * concluir qualquer um hoje, não há mais opções.
+ */
+export function swapOptions(
+  program: Program,
+  sessions: Sessions,
+  todayIdx: number,
+  today: string,
+  makeup: Makeup,
+): number[] {
+  if (todayIdx < 0 || todayIdx >= BLOCK_DAYS) return [];
+  if (Object.values(sessions).some((s) => s?.doneOn === today)) return [];
+  const active = activeIndex(todayIdx, today, makeup);
+  const w = weekOf(todayIdx);
+  const out: number[] = [];
+  for (let i = w * 7; i < Math.min(BLOCK_DAYS, w * 7 + 7); i++)
+    if (i !== active && codeAt(program, i) && !sessions[i]?.doneOn) out.push(i);
+  return out;
+}
+
 // ---------- ofensiva ----------
 /** Dias de treino programados e concluídos em sequência. Descanso, Extra e o dia de hoje ainda não feito não quebram. */
 export function streak(program: Program, sessions: Sessions, todayIdx: number) {

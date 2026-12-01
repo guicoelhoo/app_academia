@@ -5,15 +5,16 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { codeAt } from "@/domain/program/calendar";
 import { fmt, nf, parseNumber } from "@/domain/format";
-import { makeupOptions } from "@/domain/training";
+import { makeupOptions, swapOptions } from "@/domain/training";
 import type { Training } from "@/store/useTraining";
 import { BottomSheet } from "./BottomSheet";
 import { Fab } from "./Fab";
+import { SwapList } from "./SwapList";
 import { toast } from "./Toast";
 import { Icon, type IconName } from "./ui/Icon";
 import { Button } from "./ui/primitives";
 
-type Mode = null | "menu" | "steps" | "weight" | "win";
+type Mode = null | "menu" | "steps" | "weight" | "win" | "swap";
 
 export function QuickActions({ t }: { t: Training }) {
   const [mode, setMode] = useState<Mode>(null);
@@ -23,6 +24,7 @@ export function QuickActions({ t }: { t: Training }) {
     steps: "Passos de hoje",
     weight: "Peso de hoje",
     win: "Nova vitória",
+    swap: "Fazer outro treino hoje",
   };
   return (
     <>
@@ -32,6 +34,7 @@ export function QuickActions({ t }: { t: Training }) {
         {mode === "steps" ? <StepsForm t={t} date={t.today} onDone={close} /> : null}
         {mode === "weight" ? <WeightForm t={t} onDone={close} /> : null}
         {mode === "win" ? <WinForm t={t} onDone={close} /> : null}
+        {mode === "swap" ? <SwapList t={t} onPick={close} /> : null}
       </BottomSheet>
     </>
   );
@@ -97,6 +100,14 @@ function Menu({ t, go, close }: { t: Training; go: (m: Mode) => void; close: () 
             close();
             router.push(`/treino/${missed[0]}`);
           }}
+        />
+      ) : null}
+      {swapOptions(program, logs.sessions, todayIdx, today, logs.makeup).length ? (
+        <Action
+          icon="dumb"
+          title="Outro treino hoje"
+          sub="Trocar pelo de outro dia da semana"
+          onClick={() => go("swap")}
         />
       ) : null}
       <Action
