@@ -3,6 +3,7 @@
 // (IndexedDB) para abrir sem internet, e enviados ao Supabase por uma fila que também fica no
 // aparelho. Cada mudança aparece na hora e é enviada em seguida, agrupada por registro.
 import { create } from "zustand";
+import type { BodyScan } from "@/domain/bodyScan";
 import type { Feel, Makeup, PrRecord, SessionLog, Sessions } from "@/domain/types";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { dropDevice, readDevice, writeDevice } from "@/offline/device";
@@ -53,6 +54,8 @@ type LogState = {
   prs: Record<string, PrRecord>;
   wins: Win[];
   checkins: Record<number, Checkin>;
+  /** Bioimpedância por data. */
+  scans: Record<string, BodyScan>;
   sync: SyncStatus;
 
   load: (userId: string, programId: string, fallbackStart: string) => Promise<void>;
@@ -65,6 +68,8 @@ type LogState = {
   setPr: (key: string, rec: PrRecord) => void;
   addWin: (date: string, text: string) => void;
   saveCheckin: (week: number, c: Checkin) => void;
+  saveScan: (scan: BodyScan) => void;
+  removeScan: (date: string) => void;
   setMakeup: (m: Makeup) => void;
   setPrep: (key: string, on: boolean) => void;
 };
@@ -81,6 +86,7 @@ const BLANK = {
   prs: {},
   wins: [],
   checkins: {},
+  scans: {},
   sync: "synced",
 } satisfies Partial<LogState>;
 
@@ -97,6 +103,7 @@ const DATA_KEYS = [
   "prs",
   "wins",
   "checkins",
+  "scans",
 ] as const;
 type LogData = Pick<LogState, (typeof DATA_KEYS)[number]> & { programId: string };
 
@@ -260,7 +267,14 @@ export const useLogs = create<LogState>((set, get) => ({
       ]);
       if (outbox && !pending.size) for (const [k, j] of Object.entries(outbox)) pending.set(k, j);
       if (snap && snap.programId === programId)
-        set({ ...snap, ready: true, userId, programId, sync: pending.size ? "local" : "synced" });
+        set({
+          ...BLANK,
+          ...snap,
+          ready: true,
+          userId,
+          programId,
+          sync: pending.size ? "local" : "synced",
+        });
       else set({ userId, programId });
     }
     await syncNow();
@@ -405,6 +419,38 @@ export const useLogs = create<LogState>((set, get) => ({
     );
   },
 
+  saveScan(scan) {
+    set({ scans: { ...get().scans, [scan.date]: scan } });
+    enqueue(
+      `scan:${scan.date}`,
+      {
+        table: "body_scans",
+        onConflict: "user_id,date",
+        row: { user_id: get().userId, ...scanToRow(scan), updated_at: now(), deleted_at: null },
+      },
+      set,
+    );
+    // O peso da medição vale como peso do dia, se ainda não houver um.
+    if (get().weights[scan.date] == null) get().setWeight(scan.date, scan.weight);
+  },
+
+  removeScan(date) {
+    const scan = get().scans[date];
+    if (!scan) return;
+    const scans = { ...get().scans };
+    delete scans[date];
+    set({ scans });
+    enqueue(
+      `scan:${date}`,
+      {
+        table: "body_scans",
+        onConflict: "user_id,date",
+        row: { user_id: get().userId, ...scanToRow(scan), updated_at: now(), deleted_at: now() },
+      },
+      set,
+    );
+  },
+
   saveCheckin(week, c) {
     set({ checkins: { ...get().checkins, [week]: c } });
     enqueue(
@@ -465,41 +511,43 @@ async function pullAll(programId: string, fallbackStart: string): Promise<LogDat
       if (r.error) throw r.error;
       return r.data ?? [];
     });
-  const [state, sessions, daily, meals, extras, weights, prs, wins, checkins] = await Promise.all([
-    db
-      .from("program_state")
-      .select("start_date, makeup, prep")
-      .eq("program_id", programId)
-      .maybeSingle(),
-    live<SessionRow>(
-      db.from("workout_sessions").select("*").eq("program_id", programId).is("deleted_at", null),
-    ),
-    live<DailyLog & { date: string }>(db.from("daily_logs").select("*").is("deleted_at", null)),
-    live<{ date: string; slot: string; option_index: number }>(
-      db.from("meal_choices").select("date, slot, option_index").is("deleted_at", null),
-    ),
-    live<ExtraFood & { date: string }>(
-      db.from("extra_foods").select("id, date, name, kcal, p, c, g").is("deleted_at", null),
-    ),
-    live<{ date: string; kg: number }>(
-      db.from("body_weights").select("date, kg").is("deleted_at", null),
-    ),
-    live<{
-      key: string;
-      weight_kg: number;
-      reps: number | null;
-      date: string;
-      note: string | null;
-    }>(db.from("prs").select("key, weight_kg, reps, date, note").is("deleted_at", null)),
-    live<Win>(db.from("wins").select("id, date, text").is("deleted_at", null).order("date")),
-    live<Checkin & { week: number }>(
+  const [state, sessions, daily, meals, extras, weights, prs, wins, checkins, scans] =
+    await Promise.all([
       db
-        .from("checkins")
-        .select("week, worked, off, adjust, summary, date")
+        .from("program_state")
+        .select("start_date, makeup, prep")
         .eq("program_id", programId)
-        .is("deleted_at", null),
-    ),
-  ]);
+        .maybeSingle(),
+      live<SessionRow>(
+        db.from("workout_sessions").select("*").eq("program_id", programId).is("deleted_at", null),
+      ),
+      live<DailyLog & { date: string }>(db.from("daily_logs").select("*").is("deleted_at", null)),
+      live<{ date: string; slot: string; option_index: number }>(
+        db.from("meal_choices").select("date, slot, option_index").is("deleted_at", null),
+      ),
+      live<ExtraFood & { date: string }>(
+        db.from("extra_foods").select("id, date, name, kcal, p, c, g").is("deleted_at", null),
+      ),
+      live<{ date: string; kg: number }>(
+        db.from("body_weights").select("date, kg").is("deleted_at", null),
+      ),
+      live<{
+        key: string;
+        weight_kg: number;
+        reps: number | null;
+        date: string;
+        note: string | null;
+      }>(db.from("prs").select("key, weight_kg, reps, date, note").is("deleted_at", null)),
+      live<Win>(db.from("wins").select("id, date, text").is("deleted_at", null).order("date")),
+      live<Checkin & { week: number }>(
+        db
+          .from("checkins")
+          .select("week, worked, off, adjust, summary, date")
+          .eq("program_id", programId)
+          .is("deleted_at", null),
+      ),
+      live<ScanRow>(db.from("body_scans").select(SCAN_COLS).is("deleted_at", null)),
+    ]);
 
   const s: Sessions = {};
   for (const r of sessions)
@@ -556,6 +604,7 @@ async function pullAll(programId: string, fallbackStart: string): Promise<LogDat
     ),
     wins,
     checkins: Object.fromEntries(checkins.map(({ week, ...c }) => [week, c])),
+    scans: Object.fromEntries(scans.map((r) => [r.date, rowToScan(r)])),
   };
 }
 
@@ -571,4 +620,63 @@ useLogs.subscribe(() => {
 export async function forgetLogsCopy(userId: string) {
   if (snapTimer) clearTimeout(snapTimer);
   await dropDevice(userId, "logs");
+}
+
+// ---------- bioimpedância: linha do banco ↔ domínio ----------
+const SCAN_COLS =
+  "date, weight_kg, fat_kg, fat_pct, muscle_kg, fat_free_kg, water_kg, protein_kg, mineral_kg, visceral, subcutaneous_kg, bmr_kcal, bmi, segments";
+type ScanRow = {
+  date: string;
+  weight_kg: number;
+  fat_kg: number | null;
+  fat_pct: number | null;
+  muscle_kg: number | null;
+  fat_free_kg: number | null;
+  water_kg: number | null;
+  protein_kg: number | null;
+  mineral_kg: number | null;
+  visceral: number | null;
+  subcutaneous_kg: number | null;
+  bmr_kcal: number | null;
+  bmi: number | null;
+  segments: BodyScan["segments"];
+};
+const num = (v: number | string | null | undefined) => (v == null ? null : Number(v));
+
+function rowToScan(r: ScanRow): BodyScan {
+  return {
+    date: r.date,
+    weight: Number(r.weight_kg),
+    fat: num(r.fat_kg),
+    fatPct: num(r.fat_pct),
+    muscle: num(r.muscle_kg),
+    fatFree: num(r.fat_free_kg),
+    water: num(r.water_kg),
+    protein: num(r.protein_kg),
+    mineral: num(r.mineral_kg),
+    visceral: num(r.visceral),
+    subcut: num(r.subcutaneous_kg),
+    bmr: num(r.bmr_kcal),
+    bmi: num(r.bmi),
+    segments: r.segments ?? null,
+  };
+}
+
+function scanToRow(s: BodyScan): ScanRow {
+  return {
+    date: s.date,
+    weight_kg: s.weight,
+    fat_kg: s.fat ?? null,
+    fat_pct: s.fatPct ?? null,
+    muscle_kg: s.muscle ?? null,
+    fat_free_kg: s.fatFree ?? null,
+    water_kg: s.water ?? null,
+    protein_kg: s.protein ?? null,
+    mineral_kg: s.mineral ?? null,
+    visceral: s.visceral ?? null,
+    subcutaneous_kg: s.subcut ?? null,
+    bmr_kcal: s.bmr ?? null,
+    bmi: s.bmi ?? null,
+    segments: s.segments ?? null,
+  };
 }

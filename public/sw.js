@@ -11,6 +11,7 @@ const PAGES = [
   "/progresso",
   "/nutricao",
   "/perfil",
+  "/corpo",
   ...Array.from({ length: 28 }, (_, i) => `/treino/${i}`),
 ];
 const SKIP = ["/auth/", "/api/", "/dev/", "/sw.js"];

@@ -9,8 +9,9 @@ import { toast } from "@/components/Toast";
 import { Icon } from "@/components/ui/Icon";
 import { Button, Card, Fold, cx } from "@/components/ui/primitives";
 import { addDays, isoOf, parseISO } from "@/domain/dates";
-import { DOW, MONTHS, fmt, kg } from "@/domain/format";
+import { DOW, MONTHS, fmt, kg, nf } from "@/domain/format";
 import { BLOCK_DAYS, codeAt } from "@/domain/program/calendar";
+import { sortScans } from "@/domain/bodyScan";
 import { doneList } from "@/domain/training";
 import { uploadAvatar, useAvatarUrl } from "@/lib/session/avatar";
 import { supabaseBrowser } from "@/lib/supabase/client";
@@ -116,6 +117,8 @@ function PerfilView({ t }: { t: Training }) {
           <Icon name="share" size={20} />
         </Button>
       </div>
+
+      <ScanCard t={t} />
 
       <Month t={t} off={mOff} setOff={setMOff} doneDates={new Set(done.map((x) => x.d))} />
 
@@ -467,5 +470,32 @@ function ResetFlow({ t, today, onCancel }: { t: Training; today: string; onCance
         </Button>
       </div>
     </form>
+  );
+}
+
+/** Atalho para a composição corporal, com o resumo da última medição. */
+function ScanCard({ t }: { t: Training }) {
+  const last = sortScans(Object.values(t.logs.scans)).at(-1);
+  return (
+    <Link
+      href="/corpo"
+      className="press grid grid-cols-[1fr_auto] items-center gap-3 rounded-card border border-line bg-card px-5 py-4"
+    >
+      <span className="grid gap-0.5">
+        <b className="text-[17px]">Composição corporal</b>
+        <small className="text-sm text-mute tabular-nums">
+          {last
+            ? [
+                last.fat != null ? `gordura ${nf(last.fat, 1)} kg` : null,
+                last.muscle != null ? `músculo ${nf(last.muscle, 1)} kg` : null,
+                fmt(last.date),
+              ]
+                .filter(Boolean)
+                .join(" · ")
+            : "Bioimpedância: nenhuma medição ainda"}
+        </small>
+      </span>
+      <Icon name="right" size={20} className="text-mute" />
+    </Link>
   );
 }

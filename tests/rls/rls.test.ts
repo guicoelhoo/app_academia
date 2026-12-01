@@ -149,7 +149,7 @@ describe("treinos", () => {
   });
 });
 
-describe("registros diários, refeições, peso, recordes e vitórias", () => {
+describe("registros diários, refeições, peso, bioimpedância, recordes e vitórias", () => {
   const today = "2026-12-01";
   const rows = (u: User): [string, Record<string, unknown>][] => [
     ["daily_logs", { user_id: u.id, date: today, water_cups: 3, updated_at: now() }],
@@ -169,6 +169,17 @@ describe("registros diários, refeições, peso, recordes e vitórias", () => {
       },
     ],
     ["body_weights", { user_id: u.id, date: today, kg: 81.4, updated_at: now() }],
+    [
+      "body_scans",
+      {
+        user_id: u.id,
+        date: today,
+        weight_kg: 81.55,
+        fat_kg: 20.4,
+        segments: { fat: { la: 1.2 }, muscle: { la: 3.1 } },
+        updated_at: now(),
+      },
+    ],
     ["prs", { user_id: u.id, key: "squat", weight_kg: 72.5, date: today, updated_at: now() }],
     [
       "wins",
@@ -231,6 +242,10 @@ describe("zerar programa", () => {
       .eq("program_id", A.programId!)
       .single();
     expect(st?.start_date).toBe("2027-01-04");
+    // Bioimpedância acompanha a pessoa, não o bloco: zerar não apaga.
+    expect((await A.db.from("body_scans").select("date").is("deleted_at", null)).data).toHaveLength(
+      1,
+    );
     // Gravar de novo depois de zerar traz o registro de volta.
     await A.db
       .from("body_weights")
