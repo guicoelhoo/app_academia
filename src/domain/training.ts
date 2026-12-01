@@ -149,6 +149,7 @@ export function makeupOptions(
  * os da semana ainda não feitos, os que ficaram para trás e os dos próximos dias. Se hoje já tem
  * uma troca, o treino do próprio dia aparece para voltar a ele. Um treino por dia: depois de
  * concluir qualquer um hoje, não há mais opções.
+ * `scope: "block"` inclui também os treinos das próximas semanas do bloco (adiantar treino).
  */
 export function swapOptions(
   program: Program,
@@ -156,13 +157,15 @@ export function swapOptions(
   todayIdx: number,
   today: string,
   makeup: Makeup,
+  scope: "week" | "block" = "week",
 ): number[] {
   if (todayIdx < 0 || todayIdx >= BLOCK_DAYS) return [];
   if (Object.values(sessions).some((s) => s?.doneOn === today)) return [];
   const active = activeIndex(todayIdx, today, makeup);
   const w = weekOf(todayIdx);
+  const end = scope === "block" ? BLOCK_DAYS : Math.min(BLOCK_DAYS, w * 7 + 7);
   const out: number[] = [];
-  for (let i = w * 7; i < Math.min(BLOCK_DAYS, w * 7 + 7); i++)
+  for (let i = w * 7; i < end; i++)
     if (i !== active && codeAt(program, i) && !sessions[i]?.doneOn) out.push(i);
   return out;
 }

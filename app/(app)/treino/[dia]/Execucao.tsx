@@ -66,7 +66,8 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
       })
     : [];
   const canSwap =
-    !s.doneOn && swapOptions(program, logs.sessions, todayIdx, today, logs.makeup).includes(i);
+    !s.doneOn &&
+    swapOptions(program, logs.sessions, todayIdx, today, logs.makeup, "block").includes(i);
   const activeCode = codeAt(program, t.activeIdx);
 
   const [rest, setRest] = useState<Rest>(null);
