@@ -7,16 +7,24 @@ import { useEffect, useMemo, type ReactNode } from "react";
 import { signOut } from "../(auth)/actions";
 import { EmptyState } from "@/components/EmptyState";
 import { FloatingBottomNav } from "@/components/FloatingBottomNav";
+import { SyncStatus } from "@/components/SyncStatus";
 import { Toaster } from "@/components/Toast";
 import { AccountContext, type ReadyAccount } from "@/lib/session/AccountContext";
 import { useAccount } from "@/lib/session/useAccount";
+import { clearDevice } from "@/offline/device";
+import { registerServiceWorker } from "@/offline/register";
 import { useLogs } from "@/store/logs";
 
 export { useReadyAccount } from "@/lib/session/AccountContext";
 
 export function SignOutButton() {
   return (
-    <form action={signOut}>
+    <form
+      action={async () => {
+        await clearDevice();
+        await signOut();
+      }}
+    >
       <button className="h-12 rounded-2xl border border-line-2 bg-card-2 px-5 font-bold">
         Sair
       </button>
@@ -45,6 +53,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (userId && programId && programStart) load(userId, programId, programStart);
   }, [userId, programId, programStart, load]);
+  useEffect(() => {
+    if (userId) void registerServiceWorker();
+  }, [userId]);
 
   let body: ReactNode = children;
   if (account.status === "error") {
@@ -77,6 +88,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {body}
       </div>
       {showNav ? <FloatingBottomNav /> : null}
+      {ready ? <SyncStatus withNav={showNav} /> : null}
       <Toaster />
     </AccountContext>
   );

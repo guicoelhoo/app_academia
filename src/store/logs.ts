@@ -1,10 +1,11 @@
 "use client";
-// Registros do usuário (o que ele já fez), em memória, com gravação no Supabase.
-// Cada mudança aparece na hora na tela e é enviada em seguida, agrupada por registro.
-// Na fase 6 a gravação passa a ir primeiro para o IndexedDB, com fila de sincronização.
+// Registros do usuário (o que ele já fez): em memória para a tela, copiados no aparelho
+// (IndexedDB) para abrir sem internet, e enviados ao Supabase por uma fila que também fica no
+// aparelho. Cada mudança aparece na hora e é enviada em seguida, agrupada por registro.
 import { create } from "zustand";
 import type { Feel, Makeup, PrRecord, SessionLog, Sessions } from "@/domain/types";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { dropDevice, readDevice, writeDevice } from "@/offline/device";
 
 export type DailyLog = {
   slept_well?: boolean | null;
@@ -68,47 +69,120 @@ type LogState = {
   setPrep: (key: string, on: boolean) => void;
 };
 
+/** O que vai para a cópia no aparelho. */
+const DATA_KEYS = [
+  "startDate",
+  "makeup",
+  "prep",
+  "sessions",
+  "daily",
+  "meals",
+  "extras",
+  "weights",
+  "prs",
+  "wins",
+  "checkins",
+] as const;
+type LogData = Pick<LogState, (typeof DATA_KEYS)[number]> & { programId: string };
+
 // ---------- fila de gravação: uma escrita por registro, a mais recente vence ----------
+// A fila também fica no aparelho (outbox): se o app fechar sem internet, nada se perde.
+// O updated_at de cada linha é o da edição, então o banco ordena certo mesmo horas depois.
 type Job = { table: string; row: Record<string, unknown>; onConflict?: string };
 const pending = new Map<string, Job>();
-let timer: ReturnType<typeof setTimeout> | null = null;
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let syncTimer: ReturnType<typeof setTimeout> | null = null;
 let flushing = false;
+let meta: { userId: string; programId: string; fallbackStart: string } | null = null;
+
+const RETRY_MS = 8000;
+const REFRESH_MS = 60_000;
+
+function saveOutbox() {
+  const uid = useLogs.getState().userId;
+  if (uid) void writeDevice(uid, "outbox", Object.fromEntries(pending));
+}
+
+/** Grava a cópia da tela no aparelho. Junto com a fila, para o app poder fechar a qualquer hora. */
+function saveSnapshot() {
+  const s = useLogs.getState();
+  if (!s.ready || !s.userId || !s.programId) return;
+  const data = Object.fromEntries(DATA_KEYS.map((k) => [k, s[k]]));
+  void writeDevice(s.userId, "logs", { ...data, programId: s.programId });
+}
 
 function enqueue(key: string, job: Job, set: (s: Partial<LogState>) => void) {
   pending.set(key, job);
+  saveOutbox();
+  saveSnapshot();
   set({ sync: "saving" });
-  if (timer) clearTimeout(timer);
-  timer = setTimeout(() => flush(set), 600);
+  if (flushTimer) clearTimeout(flushTimer);
+  flushTimer = setTimeout(() => flush(set), 600);
 }
 
-async function flush(set: (s: Partial<LogState>) => void) {
-  if (flushing) return;
+/** Erro do próprio dado (ex.: valor fora do limite): tentar de novo não adianta. */
+const permanent = (e: { code?: string }) => !!e.code && /^(22|23)/.test(e.code);
+
+/** Envia a fila. Devolve true se ela ficou vazia. */
+async function flush(set: (s: Partial<LogState>) => void): Promise<boolean> {
+  if (flushing) return false;
   flushing = true;
   const supabase = supabaseBrowser();
   let failed = false;
   for (const [key, job] of [...pending]) {
-    const { error } = await supabase
-      .from(job.table)
-      .upsert(job.row, { onConflict: job.onConflict });
-    if (error) {
+    let error: { code?: string; message?: string } | null = null;
+    try {
+      ({ error } = await supabase.from(job.table).upsert(job.row, { onConflict: job.onConflict }));
+    } catch (e) {
+      error = { message: String(e) };
+    }
+    if (error && !permanent(error)) {
       failed = true;
       break; // tenta de novo mais tarde, na mesma ordem
     }
+    if (error) console.warn("Gravação recusada pelo banco e descartada:", job.table, error.message);
     if (pending.get(key) === job) pending.delete(key);
   }
+  saveOutbox();
   flushing = false;
   if (failed) {
     set({ sync: "local" });
-    timer = setTimeout(() => flush(set), 5000);
-  } else if (pending.size) {
-    flush(set);
-  } else {
-    set({ sync: "synced" });
+    scheduleSync(RETRY_MS);
+    return false;
+  }
+  if (pending.size) return flush(set);
+  set({ sync: "synced" });
+  return true;
+}
+
+function scheduleSync(ms: number) {
+  if (syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => void syncNow(), ms);
+}
+
+/** Envia o que falta e, com a fila vazia, traz do Supabase o estado atual (outros aparelhos). */
+async function syncNow() {
+  if (!meta) return;
+  const set = useLogs.setState;
+  if (pending.size && !(await flush(set))) return;
+  const m = meta;
+  try {
+    const data = await pullAll(m.programId, m.fallbackStart);
+    // Se algo foi editado durante a leitura, o que está na tela é mais novo: tenta depois.
+    if (meta !== m || pending.size) return scheduleSync(RETRY_MS);
+    set({ ...data, ready: true, userId: m.userId, programId: m.programId, sync: "synced" });
+    scheduleSync(REFRESH_MS);
+  } catch {
+    set({ sync: "local" });
+    scheduleSync(RETRY_MS);
   }
 }
 
 if (typeof window !== "undefined") {
-  window.addEventListener("online", () => pending.size && flush(useLogs.setState));
+  window.addEventListener("online", () => void syncNow());
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void syncNow();
+  });
 }
 
 const now = () => new Date().toISOString();
@@ -146,108 +220,20 @@ export const useLogs = create<LogState>((set, get) => ({
   sync: "synced",
 
   async load(userId, programId, fallbackStart) {
-    const db = supabaseBrowser();
-    const live = <T>(q: PromiseLike<{ data: T[] | null }>) => q.then((r) => r.data ?? []);
-    const [state, sessions, daily, meals, extras, weights, prs, wins, checkins] = await Promise.all(
-      [
-        db
-          .from("program_state")
-          .select("start_date, makeup, prep")
-          .eq("program_id", programId)
-          .maybeSingle(),
-        live<SessionRow>(
-          db
-            .from("workout_sessions")
-            .select("*")
-            .eq("program_id", programId)
-            .is("deleted_at", null),
-        ),
-        live<DailyLog & { date: string }>(db.from("daily_logs").select("*").is("deleted_at", null)),
-        live<{ date: string; slot: string; option_index: number }>(
-          db.from("meal_choices").select("date, slot, option_index").is("deleted_at", null),
-        ),
-        live<ExtraFood & { date: string }>(
-          db.from("extra_foods").select("id, date, name, kcal, p, c, g").is("deleted_at", null),
-        ),
-        live<{ date: string; kg: number }>(
-          db.from("body_weights").select("date, kg").is("deleted_at", null),
-        ),
-        live<{
-          key: string;
-          weight_kg: number;
-          reps: number | null;
-          date: string;
-          note: string | null;
-        }>(db.from("prs").select("key, weight_kg, reps, date, note").is("deleted_at", null)),
-        live<Win>(db.from("wins").select("id, date, text").is("deleted_at", null).order("date")),
-        live<Checkin & { week: number }>(
-          db
-            .from("checkins")
-            .select("week, worked, off, adjust, summary, date")
-            .eq("program_id", programId)
-            .is("deleted_at", null),
-        ),
-      ],
-    );
-
-    const s: Sessions = {};
-    for (const r of sessions)
-      s[r.day_index] = {
-        checked: r.checked ?? {},
-        weights: r.weights ?? {},
-        feel: r.feel,
-        notes: r.notes,
-        pain: r.pain,
-        skipAck: r.skip_ack,
-        doneOn: r.done_on,
-        startedAt: ms(r.started_at),
-        finishedAt: ms(r.finished_at),
-      };
-    const group = <T extends { date: string }>(rows: T[]) => {
-      const out: Record<string, T[]> = {};
-      for (const r of rows) (out[r.date] ??= []).push(r);
-      return out;
-    };
-
-    set({
-      ready: true,
-      userId,
-      programId,
-      startDate: state.data?.start_date ?? fallbackStart,
-      makeup: (state.data?.makeup as Makeup) ?? null,
-      prep: (state.data?.prep as Record<string, boolean>) ?? {},
-      sessions: s,
-      daily: Object.fromEntries(daily.map(({ date, ...d }) => [date, d])),
-      meals: Object.fromEntries(
-        Object.entries(group(meals)).map(([d, rows]) => [
-          d,
-          Object.fromEntries(rows.map((r) => [r.slot, r.option_index])),
-        ]),
-      ),
-      extras: Object.fromEntries(
-        Object.entries(group(extras)).map(([d, rows]) => [
-          d,
-          rows.map((x) => ({
-            id: x.id,
-            name: x.name,
-            kcal: +x.kcal,
-            p: +x.p,
-            c: +x.c,
-            g: +x.g,
-          })),
-        ]),
-      ),
-      weights: Object.fromEntries(weights.map((w) => [w.date, Number(w.kg)])),
-      prs: Object.fromEntries(
-        prs.map((p) => [
-          p.key,
-          { w: Number(p.weight_kg), r: p.reps, d: p.date, note: p.note ?? undefined },
-        ]),
-      ),
-      wins,
-      checkins: Object.fromEntries(checkins.map(({ week, ...c }) => [week, c])),
-      sync: "synced",
-    });
+    meta = { userId, programId, fallbackStart };
+    const cur = get();
+    if (!cur.ready || cur.userId !== userId || cur.programId !== programId) {
+      // Abre na hora com o que está no aparelho; a rede atualiza depois.
+      const [snap, outbox] = await Promise.all([
+        readDevice<LogData>(userId, "logs"),
+        readDevice<Record<string, Job>>(userId, "outbox"),
+      ]);
+      if (outbox && !pending.size) for (const [k, j] of Object.entries(outbox)) pending.set(k, j);
+      if (snap && snap.programId === programId)
+        set({ ...snap, ready: true, userId, programId, sync: pending.size ? "local" : "synced" });
+      else set({ userId, programId });
+    }
+    await syncNow();
   },
 
   updateSession(i, patch) {
@@ -438,4 +424,121 @@ function saveState(get: () => LogState, set: (s: Partial<LogState>) => void) {
     },
     set,
   );
+}
+
+/** Lê tudo do Supabase. Lança erro se faltar rede: quem chama decide o que fazer. */
+async function pullAll(programId: string, fallbackStart: string): Promise<LogData> {
+  const db = supabaseBrowser();
+  // Qualquer erro (ex.: sem internet) aborta a leitura: nunca trocar os dados por listas vazias.
+  const live = <T>(q: PromiseLike<{ data: T[] | null; error: unknown }>) =>
+    q.then((r) => {
+      if (r.error) throw r.error;
+      return r.data ?? [];
+    });
+  const [state, sessions, daily, meals, extras, weights, prs, wins, checkins] = await Promise.all([
+    db
+      .from("program_state")
+      .select("start_date, makeup, prep")
+      .eq("program_id", programId)
+      .maybeSingle(),
+    live<SessionRow>(
+      db.from("workout_sessions").select("*").eq("program_id", programId).is("deleted_at", null),
+    ),
+    live<DailyLog & { date: string }>(db.from("daily_logs").select("*").is("deleted_at", null)),
+    live<{ date: string; slot: string; option_index: number }>(
+      db.from("meal_choices").select("date, slot, option_index").is("deleted_at", null),
+    ),
+    live<ExtraFood & { date: string }>(
+      db.from("extra_foods").select("id, date, name, kcal, p, c, g").is("deleted_at", null),
+    ),
+    live<{ date: string; kg: number }>(
+      db.from("body_weights").select("date, kg").is("deleted_at", null),
+    ),
+    live<{
+      key: string;
+      weight_kg: number;
+      reps: number | null;
+      date: string;
+      note: string | null;
+    }>(db.from("prs").select("key, weight_kg, reps, date, note").is("deleted_at", null)),
+    live<Win>(db.from("wins").select("id, date, text").is("deleted_at", null).order("date")),
+    live<Checkin & { week: number }>(
+      db
+        .from("checkins")
+        .select("week, worked, off, adjust, summary, date")
+        .eq("program_id", programId)
+        .is("deleted_at", null),
+    ),
+  ]);
+
+  const s: Sessions = {};
+  for (const r of sessions)
+    s[r.day_index] = {
+      checked: r.checked ?? {},
+      weights: r.weights ?? {},
+      feel: r.feel,
+      notes: r.notes,
+      pain: r.pain,
+      skipAck: r.skip_ack,
+      doneOn: r.done_on,
+      startedAt: ms(r.started_at),
+      finishedAt: ms(r.finished_at),
+    };
+  const group = <T extends { date: string }>(rows: T[]) => {
+    const out: Record<string, T[]> = {};
+    for (const r of rows) (out[r.date] ??= []).push(r);
+    return out;
+  };
+
+  if (state.error) throw state.error;
+  return {
+    programId,
+    startDate: state.data?.start_date ?? fallbackStart,
+    makeup: (state.data?.makeup as Makeup) ?? null,
+    prep: (state.data?.prep as Record<string, boolean>) ?? {},
+    sessions: s,
+    daily: Object.fromEntries(daily.map(({ date, ...d }) => [date, d])),
+    meals: Object.fromEntries(
+      Object.entries(group(meals)).map(([d, rows]) => [
+        d,
+        Object.fromEntries(rows.map((r) => [r.slot, r.option_index])),
+      ]),
+    ),
+    extras: Object.fromEntries(
+      Object.entries(group(extras)).map(([d, rows]) => [
+        d,
+        rows.map((x) => ({
+          id: x.id,
+          name: x.name,
+          kcal: +x.kcal,
+          p: +x.p,
+          c: +x.c,
+          g: +x.g,
+        })),
+      ]),
+    ),
+    weights: Object.fromEntries(weights.map((w) => [w.date, Number(w.kg)])),
+    prs: Object.fromEntries(
+      prs.map((p) => [
+        p.key,
+        { w: Number(p.weight_kg), r: p.reps, d: p.date, note: p.note ?? undefined },
+      ]),
+    ),
+    wins,
+    checkins: Object.fromEntries(checkins.map(({ week, ...c }) => [week, c])),
+  };
+}
+
+// ---------- cópia no aparelho ----------
+// Edições gravam a cópia na hora (enqueue); o que vem do Supabase grava aqui, agrupado.
+let snapTimer: ReturnType<typeof setTimeout> | null = null;
+useLogs.subscribe(() => {
+  if (snapTimer) clearTimeout(snapTimer);
+  snapTimer = setTimeout(saveSnapshot, 800);
+});
+
+/** Esquece a cópia dos registros (depois de zerar o programa, a próxima abertura lê do banco). */
+export async function forgetLogsCopy(userId: string) {
+  if (snapTimer) clearTimeout(snapTimer);
+  await dropDevice(userId, "logs");
 }

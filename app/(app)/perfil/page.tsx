@@ -15,6 +15,8 @@ import { BLOCK_DAYS, codeAt } from "@/domain/program/calendar";
 import { doneList } from "@/domain/training";
 import { uploadAvatar, useAvatarUrl } from "@/lib/session/avatar";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { clearDevice } from "@/offline/device";
+import { forgetLogsCopy } from "@/store/logs";
 import { useTraining, type Training } from "@/store/useTraining";
 
 export default function Perfil() {
@@ -383,7 +385,12 @@ function Settings({ t, onReset }: { t: Training; onReset: () => void }) {
       <Fold title="O que é RPE">
         <p className="text-mute">{t.program.rpeExplain}</p>
       </Fold>
-      <form action={signOut}>
+      <form
+        action={async () => {
+          await clearDevice();
+          await signOut();
+        }}
+      >
         <Button type="submit" block>
           Sair da conta
         </Button>
@@ -436,7 +443,8 @@ function ResetFlow({ t, today, onCancel }: { t: Training; today: string; onCance
           setBusy(false);
           return toast("Não deu para zerar agora. Confira a conexão e tente de novo.");
         }
-        // Recarrega para todas as telas lerem o estado novo do banco.
+        // Esquece a cópia do aparelho e recarrega: todas as telas leem o estado novo do banco.
+        await forgetLogsCopy(t.profile.id);
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga completa de propósito
         window.location.assign("/");
       }}
