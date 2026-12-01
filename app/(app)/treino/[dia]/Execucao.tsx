@@ -1,0 +1,416 @@
+"use client";
+// Execução do treino em tela cheia. Porte de Execucao(), finishSheet() e do cronômetro do legado.
+import { notFound, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { BottomSheet } from "@/components/BottomSheet";
+import { RestTimer, type Rest } from "@/components/RestTimer";
+import { toast } from "@/components/Toast";
+import { Icon } from "@/components/ui/Icon";
+import { Button, CheckRow, Chip, cx } from "@/components/ui/primitives";
+import { executionAlerts } from "@/domain/alerts";
+import { DOW_P, fmt, kg, nf } from "@/domain/format";
+import {
+  BLOCK_DAYS,
+  codeAt,
+  exerciseList,
+  restSeconds,
+  setKeys,
+  weekOf,
+  type PlannedExercise,
+} from "@/domain/program/calendar";
+import {
+  durationMin,
+  lastWeight,
+  makeupOptions,
+  prUpdateFor,
+  progressOf,
+  suggestedWeight,
+  trend,
+} from "@/domain/training";
+import type { SessionLog } from "@/domain/types";
+import { useTraining, type Training } from "@/store/useTraining";
+import { FinishSheet } from "./FinishSheet";
+
+/** Hora atual, só chamada em respostas a toques (nunca durante a renderização). */
+const clock = () => Date.now();
+
+const FEEL_LABEL = { easy: "Fácil", right: "Na medida", brutal: "Brutal" } as const;
+
+export function Execucao({ dia }: { dia: number }) {
+  const t = useTraining();
+  if (!Number.isInteger(dia) || dia < 0 || dia >= BLOCK_DAYS) notFound();
+  if (!t)
+    return <div className="fixed inset-0 z-40 bg-bg" aria-busy="true" aria-label="Carregando" />;
+  if (!codeAt(t.program, dia)) notFound();
+  return <ExecucaoView t={t} i={dia} />;
+}
+
+function ExecucaoView({ t, i }: { t: Training; i: number }) {
+  const router = useRouter();
+  const { program, logs, today, todayIdx } = t;
+  const c = codeAt(program, i)!;
+  const tpl = program.templates[c];
+  const wk = weekOf(i);
+  const W = program.weeks[wk];
+  const s: SessionLog = logs.sessions[i] ?? { checked: {}, weights: {} };
+  const editable = i === t.activeIdx && !s.doneOn;
+  const pr = progressOf(program, logs.sessions, i);
+  const tr = editable ? trend(program, logs.sessions, i) : null;
+  const alerts = editable
+    ? executionAlerts({
+        program,
+        sessions: logs.sessions,
+        i,
+        startDate: t.start,
+        sorenessToday: logs.daily[today]?.soreness,
+      })
+    : [];
+  const canMakeup =
+    !s.doneOn &&
+    i < todayIdx &&
+    makeupOptions(program, logs.sessions, todayIdx, today, logs.makeup).includes(i);
+
+  const [rest, setRest] = useState<Rest>(null);
+  const [finishing, setFinishing] = useState(false);
+
+  function toggle(key: string, restLabel?: string, restSec?: number) {
+    const on = !s.checked[key];
+    const checked = { ...s.checked };
+    if (on) checked[key] = true;
+    else delete checked[key];
+    logs.updateSession(i, { checked, startedAt: s.startedAt ?? (on ? clock() : null) });
+    if (on && restSec) setRest({ endsAt: clock() + restSec * 1000, label: restLabel ?? "" });
+  }
+
+  function setWeight(key: string, value: string) {
+    logs.updateSession(i, { weights: { ...s.weights, [key]: value } });
+  }
+
+  function checkPr(exId: string, value: string) {
+    const up = prUpdateFor(program, logs.prs, c, exId, value, today, todayIdx);
+    if (!up) return;
+    logs.setPr(up.key, up.record);
+    toast(
+      `Recorde de carga em ${program.prs.find((p) => p.key === up.key)?.name}: ${kg(up.record.w)}`,
+    );
+  }
+
+  function undo() {
+    logs.updateSession(i, { doneOn: null, skipAck: false, finishedAt: null });
+  }
+
+  function makeup() {
+    logs.setMakeup({ date: today, idx: i });
+  }
+
+  const exs = exerciseList(program, c, wk);
+  const main = exs.filter((e) => e.main),
+    acc = exs.filter((e) => !e.main);
+
+  let foot: React.ReactNode;
+  if (s.doneOn) {
+    const dur = durationMin(s);
+    foot = (
+      <div className="flex items-center justify-between gap-3">
+        <Chip accent>
+          ✓ Concluído em {fmt(s.doneOn)}
+          {s.feel ? ` · ${FEEL_LABEL[s.feel]}` : ""}
+          {dur ? ` · ${dur} min` : ""}
+        </Chip>
+        {i === t.activeIdx || s.doneOn === today ? (
+          <Button size="sm" onClick={undo}>
+            Desfazer
+          </Button>
+        ) : null}
+      </div>
+    );
+  } else if (editable) {
+    foot = (
+      <Button variant="primary" size="lg" block onClick={() => setFinishing(true)}>
+        <Icon name="bolt" size={20} /> Finalizar treino
+      </Button>
+    );
+  } else if (canMakeup) {
+    foot = (
+      <Button variant="primary" size="lg" block onClick={makeup}>
+        <Icon name="play" size={20} /> Fazer este treino hoje
+      </Button>
+    );
+  } else {
+    foot = (
+      <p className="text-center font-semibold text-mute">
+        {i > todayIdx ? `Disponível ${DOW_P[i % 7]}, ${fmt(t.dateOf(i))}` : "Treino não realizado"}
+      </p>
+    );
+  }
+
+  return (
+    <section
+      className="fixed inset-0 z-40 flex flex-col bg-bg"
+      aria-label={`Execução: ${tpl.title}`}
+    >
+      <header className="grid gap-2.5 border-b border-line px-4 pt-[calc(var(--safe-t)+8px)] pb-2.5">
+        <div className="mx-auto grid w-full max-w-[520px] grid-cols-[44px_1fr_auto] items-center gap-2.5">
+          <button
+            onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
+            aria-label="Voltar"
+            className="press grid size-11 place-items-center rounded-full border border-line-2 bg-white/8"
+          >
+            <Icon name="back" />
+          </button>
+          <div className="min-w-0">
+            <h2 className="truncate text-[19px]">{tpl.title}</h2>
+            <small className="text-[13px] font-semibold text-mute">
+              {DOW_P[i % 7]}, {fmt(t.dateOf(i))} · Semana {wk + 1} · {W.theme}
+            </small>
+          </div>
+          <Elapsed s={s} fallback={tpl.minutes[wk]} />
+        </div>
+        <div className="mx-auto h-1.5 w-full max-w-[520px] overflow-hidden rounded-full bg-card-3">
+          <i
+            className="block h-full rounded-full bg-acc transition-[width] duration-300"
+            style={{ width: `${Math.round((pr.done / pr.total) * 100)}%` }}
+          />
+        </div>
+      </header>
+
+      <div className="flex-1 overflow-y-auto overscroll-contain">
+        <div className="mx-auto grid max-w-[520px] gap-5 px-4 pt-4 pb-[calc(160px+var(--safe-b))]">
+          {alerts.map((a, n) => (
+            <p
+              key={n}
+              className={cx(
+                "rounded-2xl px-4 py-3 text-sm leading-relaxed",
+                a.tone === "warn"
+                  ? "bg-[rgb(234_179_8/0.13)] text-[#FDE68A]"
+                  : "bg-acc-soft text-[#FFD9CC]",
+              )}
+            >
+              {a.text}
+            </p>
+          ))}
+          <details className="group" open={wk === 0 && i < 3}>
+            <summary className="cursor-pointer list-none text-sm font-bold text-acc-2">
+              O que é RPE? RPE 7 = sobraram 3 repetições
+            </summary>
+            <p className="mt-1.5 text-sm text-mute">{program.rpeExplain}</p>
+          </details>
+          <p className="text-sm text-mute">{W.note}</p>
+
+          <Block title="Aquecimento · 5 a 8 min">
+            {tpl.warmup.map((x, n) => (
+              <CheckRow
+                key={n}
+                checked={!!s.checked[`w${n}`]}
+                onToggle={() => toggle(`w${n}`)}
+                label={x}
+                disabled={!editable}
+              />
+            ))}
+          </Block>
+          <Block title="Principais">
+            {main.map((e) => (
+              <ExerciseCard
+                key={e.id}
+                e={e}
+                {...{ t, i, s, editable, tr, toggle, setWeight, checkPr }}
+              />
+            ))}
+          </Block>
+          <Block title="Acessórios">
+            {acc.map((e) => (
+              <ExerciseCard
+                key={e.id}
+                e={e}
+                {...{ t, i, s, editable, tr, toggle, setWeight, checkPr }}
+              />
+            ))}
+          </Block>
+          <Block title="Desaquecimento">
+            {tpl.cooldown.map((x, n) => (
+              <CheckRow
+                key={n}
+                checked={!!s.checked[`c${n}`]}
+                onToggle={() => toggle(`c${n}`)}
+                label={x}
+                disabled={!editable}
+              />
+            ))}
+          </Block>
+
+          {s.doneOn && (s.feel || s.notes) ? (
+            <section className="grid gap-1.5 rounded-card border border-line bg-card p-4">
+              <b>
+                {s.feel ? FEEL_LABEL[s.feel] : ""}
+                {s.pain ? " · marcou dor" : ""}
+              </b>
+              {s.notes ? <p className="text-mute">{s.notes}</p> : null}
+            </section>
+          ) : null}
+        </div>
+      </div>
+
+      <footer className="absolute inset-x-0 bottom-0 bg-[linear-gradient(rgb(10_10_10/0),var(--bg)_30%)] px-4 pt-3 pb-[calc(12px+var(--safe-b))]">
+        <div className="mx-auto max-w-[520px]">{foot}</div>
+      </footer>
+
+      <RestTimer
+        rest={rest}
+        onAdd15={() => rest && setRest({ ...rest, endsAt: rest.endsAt + 15_000 })}
+        onDismiss={() => setRest(null)}
+      />
+
+      <BottomSheet open={finishing} onClose={() => setFinishing(false)} title="Finalizar treino">
+        {finishing ? (
+          <FinishSheet
+            t={t}
+            i={i}
+            onDone={() => {
+              setFinishing(false);
+              setRest(null);
+              toast("Treino concluído. Registrado.");
+            }}
+          />
+        ) : null}
+      </BottomSheet>
+    </section>
+  );
+}
+
+function Block({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="grid gap-2">
+      <span className="text-[13px] font-semibold text-mute">{title}</span>
+      {children}
+    </section>
+  );
+}
+
+function Elapsed({ s, fallback }: { s: SessionLog; fallback: number }) {
+  const [now, setNow] = useState(0);
+  const running = !!s.startedAt && !s.doneOn;
+  useEffect(() => {
+    if (!running) return;
+    const tick = () => setNow(Date.now());
+    const first = setTimeout(tick, 0);
+    const id = setInterval(tick, 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, [running]);
+  const secs = running && now ? Math.max(0, Math.floor((now - s.startedAt!) / 1000)) : 0;
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[15px] font-extrabold text-ink-2 tabular-nums">
+      <Icon name="timer" size={18} />
+      {running ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : `~${fallback}′`}
+    </span>
+  );
+}
+
+function ExerciseCard({
+  e,
+  t,
+  i,
+  s,
+  editable,
+  tr,
+  toggle,
+  setWeight,
+  checkPr,
+}: {
+  e: PlannedExercise;
+  t: Training;
+  i: number;
+  s: SessionLog;
+  editable: boolean;
+  tr: ReturnType<typeof trend>;
+  toggle: (key: string, label?: string, sec?: number) => void;
+  setWeight: (key: string, value: string) => void;
+  checkPr: (exId: string, value: string) => void;
+}) {
+  const p = e.p;
+  const keys = setKeys(e);
+  const last = lastWeight(t.logs.sessions, e.id, i);
+  const sug = suggestedWeight(last, tr);
+  const allDone = keys.every((k) => s.checked[k]);
+  const shortName = e.name.split(" (")[0];
+  const sec = restSeconds(e.rest);
+
+  return (
+    <article
+      className={cx(
+        "grid gap-3 rounded-card border bg-card p-4",
+        allDone ? "border-acc/30" : "border-line",
+      )}
+    >
+      <div className="grid grid-cols-[44px_1fr] items-start gap-3">
+        <span className="grid size-11 place-items-center rounded-full bg-[#F4F4F5] text-card">
+          <Icon name={e.ico} size={20} strokeWidth={2.2} />
+        </span>
+        <div>
+          <h3 className="text-[17px] leading-tight">{e.name}</h3>
+          <span className="text-[13px] font-semibold text-mute">
+            {e.g} · descanso {e.rest}
+          </span>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        <Chip accent>
+          {p.s} × {p.r} @ RPE {p.rpe}
+        </Chip>
+        {p.xl ? <Chip>+{p.xl} extra esquerda</Chip> : null}
+        {!e.cardio ? (
+          <Chip>
+            {last
+              ? `Anterior ${nf(last, 1)} kg${sug != null && sug !== last ? ` · sugerida ${nf(sug, 1)}` : ""}`
+              : "Primeira vez: escolha pelo RPE"}
+          </Chip>
+        ) : null}
+      </div>
+      {e.cue ? <p className="text-sm text-mute">{e.cue}</p> : null}
+      <div className="grid gap-2">
+        {e.cardio ? (
+          <CheckRow
+            checked={!!s.checked[keys[0]]}
+            onToggle={() => toggle(keys[0])}
+            label={`${p.r} em ritmo de conversa`}
+            sub={`RPE ${p.rpe}`}
+            disabled={!editable}
+          />
+        ) : (
+          keys.map((k, n) => {
+            const extra = k.includes("-x");
+            const label = extra ? "Extra · esquerda" : `Série ${n + 1}`;
+            return (
+              <div key={k} className="grid grid-cols-[minmax(0,1fr)_108px] items-center gap-2">
+                <CheckRow
+                  checked={!!s.checked[k]}
+                  onToggle={() => toggle(k, shortName, sec)}
+                  label={label}
+                  sub={`${p.r} reps · RPE ${p.rpe}`}
+                  disabled={!editable}
+                />
+                <label className="flex h-[52px] items-center rounded-[14px] border border-line bg-card-2 px-2.5 focus-within:border-acc">
+                  <input
+                    inputMode="decimal"
+                    aria-label={`Carga ${extra ? "série extra" : `série ${n + 1}`} ${shortName}`}
+                    value={s.weights[k] ?? ""}
+                    placeholder={sug != null ? nf(sug, 1) : "0"}
+                    disabled={!editable}
+                    onChange={(ev) =>
+                      setWeight(k, ev.target.value.replace(/[^0-9.,]/g, "").slice(0, 6))
+                    }
+                    onBlur={(ev) => checkPr(e.id, ev.target.value)}
+                    className="w-full bg-transparent px-1 text-right text-[17px] font-bold outline-none placeholder:font-semibold placeholder:text-dim disabled:opacity-60"
+                  />
+                  <span className="text-[13px] font-semibold text-mute">kg</span>
+                </label>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </article>
+  );
+}

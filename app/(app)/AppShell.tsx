@@ -7,6 +7,7 @@ import { useEffect, type ReactNode } from "react";
 import { signOut } from "../(auth)/actions";
 import { EmptyState } from "@/components/EmptyState";
 import { FloatingBottomNav } from "@/components/FloatingBottomNav";
+import { Toaster } from "@/components/Toast";
 import { AccountContext, type ReadyAccount } from "@/lib/session/AccountContext";
 import { useAccount } from "@/lib/session/useAccount";
 import { useLogs } from "@/store/logs";
@@ -74,6 +75,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {body}
       </div>
       {showNav ? <FloatingBottomNav /> : null}
+      <Toaster />
     </AccountContext>
   );
 }
