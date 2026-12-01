@@ -57,3 +57,6 @@ export const parseNumber = (v: unknown): number | null => {
   const n = parseFloat(String(v ?? "").replace(",", "."));
   return Number.isFinite(n) ? n : null;
 };
+
+/** "10" → "10 reps"; "10 por lado" ou "15 min" ficam como estão. */
+export const repsLabel = (r: string) => (/[a-zà-ú]/i.test(r) ? r : `${r} reps`);

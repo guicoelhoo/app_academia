@@ -8,7 +8,7 @@ import { toast } from "@/components/Toast";
 import { Icon } from "@/components/ui/Icon";
 import { Button, CheckRow, Chip, cx } from "@/components/ui/primitives";
 import { executionAlerts } from "@/domain/alerts";
-import { DOW_P, fmt, kg, nf } from "@/domain/format";
+import { DOW_P, fmt, kg, nf, repsLabel } from "@/domain/format";
 import {
   BLOCK_DAYS,
   codeAt,
@@ -358,7 +358,7 @@ function ExerciseCard({
       </div>
       <div className="flex flex-wrap gap-1.5">
         <Chip>
-          {p.s} × {p.r} @ RPE {p.rpe}
+          {p.s} × {p.r} @ RPE {nf(p.rpe, 1)}
         </Chip>
         {p.xl ? <Chip>+{p.xl} extra esquerda</Chip> : null}
         {!e.cardio ? (
@@ -376,7 +376,7 @@ function ExerciseCard({
             checked={!!s.checked[keys[0]]}
             onToggle={() => toggle(keys[0])}
             label={`${p.r} em ritmo de conversa`}
-            sub={`RPE ${p.rpe}`}
+            sub={`RPE ${nf(p.rpe, 1)}`}
             disabled={!editable}
           />
         ) : (
@@ -389,7 +389,7 @@ function ExerciseCard({
                   checked={!!s.checked[k]}
                   onToggle={() => toggle(k, shortName, sec)}
                   label={label}
-                  sub={`${p.r} reps · RPE ${p.rpe}`}
+                  sub={`${repsLabel(p.r)} · RPE ${nf(p.rpe, 1)}`}
                   disabled={!editable}
                 />
                 <label className="flex h-[52px] items-center rounded-[14px] border border-line bg-card-2 px-2.5 focus-within:border-acc">

@@ -121,31 +121,33 @@ function NutricaoView({ t }: { t: Training }) {
 
       <section className="grid gap-3">
         <SectionTitle title="Refeições" aside={N.kcal.replace(" por dia", "")} />
-        <div className="grid grid-cols-2 gap-3">
-          {N.meals.map((ml) => {
-            const opt = day.planned[ml.id];
-            const o = opt != null ? ml.opts[opt] : undefined;
-            return (
-              <WorkoutCard
-                key={ml.id}
-                title={ml.name}
-                subtitle={`${ml.time} · ${ml.opts.length} opções`}
-                icons={ml.opts.map((_, n) => icoOf(ml.id, n))}
-                thumbTone="food"
-                highlighted={!!o}
-                badge={
-                  o ? (
-                    <Chip accent>
-                      <Icon name="check" size={14} strokeWidth={2.6} />
-                      <span className="max-w-[104px] truncate">{o.n.split(",")[0]}</span>
-                    </Chip>
-                  ) : null
-                }
-                onOpen={() => setMeal(ml.id)}
-              />
-            );
-          })}
-        </div>
+        {N.meals.length ? (
+          <div className="grid grid-cols-2 gap-3">
+            {N.meals.map((ml) => {
+              const opt = day.planned[ml.id];
+              const o = opt != null ? ml.opts[opt] : undefined;
+              return (
+                <WorkoutCard
+                  key={ml.id}
+                  title={ml.name}
+                  subtitle={`${ml.time} · ${ml.opts.length} opções`}
+                  icons={ml.opts.map((_, n) => icoOf(ml.id, n))}
+                  thumbTone="food"
+                  highlighted={!!o}
+                  badge={
+                    o ? (
+                      <Chip accent>
+                        <Icon name="check" size={14} strokeWidth={2.6} />
+                        <span className="max-w-[104px] truncate">{o.n.split(",")[0]}</span>
+                      </Chip>
+                    ) : null
+                  }
+                  onOpen={() => setMeal(ml.id)}
+                />
+              );
+            })}
+          </div>
+        ) : null}
         <p className="text-[13px] text-mute">{N.mealsNote}</p>
       </section>
 

@@ -8,7 +8,7 @@ const clone = (): ProgramBase => structuredClone(UPPER_LOWER_4S);
 
 describe("programa Upper/Lower 4 semanas", () => {
   it("passa em todas as regras", () => {
-    expect(checkProgram(UPPER_LOWER_4S)).toEqual({ ok: true, errors: [] });
+    expect(checkProgram(UPPER_LOWER_4S)).toEqual({ ok: true, errors: [], soft: [] });
   });
 
   it("tem os minutos e as séries do bloco original", () => {
