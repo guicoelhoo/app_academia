@@ -68,7 +68,7 @@ export function RingRow({ label, children }: { label: string; children: ReactNod
     <section aria-label={label} className="relative grid grid-cols-4 gap-1.5 pt-0.5">
       <span
         aria-hidden="true"
-        className="absolute top-[62px] right-[12.5%] left-[12.5%] h-0.5 bg-[linear-gradient(90deg,var(--card-3),#2b3442,var(--card-3))] max-[380px]:top-[56px]"
+        className="absolute top-[62px] right-[12.5%] left-[12.5%] h-0.5 bg-[linear-gradient(90deg,var(--card-3),var(--card-3),var(--card-3))] max-[380px]:top-[56px]"
       />
       {children}
     </section>

@@ -15,6 +15,7 @@ import { sortScans } from "@/domain/bodyScan";
 import { doneList } from "@/domain/training";
 import { uploadAvatar, useAvatarUrl } from "@/lib/session/avatar";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { getTheme, setTheme, type Theme } from "@/lib/theme";
 import { signOutSafely } from "@/offline/signOut";
 import { forgetLogsCopy } from "@/store/logs";
 import { useTraining, type Training } from "@/store/useTraining";
@@ -384,6 +385,7 @@ function Settings({ t, onReset }: { t: Training; onReset: () => void }) {
           </span>
         </div>
       ))}
+      <Appearance />
       <Fold title="O que é RPE">
         <p className="text-mute">{t.program.rpeExplain}</p>
       </Fold>
@@ -395,6 +397,40 @@ function Settings({ t, onReset }: { t: Training; onReset: () => void }) {
       <Button block variant="danger" onClick={onReset}>
         Zerar programa
       </Button>
+    </div>
+  );
+}
+
+/** Escuro, claro ou automático (segue o sistema). Vale só para este aparelho. */
+function Appearance() {
+  const [theme, set] = useState<Theme>(getTheme);
+  const opts: [Theme, string][] = [
+    ["dark", "Escuro"],
+    ["light", "Claro"],
+    ["auto", "Automático"],
+  ];
+  return (
+    <div className="grid gap-2 border-b border-line py-3">
+      <b className="font-bold">Aparência</b>
+      <div className="grid grid-cols-3 gap-1 rounded-full border border-line p-1" role="group">
+        {opts.map(([v, label]) => (
+          <button
+            key={v}
+            aria-pressed={theme === v}
+            onClick={() => {
+              set(v);
+              setTheme(v);
+            }}
+            className={cx(
+              "press h-10 rounded-full text-[15px] font-bold",
+              theme === v ? "bg-card-3 text-ink" : "text-ink-2",
+            )}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <small className="text-[13px] text-mute">Automático segue o modo do celular.</small>
     </div>
   );
 }

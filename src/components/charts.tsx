@@ -70,7 +70,7 @@ export function LineChart({
           x2={W}
           y1={Y(refLine)}
           y2={Y(refLine)}
-          stroke="#52525B"
+          stroke="var(--dim)"
           strokeDasharray="3 6"
           vectorEffect="non-scaling-stroke"
         />
@@ -97,7 +97,7 @@ export function LineChart({
               cy={Y(p.y)}
               r={dot}
               fill="#FF5722"
-              stroke="#0A0A0A"
+              stroke="var(--bg)"
               strokeWidth="2"
               vectorEffect="non-scaling-stroke"
             />
@@ -127,7 +127,7 @@ export function GhostWave({
       <path
         d={`M0 ${H * 0.8} C ${W * 0.15} ${H * 0.8},${W * 0.22} ${H * 0.25},${W * 0.38} ${H * 0.3} S ${W * 0.55} ${H * 0.78},${W * 0.7} ${H * 0.6} ${W * 0.85} ${H * 0.05},${W} ${H * 0.15}`}
         fill="none"
-        stroke="#3F3F46"
+        stroke="var(--ghost)"
         strokeWidth={stroke}
         strokeDasharray="7 9"
         strokeLinecap="round"
@@ -141,9 +141,9 @@ export function GhostWave({
 export function BodyMap({ back, load }: { back?: boolean; load: Record<string, number> }) {
   const f = (g: string) => {
     const v = load[g] || 0;
-    return v ? `rgba(255,87,34,${0.25 + v * 0.75})` : "#3A3A3F";
+    return v ? `rgba(255,87,34,${0.25 + v * 0.75})` : "var(--fig)";
   };
-  const base = "#2A2A2E";
+  const base = "var(--card-3)";
   return (
     <svg viewBox="0 0 100 152" aria-hidden="true" className="h-[118px] w-full">
       <circle cx="50" cy="12" r="8" fill={base} />
@@ -215,7 +215,7 @@ export function MacroDonut({
           return el;
         })
       ) : (
-        <circle cx="50" cy="50" r="36" fill="none" stroke="#2A2A2D" strokeWidth="12" />
+        <circle cx="50" cy="50" r="36" fill="none" stroke="var(--card-3)" strokeWidth="12" />
       )}
     </svg>
   );

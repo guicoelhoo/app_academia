@@ -30,7 +30,7 @@ export function Button({
         variant === "primary" && "bg-acc text-white",
         variant === "secondary" && "border border-line-2 bg-card-2 text-ink",
         variant === "ghost" && "text-acc-2",
-        variant === "danger" && "text-[#F87171]",
+        variant === "danger" && "text-danger",
         block && "w-full",
         className,
       )}
@@ -54,7 +54,7 @@ export function Chip({ accent, children }: { accent?: boolean; children: ReactNo
     <span
       className={cx(
         "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-bold whitespace-nowrap",
-        accent ? "bg-acc-soft text-acc-2" : "bg-white/7 text-ink-2",
+        accent ? "bg-acc-soft text-acc-2" : "bg-tint/7 text-ink-2",
       )}
     >
       {children}

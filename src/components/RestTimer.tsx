@@ -53,11 +53,11 @@ export function RestTimer({
       aria-live="polite"
       aria-hidden={!rest}
       className={cx(
-        "fixed bottom-[calc(96px+var(--safe-b))] left-1/2 z-[45] grid w-[min(488px,calc(100%-32px))] grid-cols-[1fr_auto_auto] items-center gap-2 rounded-[20px] border py-2.5 pr-2.5 pl-4 shadow-[0_12px_40px_rgb(0_0_0/0.6)] transition-transform duration-300",
+        "fixed bottom-[calc(96px+var(--safe-b))] left-1/2 z-[45] grid w-[min(488px,calc(100%-32px))] grid-cols-[1fr_auto_auto] items-center gap-2 rounded-[20px] border py-2.5 pr-2.5 pl-4 shadow-[var(--shadow-float)] transition-transform duration-300",
         rest
           ? "-translate-x-1/2 translate-y-0"
           : "pointer-events-none -translate-x-1/2 translate-y-[160px]",
-        done ? "border-acc bg-acc" : "border-line-2 bg-[#232326]",
+        done ? "border-acc bg-acc" : "border-line-2 bg-raised",
       )}
     >
       {rest ? (
@@ -70,7 +70,7 @@ export function RestTimer({
             <span />
             <button
               onClick={onDismiss}
-              className="press h-11 rounded-xl bg-white/10 px-3 text-sm font-bold"
+              className="press h-11 rounded-xl bg-tint/10 px-3 text-sm font-bold"
             >
               OK
             </button>
@@ -87,13 +87,13 @@ export function RestTimer({
             </div>
             <button
               onClick={onAdd15}
-              className="press h-11 rounded-xl bg-white/10 px-3 text-sm font-bold"
+              className="press h-11 rounded-xl bg-tint/10 px-3 text-sm font-bold"
             >
               +15 s
             </button>
             <button
               onClick={onDismiss}
-              className="press h-11 rounded-xl bg-white/10 px-3 text-sm font-bold"
+              className="press h-11 rounded-xl bg-tint/10 px-3 text-sm font-bold"
             >
               Pular
             </button>

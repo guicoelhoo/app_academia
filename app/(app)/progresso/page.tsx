@@ -116,19 +116,19 @@ function ProgressoView({ t }: { t: Training }) {
     <>
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[420px] bg-[radial-gradient(90%_70%_at_50%_0%,rgb(120_52_22/0.3),rgb(60_30_18/0.12)_45%,transparent_75%)]"
+        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[420px] [background:var(--glow)]"
       />
       <div className="relative z-[1] grid gap-5">
         <div className="grid grid-cols-[52px_1fr_52px] items-center pt-[calc(var(--safe-t)+8px)]">
           <button
-            className="press grid size-[52px] place-items-center rounded-full border border-line-2 bg-white/8"
+            className="press grid size-[52px] place-items-center rounded-full border border-line-2 bg-tint/8"
             onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
             aria-label="Voltar"
           >
             <Icon name="back" />
           </button>
           <div
-            className="inline-grid grid-cols-2 justify-self-center rounded-full border border-line-2 bg-white/8 p-1"
+            className="inline-grid grid-cols-2 justify-self-center rounded-full border border-line-2 bg-tint/8 p-1"
             role="group"
             aria-label="Tipo de estatística"
           >
@@ -139,7 +139,7 @@ function ProgressoView({ t }: { t: Training }) {
                 onClick={() => setMode(m)}
                 className={cx(
                   "press min-h-11 rounded-full px-5 font-bold",
-                  mode === m ? "bg-white/18 text-white" : "text-ink-2",
+                  mode === m ? "bg-tint/12 text-ink" : "text-ink-2",
                 )}
               >
                 {m === "treino" ? "Treino" : "Nutrição"}
@@ -234,7 +234,7 @@ function BigNumber({ label, value, unit }: { label: string; value: string; unit:
 }
 
 const selectCls =
-  "min-h-[52px] w-full appearance-none truncate rounded-full border border-line-2 bg-white/3 py-0 pr-9 pl-3.5 text-sm font-bold text-ink";
+  "min-h-[52px] w-full appearance-none truncate rounded-full border border-line-2 bg-tint/3 py-0 pr-9 pl-3.5 text-sm font-bold text-ink";
 
 function Select({ children }: { children: ReactNode }) {
   return (
@@ -381,7 +381,7 @@ function TreinoStats({
                   title={fmt(addDays(st, n))}
                   className={cx(
                     "aspect-square rounded-[5px]",
-                    days.has(addDays(st, n)) ? "bg-acc" : "bg-[#2A2A2D]",
+                    days.has(addDays(st, n)) ? "bg-acc" : "bg-card-3",
                   )}
                 />
               ))}
@@ -399,7 +399,7 @@ function TreinoStats({
                   key={n}
                   className={cx(
                     "aspect-square rounded-[2px]",
-                    days.has(addDays(st, n)) ? "bg-acc" : "bg-[#2A2A2D]",
+                    days.has(addDays(st, n)) ? "bg-acc" : "bg-card-3",
                   )}
                 />
               ))}

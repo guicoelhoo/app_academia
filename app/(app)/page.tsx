@@ -150,8 +150,8 @@ function InicioView({ t }: { t: Training }) {
         </Link>
       </header>
 
-      <article className="relative grid min-h-96 content-between gap-6 overflow-hidden rounded-poster border border-line-2 bg-[radial-gradient(120%_75%_at_100%_0%,rgb(255_87_34/0.5),rgb(255_87_34/0.1)_45%,transparent_72%),linear-gradient(165deg,#1E1512,#131315_62%)] p-6 shadow-[0_24px_60px_rgb(0_0_0/0.5)]">
-        <span className="text-sm font-bold text-[#FFB199]">{eye}</span>
+      <article className="relative grid min-h-96 content-between gap-6 overflow-hidden rounded-poster border border-line-2 p-6 shadow-[var(--shadow-float)] [background:var(--hero)]">
+        <span className="text-sm font-bold text-acc-ink-2">{eye}</span>
         <div className="relative z-[1] grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2">
           <h2 className="col-span-2 text-[clamp(42px,12.5vw,60px)] leading-[0.94] tracking-[-0.045em]">
             {title}
@@ -195,7 +195,7 @@ function InicioView({ t }: { t: Training }) {
 
       <ScanReminder t={t} />
 
-      <section className="grid gap-2.5 rounded-card border border-line bg-white/3 px-5 py-4 text-[15px] text-ink-2">
+      <section className="grid gap-2.5 rounded-card border border-line bg-tint/3 px-5 py-4 text-[15px] text-ink-2">
         {isSunday ? (
           <>
             <p>
@@ -242,7 +242,7 @@ function WeekRing({ done, total }: { done: number; total: number }) {
       aria-label={`${done} de ${total} treinos da semana`}
     >
       <svg viewBox="0 0 110 110" className="size-full -rotate-90" aria-hidden="true">
-        <circle cx="55" cy="55" r={r} fill="none" stroke="rgb(255 255 255 / 0.1)" strokeWidth="9" />
+        <circle cx="55" cy="55" r={r} fill="none" stroke="var(--card-3)" strokeWidth="9" />
         <circle
           cx="55"
           cy="55"
@@ -285,8 +285,8 @@ function WeekDots({ t, wk }: { t: Training; wk: number }) {
               className={cx(
                 "grid size-9 place-items-center rounded-full border-2",
                 state === "done" && "border-acc bg-acc",
-                state === "off" && "border-dashed border-[#2E2E33]",
-                state === "miss" && "border-[#5B2A1E]",
+                state === "off" && "border-dashed border-line-2",
+                state === "miss" && "border-acc/40",
                 state === "sched" && "border-card-3",
                 x === t.todayIdx && "shadow-[0_0_0_3px_var(--bg),0_0_0_5px_var(--ink-2)]",
               )}

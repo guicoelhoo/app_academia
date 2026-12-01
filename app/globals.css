@@ -1,8 +1,13 @@
 @import "tailwindcss";
 
-/* Design system (docs/CONTEXTO-PROJETO-TREINO.md, seção 7). Só modo escuro. */
+/* light:… vale quando o tema claro está ativo (html[data-theme="light"]). */
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
+/* Design system (docs/CONTEXTO-PROJETO-TREINO.md, seção 7). Escuro por padrão; o claro é opção
+   em Perfil → Configurações → Aparência (html[data-theme="light"]). Toda cor de tela sai daqui. */
 :root {
   --bg: #0a0a0a;
+  --bg-rgb: 10 10 10;
   --card: #18181b;
   --card-2: #1f1f23;
   --card-3: #27272a;
@@ -15,11 +20,91 @@
   --acc: #ff5722;
   --acc-2: #ff7a4d;
   --acc-soft: rgb(255 87 34 / 0.16);
+  /* texto laranja suave sobre fundo escuro/laranja-claro (avisos, rótulo do Início) */
+  --acc-ink: #ffd9cc;
+  --acc-ink-2: #ffb199;
+  --tint: #ffffff; /* camadas translúcidas: branco no escuro, preto no claro */
+  --sheet: #161618;
+  --raised: #232326;
+  --glass: rgb(44 44 48 / 0.78);
+  --nav-on: #141416;
+  --warn: #fde68a;
+  --warn-soft: rgb(234 179 8 / 0.13);
+  --danger: #f87171;
+  --fig: #3a3a3f;
+  --ghost: #3f3f46;
+  --food-1: #5a2e1c;
+  --food-2: #3b3a22;
+  --food-3: #24343a;
+  --food-ink: #fbe3d6;
+  --shadow-float: 0 10px 40px rgb(0 0 0 / 0.55);
+  --hero:
+    radial-gradient(
+      120% 75% at 100% 0%,
+      rgb(255 87 34 / 0.5),
+      rgb(255 87 34 / 0.1) 45%,
+      transparent 72%
+    ),
+    linear-gradient(165deg, #1e1512, #131315 62%);
+  --glow: radial-gradient(
+    90% 70% at 50% 0%,
+    rgb(120 52 22 / 0.3),
+    rgb(60 30 18 / 0.12) 45%,
+    transparent 75%
+  );
   --radius: 20px;
   --radius-poster: 30px;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   color-scheme: dark;
+}
+
+html[data-theme="light"] {
+  --bg: #f4f4f5;
+  --bg-rgb: 244 244 245;
+  --card: #ffffff;
+  --card-2: #f4f4f5;
+  --card-3: #e4e4e7;
+  --line: rgb(0 0 0 / 0.07);
+  --line-2: rgb(0 0 0 / 0.12);
+  --ink: #18181b;
+  --ink-2: #3f3f46;
+  --mute: #6b6b74;
+  --dim: #a1a1aa;
+  --acc-2: #c2410c; /* laranja escuro: o #FF5722 não passa em contraste como texto no branco */
+  --acc-soft: rgb(255 87 34 / 0.12);
+  --acc-ink: #9a3412;
+  --acc-ink-2: #c2410c;
+  --tint: #000000;
+  --sheet: #ffffff;
+  --raised: #ffffff;
+  --glass: rgb(255 255 255 / 0.86);
+  --nav-on: #f4f4f5;
+  --warn: #92400e;
+  --warn-soft: rgb(234 179 8 / 0.16);
+  --danger: #dc2626;
+  --fig: #d4d4d8;
+  --ghost: #d4d4d8;
+  --food-1: #fde2d6;
+  --food-2: #f1efcf;
+  --food-3: #d9ecef;
+  --food-ink: #5a2e1c;
+  --shadow-float: 0 10px 30px rgb(0 0 0 / 0.12);
+  --hero:
+    radial-gradient(
+      120% 75% at 100% 0%,
+      rgb(255 87 34 / 0.28),
+      rgb(255 87 34 / 0.06) 45%,
+      transparent 72%
+    ),
+    linear-gradient(165deg, #fff4ee, #ffffff 62%);
+  --glow: radial-gradient(
+    90% 70% at 50% 0%,
+    rgb(255 87 34 / 0.12),
+    rgb(255 87 34 / 0.04) 45%,
+    transparent 75%
+  );
+  color-scheme: light;
 }
 
 @theme inline {
@@ -36,6 +121,20 @@
   --color-acc: var(--acc);
   --color-acc-2: var(--acc-2);
   --color-acc-soft: var(--acc-soft);
+  --color-acc-ink: var(--acc-ink);
+  --color-acc-ink-2: var(--acc-ink-2);
+  --color-tint: var(--tint);
+  --color-sheet: var(--sheet);
+  --color-raised: var(--raised);
+  --color-glass: var(--glass);
+  --color-nav-on: var(--nav-on);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-food-1: var(--food-1);
+  --color-food-2: var(--food-2);
+  --color-food-3: var(--food-3);
+  --color-food-ink: var(--food-ink);
   --radius-card: var(--radius);
   --radius-poster: var(--radius-poster);
   --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;

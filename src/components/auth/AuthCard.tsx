@@ -13,7 +13,21 @@ export function AuthCard({
 }) {
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-[420px] content-center gap-8 px-5 pt-[calc(var(--safe-t)+32px)] pb-[calc(var(--safe-b)+32px)]">
-      <Image src="/brand/brasa-horizontal.svg" alt="Brasa" width={150} height={38} priority />
+      <Image
+        src="/brand/brasa-horizontal.svg"
+        alt="Brasa"
+        width={150}
+        height={38}
+        priority
+        className="light:hidden"
+      />
+      <Image
+        src="/brand/brasa-horizontal-light.svg"
+        alt="Brasa"
+        width={150}
+        height={38}
+        className="hidden light:block"
+      />
       <div className="grid gap-2">
         <h1 className="text-[32px] leading-none font-extrabold tracking-tight">{title}</h1>
         {lead ? <p className="text-mute">{lead}</p> : null}
@@ -41,16 +55,13 @@ export function Field({
 export function FormMessage({ error, ok }: { error?: string; ok?: string }) {
   if (error)
     return (
-      <p
-        role="alert"
-        className="rounded-2xl bg-[rgb(234_179_8/0.13)] px-4 py-3 text-sm text-[#FDE68A]"
-      >
+      <p role="alert" className="rounded-2xl bg-warn-soft px-4 py-3 text-sm text-warn">
         {error}
       </p>
     );
   if (ok)
     return (
-      <p role="status" className="rounded-2xl bg-acc-soft px-4 py-3 text-sm text-[#FFD9CC]">
+      <p role="status" className="rounded-2xl bg-acc-soft px-4 py-3 text-sm text-acc-ink">
         {ok}
       </p>
     );

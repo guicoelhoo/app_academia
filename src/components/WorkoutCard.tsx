@@ -5,9 +5,9 @@ import { cx } from "./ui/primitives";
 
 /** Fundos das miniaturas de comida (uma cor por opção) com o ícone em tom claro. */
 export const FOOD_BG = [
-  "bg-[#5A2E1C] text-[#FBE3D6]",
-  "bg-[#3B3A22] text-[#FBE3D6]",
-  "bg-[#24343A] text-[#FBE3D6]",
+  "bg-food-1 text-food-ink",
+  "bg-food-2 text-food-ink",
+  "bg-food-3 text-food-ink",
 ];
 
 export function Thumbs({
@@ -28,14 +28,14 @@ export function Thumbs({
           className={cx(
             "grid size-10 flex-none place-items-center rounded-full border-2 border-card",
             n > 0 && "-ml-2.5",
-            tone === "food" ? `${FOOD_BG[n % 3]}` : "bg-[#F4F4F5] text-card",
+            tone === "food" ? `${FOOD_BG[n % 3]}` : "bg-ink text-card",
           )}
         >
           <Icon name={ic} size={20} strokeWidth={2.2} />
         </span>
       ))}
       {icons.length > max ? (
-        <span className="-ml-2.5 grid size-10 place-items-center rounded-full border-2 border-card bg-[#F4F4F5] text-sm font-extrabold text-card">
+        <span className="-ml-2.5 grid size-10 place-items-center rounded-full border-2 border-card bg-ink text-sm font-extrabold text-card">
           +{icons.length - max}
         </span>
       ) : null}

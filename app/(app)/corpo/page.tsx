@@ -491,7 +491,7 @@ function ScanForm({
         </summary>
         <div className="mt-3 grid grid-cols-2 gap-3">{MORE.map(metric)}</div>
       </details>
-      {err ? <p className="text-sm text-[#FDE68A]">{err}</p> : null}
+      {err ? <p className="text-sm text-warn">{err}</p> : null}
       <Button type="submit" variant="primary" block>
         Salvar medição
       </Button>
