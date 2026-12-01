@@ -36,6 +36,30 @@ recrie com `npm run user:create -- --local teste@example.test atleta_teste "Atle
 `npm run program:seed -- --local atleta_teste private/programs/exemplo.json`; depois defina a senha em
 "Esqueci minha senha" e abra o link no Mailpit local (http://127.0.0.1:54324).
 
+## Modo offline (service worker)
+
+O service worker só roda no build de produção. Para testar no computador:
+
+```bash
+bash scripts/prod-local.sh 3100   # build + next start em http://localhost:3100, banco local
+npm run test:offline              # outro terminal: Chromium do Playwright, sem internet de verdade
+```
+
+O teste entra com o usuário de teste, espera o app guardar as páginas, corta a internet, navega
+pelas abas, marca série, anota carga, finaliza o treino, reabre sem internet e confere que tudo
+sobe quando a rede volta. O navegador embutido do app Claude não registra service workers.
+
+### Roteiro no iPhone (produção)
+
+1. Safari → abra o site → Compartilhar → **Adicionar à Tela de Início**.
+2. Abra pelo ícone, entre na conta e passe pelas 5 abas (espere uns 10 s na primeira vez).
+3. Feche o app, ligue o **modo avião** e abra de novo pelo ícone.
+4. Início → Começar treino → marque séries, anote cargas → Finalizar → Concluir.
+   Deve aparecer "Sem internet · salvo no aparelho".
+5. Feche e reabra ainda em modo avião: o treino continua concluído.
+6. Desligue o modo avião e abra o app: o aviso some. No Supabase (Table Editor →
+   `workout_sessions`) o treino aparece com `done_on` de hoje.
+
 ## Usuários e programas
 
 O cadastro pelo site é fechado. Usuários são criados por script, com a chave secreta do `.env.local`

@@ -3,7 +3,6 @@
 // Porte de Perfil(), settingsSheet(), editProf() e do fluxo "Zerar programa" do legado.
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { signOut } from "../../(auth)/actions";
 import { AppHeader } from "@/components/AppHeader";
 import { BottomSheet } from "@/components/BottomSheet";
 import { toast } from "@/components/Toast";
@@ -15,6 +14,8 @@ import { BLOCK_DAYS, codeAt } from "@/domain/program/calendar";
 import { doneList } from "@/domain/training";
 import { uploadAvatar, useAvatarUrl } from "@/lib/session/avatar";
 import { supabaseBrowser } from "@/lib/supabase/client";
+import { signOutSafely } from "@/offline/signOut";
+import { forgetLogsCopy } from "@/store/logs";
 import { useTraining, type Training } from "@/store/useTraining";
 
 export default function Perfil() {
@@ -383,7 +384,7 @@ function Settings({ t, onReset }: { t: Training; onReset: () => void }) {
       <Fold title="O que é RPE">
         <p className="text-mute">{t.program.rpeExplain}</p>
       </Fold>
-      <form action={signOut}>
+      <form action={signOutSafely}>
         <Button type="submit" block>
           Sair da conta
         </Button>
@@ -436,7 +437,8 @@ function ResetFlow({ t, today, onCancel }: { t: Training; today: string; onCance
           setBusy(false);
           return toast("Não deu para zerar agora. Confira a conexão e tente de novo.");
         }
-        // Recarrega para todas as telas lerem o estado novo do banco.
+        // Esquece a cópia do aparelho e recarrega: todas as telas leem o estado novo do banco.
+        await forgetLogsCopy(t.profile.id);
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga completa de propósito
         window.location.assign("/");
       }}

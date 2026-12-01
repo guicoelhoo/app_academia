@@ -21,6 +21,7 @@ Status: **aguardando aprovação**. Nenhum código escrito ainda.
 | Ficha em Word (C) | Entra depois, como botão "Baixar ficha para imprimir" (fase 2 do produto) |
 | Check-in (A) | Sem resposta ainda. Por padrão vira diário semanal com resumo em números. |
 | Plano aprovado | 30/11/2026 |
+| Offline (fase 6, 01/12/2026) | **Sem Dexie e sem Serwist.** O store (Zustand) continua sendo a fonte das telas; o aparelho guarda uma cópia da conta e dos registros e a fila de envios (`idb-keyval`, em `src/offline/`). O Serwist para Turbopack não suporta `cacheComponents`, então o service worker é próprio (`public/sw.js`). Ver a seção 6. |
 
 ### Como as regras do técnico ficam sem o técnico
 Elas continuam como **funções do app**, com texto neutro e informativo:
@@ -61,8 +62,8 @@ Elas continuam como **funções do app**, com texto neutro e informativo:
 | Estilo | Tailwind CSS v4 com tokens em CSS vars (`--bg`, `--card`, `--acc`…). Sem kit de UI. | — |
 | Auth e dados | Supabase (Postgres, Auth e Storage) com `@supabase/ssr` | ssr 0.12 |
 | Estado | Zustand | — |
-| Offline | Dexie (IndexedDB) e fila de sincronização própria | — |
-| PWA | Serwist (`@serwist/next`) | 9.6 |
+| Offline | IndexedDB via `idb-keyval`: cópia dos dados e fila de sincronização própria | 6 |
+| PWA | Service worker próprio (`public/sw.js`), sem Serwist | — |
 | Validação | Zod | — |
 | Gráficos | SVG próprio, portado de `lineSVG`, `bodySVG` e `ProgressRing` do legado | — |
 | Testes | Vitest para o domínio, Playwright para os fluxos e testes de RLS contra o Supabase | — |
@@ -281,19 +282,24 @@ Exceções:
 
 ## 6. Offline-first
 
-1. **Instalação:** o Serwist faz precache do shell (HTML, JS, CSS, fonte Inter self-hosted e ícones).
-2. **Após o login:** o app puxa tudo do usuário para o Dexie: programa, estado e registros do bloco.
-3. **Leitura:** as telas leem **sempre do Dexie**, com `useLiveQuery`. A rede nunca bloqueia a tela.
-4. **Escrita:**
-   - marcar série, digitar carga ou finalizar grava no Dexie com `updated_at = agora`;
-   - em seguida enfileira um `upsert` no **outbox**, agrupando por registro para não enviar 30 escritas por série.
-5. **Sync:**
-   - roda ao voltar a conexão (`online`), ao voltar para o app (`visibilitychange`) e a cada 30 s com o app aberto;
-   - **push:** envia o outbox em lote;
-   - **pull:** busca `updated_at > ultimoPull`;
-   - **conflito:** vence o `updated_at` mais recente, comparado por registro.
-6. **Indicador na nav:** "Sincronizado", "Salvo no aparelho" ou "Sincronizando…".
-7. **Sessão expirada offline:** os dados continuam visíveis e gravando. O login só é pedido quando houver rede e o refresh token falhar.
+Como ficou na fase 6 (difere do plano original: sem Dexie e sem Serwist).
+
+1. **Service worker** (`public/sw.js`, registrado só em produção, depois do login):
+   - na instalação baixa as 5 abas, os 28 `/treino/N` e todos os arquivos `/_next/static` que elas usam;
+   - páginas: rede primeiro (limite de 4 s), sem rede a última cópia boa *daquela* página; nunca guarda redirecionamento (ex.: para o login);
+   - navegação interna (RSC) sem rede devolve o HTML guardado, e o Next faz a navegação completa;
+   - `/_next/static`: cache primeiro; ícones e manifest: cópia e atualiza por trás;
+   - com internet, o app pede para renovar a cópia das páginas no máximo uma vez por dia.
+2. **Conta sem internet** (`src/lib/session/useAccount.ts`): abre com perfil e programa guardados no aparelho (o programa é revalidado pelo schema). Só volta ao login quando o servidor recusa a sessão (erro de autenticação 400–403); sem rede, erro 5xx ou projeto pausado mantêm o app aberto. Mesmo nesse caso a fila do usuário fica guardada e sobe quando ele entrar de novo.
+3. **Registros** (`src/store/logs.ts`):
+   - a tela abre na hora com a cópia do aparelho; com rede, envia a fila e só depois lê o Supabase;
+   - toda edição grava, na hora, a fila (`<uid>:outbox`) e a cópia (`<uid>:logs`): o app pode fechar a qualquer momento;
+   - o `updated_at` de cada linha é o da edição, e o gatilho do banco faz "a última escrita vence";
+   - recusa definitiva do banco (4xx, menos 401/408/429, ou códigos 22/23) descarta só aquele envio, para não travar a fila; sem rede e 5xx tentam de novo em 8 s;
+   - sincroniza ao voltar a rede, ao voltar para o app e a cada 60 s; leitura com erro nunca troca os dados por listas vazias.
+4. **Indicador:** "Sem internet · salvo no aparelho", acima da barra, só enquanto há algo sem subir.
+5. **Sair da conta** primeiro envia a fila; com algo pendente (sem internet) não sai. Só com a fila vazia apaga o que o app guardou no aparelho. **Zerar programa** apaga a cópia dos registros. Troca de usuário no mesmo aparelho limpa a memória e as cópias do anterior (a fila dele fica separada).
+6. **Teste:** `npm run test:offline` (Playwright, build de produção local). Ver docs/OPERACAO.md.
 
 ## 7. Fases e critério de pronto
 
@@ -304,7 +310,7 @@ Exceções:
 | 3 | **Auth, schema e RLS.** | Migrações aplicadas. Guilherme loga por e-mail e por `guicoelhoo`. Cadastro público fechado. Testes de RLS provam que A não lê nem escreve dados de B. "Esqueci minha senha" funciona. Usuário sem programa vê o estado vazio. |
 | 4 | **Design system e componentes.** | Tokens e os 10 componentes numa página `/dev/componentes` (fora de produção). Screenshots em 390 px. |
 | 5 | **Telas, uma por vez:** Início → Treinos → Execução → Progresso → Nutrição → Perfil. | Para cada tela: mesmo comportamento do legado e screenshot em 390 px antes e depois do `/unslop`. Playwright cobre o fluxo login → iniciar → marcar → finalizar → ver no Progresso. |
-| 6 | **Offline e PWA.** | Instalado no iPhone, em modo avião, dá para executar e finalizar o treino. Ao voltar a rede, os dados aparecem no Supabase. Lighthouse PWA sem erros. |
+| 6 | **Offline e PWA.** | Instalado no iPhone, em modo avião, dá para executar e finalizar o treino. Ao voltar a rede, os dados aparecem no Supabase. Instalável segundo o Chrome (`Page.getInstallabilityErrors`, no `test:offline`): o Lighthouse 12 removeu a categoria PWA. |
 | 7 | **Importação do legado.** | Colar o JSON do app antigo mostra a prévia (X treinos, Y pesos…) e grava. Um teste cobre um JSON real anonimizado. |
 | 8 | **Produção.** | Domínio `*.vercel.app` ativo, cabeçalhos de segurança, cron de keepalive, `docs/OPERACAO.md` (reativar o Supabase, criar usuário, cadastrar programa) e o Guilherme usando. |
 

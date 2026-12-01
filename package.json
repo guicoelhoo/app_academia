@@ -16,11 +16,13 @@
     "parity": "tsx --tsconfig tsconfig.json scripts/legacy-parity.ts",
     "test:rls": "vitest run --config vitest.rls.config.mts",
     "user:create": "tsx --tsconfig tsconfig.json scripts/create-user.mts",
-    "program:seed": "tsx --tsconfig tsconfig.json scripts/seed-program.mts"
+    "program:seed": "tsx --tsconfig tsconfig.json scripts/seed-program.mts",
+    "test:offline": "tsx tests/e2e/offline.mts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
+    "idb-keyval": "^6.3.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -35,6 +37,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "playwright": "^1.65.1",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
     "supabase": "^3.4.0",
