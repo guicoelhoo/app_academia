@@ -183,12 +183,18 @@ export function BodyMap({ back, load }: { back?: boolean; load: Record<string, n
 }
 
 /** Rosca de macros (proteína, carboidrato, gordura em kcal). */
-export function MacroDonut({ parts }: { parts: { value: number; color: string }[] }) {
+export function MacroDonut({
+  parts,
+  className = "size-24",
+}: {
+  parts: { value: number; color: string }[];
+  className?: string;
+}) {
   const tot = parts.reduce((a, p) => a + p.value, 0);
   const C = 2 * Math.PI * 36;
   let off = 0;
   return (
-    <svg viewBox="0 0 100 100" className="size-24 -rotate-90" aria-hidden="true">
+    <svg viewBox="0 0 100 100" className={`${className} -rotate-90`} aria-hidden="true">
       {tot ? (
         parts.map((p, n) => {
           const l = (p.value / tot) * C;

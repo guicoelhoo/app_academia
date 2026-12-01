@@ -2,7 +2,7 @@
 // Progresso: Treino | Nutrição, filtros, 7D/30D/90D/1A, gráfico principal e grid 2×2, mais
 // recordes, peso, vitórias e check-ins. Porte de Progresso(), bwCard, winsCard e checkinsHist.
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { BodyMap, GhostWave, LineChart, MacroDonut, type Pt } from "@/components/charts";
 import { Bars, GhostBars, StatCard } from "@/components/StatCard";
@@ -63,7 +63,11 @@ function ProgressoView({ t }: { t: Training }) {
 
   const controls = (
     <>
-      <div className="flex gap-0.5" role="group" aria-label="Período">
+      <div
+        className="grid grid-cols-4 gap-1 rounded-full border border-line p-1"
+        role="group"
+        aria-label="Período"
+      >
         {(Object.keys(LEN) as Period[]).map((k) => (
           <button
             key={k}
@@ -73,10 +77,8 @@ function ProgressoView({ t }: { t: Training }) {
               setOff(0);
             }}
             className={cx(
-              "press h-11 min-w-12 rounded-[14px] text-[15px] font-extrabold",
-              per === k
-                ? "bg-[#4A1E0E] text-white shadow-[inset_0_0_0_1px_rgb(255_87_34/0.35)]"
-                : "text-ink-2",
+              "press h-10 rounded-full text-[15px] font-bold tabular-nums",
+              per === k ? "bg-card-3 text-ink" : "text-ink-2",
             )}
           >
             {k}
@@ -114,7 +116,7 @@ function ProgressoView({ t }: { t: Training }) {
     <>
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[420px] bg-[radial-gradient(90%_70%_at_50%_0%,rgb(120_52_22/0.55),rgb(60_30_18/0.25)_45%,transparent_80%)]"
+        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[420px] bg-[radial-gradient(90%_70%_at_50%_0%,rgb(120_52_22/0.3),rgb(60_30_18/0.12)_45%,transparent_75%)]"
       />
       <div className="relative z-[1] grid gap-5">
         <div className="grid grid-cols-[52px_1fr_52px] items-center pt-[calc(var(--safe-t)+8px)]">
@@ -220,32 +222,32 @@ function MainChart({
   );
 }
 
-function BigNumber({
-  label,
-  value,
-  unit,
-  aside,
-}: {
-  label: string;
-  value: string;
-  unit: string;
-  aside: ReactNode;
-}) {
+function BigNumber({ label, value, unit }: { label: string; value: string; unit: string }) {
   return (
-    <div className="grid grid-cols-[1fr_auto] items-end gap-2.5">
-      <div>
-        <span className="font-semibold text-ink-2">{label}</span>
-        <div className="text-[34px] leading-[1.05] font-black tracking-tight">
-          {value} <small className="text-base font-semibold text-ink-2">{unit}</small>
-        </div>
+    <div>
+      <span className="font-semibold text-ink-2">{label}</span>
+      <div className="text-[34px] leading-[1.05] font-black tracking-tight tabular-nums">
+        {value} <small className="text-base font-semibold text-ink-2">{unit}</small>
       </div>
-      {aside}
     </div>
   );
 }
 
 const selectCls =
   "min-h-[52px] w-full appearance-none truncate rounded-full border border-line-2 bg-white/3 py-0 pr-9 pl-3.5 text-sm font-bold text-ink";
+
+function Select({ children }: { children: ReactNode }) {
+  return (
+    <div className="relative">
+      {children}
+      <Icon
+        name="down"
+        size={18}
+        className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-ink-2"
+      />
+    </div>
+  );
+}
 
 function TreinoStats({
   t,
@@ -328,39 +330,43 @@ function TreinoStats({
     <>
       <MainChart pts={pts} L={L} empty="Sem registros neste período" />
       <div className="grid grid-cols-2 gap-2.5">
-        <select
-          className={selectCls}
-          value={tpl}
-          onChange={(e) => (setTpl(e.target.value as WorkoutCode | "all"), setEx("all"))}
-          aria-label="Filtrar por treino"
-        >
-          <option value="all">Todos os treinos</option>
-          {(Object.keys(program.templates) as WorkoutCode[]).map((k) => (
-            <option key={k} value={k}>
-              {program.templates[k].name}
-            </option>
-          ))}
-        </select>
-        <select
-          className={selectCls}
-          value={exSel}
-          onChange={(e) => setEx(e.target.value)}
-          aria-label="Filtrar por exercício"
-        >
-          <option value="all">Todos os exercícios</option>
-          {exOpts.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.name.split(" (")[0]}
-            </option>
-          ))}
-        </select>
+        <Select>
+          <select
+            className={selectCls}
+            value={tpl}
+            onChange={(e) => (setTpl(e.target.value as WorkoutCode | "all"), setEx("all"))}
+            aria-label="Filtrar por treino"
+          >
+            <option value="all">Todos os treinos</option>
+            {(Object.keys(program.templates) as WorkoutCode[]).map((k) => (
+              <option key={k} value={k}>
+                {program.templates[k].name}
+              </option>
+            ))}
+          </select>
+        </Select>
+        <Select>
+          <select
+            className={selectCls}
+            value={exSel}
+            onChange={(e) => setEx(e.target.value)}
+            aria-label="Filtrar por exercício"
+          >
+            <option value="all">Todos os exercícios</option>
+            {exOpts.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name.split(" (")[0]}
+              </option>
+            ))}
+          </select>
+        </Select>
       </div>
       <BigNumber
         label={exSel === "all" ? "Volume do período" : "Carga máxima"}
         value={total ? nf(total) : "—"}
         unit="kg"
-        aside={controls}
       />
+      {controls}
       {range}
       <div className="grid grid-cols-2 gap-3">
         <StatCard title="Frequência" value={days.size} unit={days.size === 1 ? "dia" : "dias"}>
@@ -488,12 +494,8 @@ function NutriStats({
   return (
     <>
       <MainChart pts={pts} L={L} refLine={TG.kcal} empty="Sem registros neste período" />
-      <BigNumber
-        label="Média de calorias"
-        value={ms.length ? nf(avg("kcal")) : "—"}
-        unit="kcal"
-        aside={controls}
-      />
+      <BigNumber label="Média de calorias" value={ms.length ? nf(avg("kcal")) : "—"} unit="kcal" />
+      {controls}
       {range}
       <div className="grid grid-cols-2 gap-3">
         <StatCard
@@ -505,26 +507,28 @@ function NutriStats({
           {ms.length ? <Bars values={pB} max={TG.p} dimBelow={TG.p - 10} /> : <GhostBars />}
         </StatCard>
         <StatCard title="Macros" foot={tot ? "média do período" : "Sem registros"}>
-          <div className="flex h-full items-center justify-center gap-3.5">
+          <div className="grid h-full content-center justify-items-center gap-3">
             <MacroDonut
+              className="size-16"
               parts={[
                 { value: P, color: "#FF5722" },
                 { value: C, color: "#FFB199" },
                 { value: G, color: "#7C2D12" },
               ]}
             />
-            <div className="grid gap-1 text-[13px] font-semibold text-ink-2">
+            <div className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-1.5 gap-y-1 text-[13px] font-semibold text-ink-2">
               {(
                 [
-                  ["P", P, "#FF5722"],
-                  ["C", C, "#FFB199"],
-                  ["G", G, "#7C2D12"],
+                  ["Proteína", P, "#FF5722"],
+                  ["Carbo", C, "#FFB199"],
+                  ["Gordura", G, "#7C2D12"],
                 ] as const
               ).map(([k, v, col]) => (
-                <span key={k} className="flex items-center gap-1.5">
+                <Fragment key={k}>
                   <i className="h-3.5 w-1 rounded-sm" style={{ background: col }} />
-                  {k} {pct(v)}
-                </span>
+                  <span>{k}</span>
+                  <span className="text-right tabular-nums">{pct(v) || "—"}</span>
+                </Fragment>
               ))}
             </div>
           </div>
