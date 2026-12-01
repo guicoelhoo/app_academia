@@ -12,7 +12,7 @@ export function AppHeader({
   action?: ReactNode;
 }) {
   return (
-    <header className="sticky top-0 z-20 -mx-[18px] grid min-h-[60px] grid-cols-[72px_1fr_72px] items-center bg-[linear-gradient(var(--bg)_78%,rgb(10_10_10/0))] px-[18px] pt-[calc(var(--safe-t)+6px)] pb-1.5">
+    <header className="sticky top-0 z-20 -mx-5 grid min-h-[60px] grid-cols-[72px_1fr_72px] items-center bg-[linear-gradient(var(--bg)_78%,rgb(10_10_10/0))] px-5 pt-[calc(var(--safe-t)+6px)] pb-1.5">
       <span
         className="inline-flex items-center gap-1.5 text-xl font-extrabold"
         aria-label={`Ofensiva de ${streak} ${streak === 1 ? "treino" : "treinos"}`}

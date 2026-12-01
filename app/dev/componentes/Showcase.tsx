@@ -27,7 +27,7 @@ export function Showcase() {
   const sched = new Set(["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-05", "2026-12-06"]);
 
   return (
-    <div className="mx-auto grid w-full max-w-[520px] gap-[22px] px-[18px] pb-[calc(170px+var(--safe-b))]">
+    <div className="mx-auto grid w-full max-w-[520px] gap-6 px-5 pb-[calc(170px+var(--safe-b))]">
       <AppHeader
         title="Componentes"
         streak={3}
@@ -117,7 +117,9 @@ export function Showcase() {
         </Button>
         <Button onClick={() => setSheet(true)}>Abrir folha</Button>
         <Chip>Bônus</Chip>
-        <Chip accent>✓ Concluído</Chip>
+        <Chip accent>
+          <Icon name="check" size={16} strokeWidth={3} /> Concluído
+        </Chip>
       </div>
 
       <Card>

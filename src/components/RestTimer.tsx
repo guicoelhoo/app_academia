@@ -64,10 +64,8 @@ export function RestTimer({
         done ? (
           <>
             <div>
-              <b className="text-[26px] font-black tracking-tight">Bora!</b>
-              <small className="block text-xs font-semibold text-white">
-                Descanso acabou · próxima série
-              </small>
+              <b className="text-[26px] font-black tracking-tight">Próxima série</b>
+              <small className="block text-xs font-semibold text-white">Descanso acabou</small>
             </div>
             <span />
             <button
