@@ -19,3 +19,9 @@ export const addDays = (iso: string, n: number): string => {
 
 export const diffDays = (a: string, b: string): number =>
   Math.round((parseISO(b).getTime() - parseISO(a).getTime()) / 864e5);
+
+/** Domingo da semana da data (semana do calendário do app: domingo a sábado). */
+export const sundayOf = (iso: string): string => addDays(iso, -parseISO(iso).getDay());
+
+/** Dia da semana no índice do programa: 0 = segunda … 6 = domingo. */
+export const programDow = (iso: string): number => (parseISO(iso).getDay() + 6) % 7;
