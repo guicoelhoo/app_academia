@@ -1,0 +1,28 @@
+{
+  "name": "Bloco de 4 Semanas (exemplo)",
+  "subtitle": "Secar mantendo a força",
+  "startDate": "2026-11-30",
+  "athlete": {
+    "first": "Atleta",
+    "full": "Atleta Exemplo",
+    "goal": "Perder gordura mantendo a força",
+    "level": "Intermediário",
+    "equipment": "Academia completa",
+    "split": "Upper/Lower 4x + 1 dia extra",
+    "days": "Seg, Ter, Qua, Sáb e Dom",
+    "sessionMin": 75,
+    "startWeight": 80,
+    "startWeightDate": "2026-11-28",
+    "priorities": "Abdômen, ombro e costas",
+    "accommodations": []
+  },
+  "prs": [
+    {
+      "key": "squat",
+      "w": 60,
+      "r": null,
+      "d": "2026-11-28",
+      "note": "ponto de partida informado"
+    }
+  ]
+}
