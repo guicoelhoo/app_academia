@@ -4,14 +4,13 @@
 // substituem a página só depois de carregar.
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, type ReactNode } from "react";
-import { signOut } from "../(auth)/actions";
 import { EmptyState } from "@/components/EmptyState";
 import { FloatingBottomNav } from "@/components/FloatingBottomNav";
 import { SyncStatus } from "@/components/SyncStatus";
 import { Toaster } from "@/components/Toast";
 import { AccountContext, type ReadyAccount } from "@/lib/session/AccountContext";
 import { useAccount } from "@/lib/session/useAccount";
-import { clearDevice } from "@/offline/device";
+import { signOutSafely } from "@/offline/signOut";
 import { registerServiceWorker } from "@/offline/register";
 import { useLogs } from "@/store/logs";
 
@@ -19,12 +18,7 @@ export { useReadyAccount } from "@/lib/session/AccountContext";
 
 export function SignOutButton() {
   return (
-    <form
-      action={async () => {
-        await clearDevice();
-        await signOut();
-      }}
-    >
+    <form action={signOutSafely}>
       <button className="h-12 rounded-2xl border border-line-2 bg-card-2 px-5 font-bold">
         Sair
       </button>

@@ -3,14 +3,14 @@
 // Abre primeiro com a cópia guardada no aparelho, então funciona sem internet; com rede,
 // confirma a sessão e atualiza. Só desloga quando o servidor recusa a sessão, nunca por falta
 // de conexão.
-import { isAuthRetryableFetchError } from "@supabase/supabase-js";
+import { isAuthApiError, isAuthSessionMissingError } from "@supabase/supabase-js";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { programSchema, type Program } from "@/domain/program/schema";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import {
   askPersistentStorage,
-  clearDevice,
+  dropDevice,
   lastUser,
   readDevice,
   rememberUser,
@@ -36,8 +36,13 @@ function fromSaved(s: Saved | undefined): Account | null {
     : null;
 }
 
-/** Falha de rede (sem internet, servidor fora): o app segue com a cópia do aparelho. */
-const offline = (e: unknown) => e instanceof TypeError || isAuthRetryableFetchError(e);
+/**
+ * Sessão recusada de verdade pelo servidor (token revogado, usuário removido). Qualquer outra
+ * falha (sem rede, erro 5xx, projeto pausado) mantém o app aberto com a cópia do aparelho.
+ */
+const rejected = (e: unknown) =>
+  isAuthSessionMissingError(e) ||
+  (isAuthApiError(e) && (e.status ?? 0) >= 400 && (e.status ?? 0) <= 403);
 
 /** Conta carregada e uma função para atualizar o perfil na memória depois de salvar. */
 export function useAccount(): [Account, (patch: Partial<Profile>) => void] {
@@ -48,9 +53,10 @@ export function useAccount(): [Account, (patch: Partial<Profile>) => void] {
     let alive = true;
     (async () => {
       const supabase = supabaseBrowser();
-      const toLogin = async () => {
-        await clearDevice();
-        await supabase.auth.signOut({ scope: "local" });
+      // Apaga as cópias deste usuário, mas não a fila: ela sobe quando ele entrar de novo.
+      const toLogin = async (who: string | null) => {
+        if (who) await Promise.all([dropDevice(who, "account"), dropDevice(who, "logs")]);
+        await supabase.auth.signOut({ scope: "local" }).catch(() => {});
         router.replace("/login");
       };
 
@@ -60,11 +66,12 @@ export function useAccount(): [Account, (patch: Partial<Profile>) => void] {
       try {
         const { data, error } = await supabase.auth.getSession();
         if (data.session) uid = data.session.user.id;
-        else if (error && offline(error)) uid = lastUser();
-      } catch (e) {
-        if (offline(e)) uid = lastUser();
+        else if (!error || rejected(error)) return toLogin(lastUser());
+        else uid = lastUser();
+      } catch {
+        uid = lastUser();
       }
-      if (!uid) return toLogin();
+      if (!uid) return toLogin(null);
 
       // 2) Abre com a cópia do aparelho, se houver.
       const saved = fromSaved(await readDevice<Saved>(uid, "account"));
@@ -76,7 +83,7 @@ export function useAccount(): [Account, (patch: Partial<Profile>) => void] {
         .getUser()
         .catch((e: unknown) => ({ data: { user: null }, error: e }));
       if (!alive) return;
-      if (!auth.user && !offline(authErr)) return toLogin();
+      if (!auth.user && (rejected(authErr) || authErr == null)) return toLogin(uid);
       if (!auth.user) {
         // Sem rede: segue com a cópia; sem cópia, não há o que mostrar.
         if (!saved)
@@ -87,7 +94,8 @@ export function useAccount(): [Account, (patch: Partial<Profile>) => void] {
         return;
       }
       if (auth.user.id !== uid) {
-        await clearDevice();
+        // Outra conta neste aparelho: some a cópia da anterior (a fila dela fica guardada).
+        await Promise.all([dropDevice(uid, "account"), dropDevice(uid, "logs")]);
       }
       rememberUser(auth.user.id);
 

@@ -69,6 +69,21 @@ type LogState = {
   setPrep: (key: string, on: boolean) => void;
 };
 
+const BLANK = {
+  startDate: "",
+  makeup: null,
+  prep: {},
+  sessions: {},
+  daily: {},
+  meals: {},
+  extras: {},
+  weights: {},
+  prs: {},
+  wins: [],
+  checkins: {},
+  sync: "synced",
+} satisfies Partial<LogState>;
+
 /** O que vai para a cópia no aparelho. */
 const DATA_KEYS = [
   "startDate",
@@ -121,7 +136,13 @@ function enqueue(key: string, job: Job, set: (s: Partial<LogState>) => void) {
 }
 
 /** Erro do próprio dado (ex.: valor fora do limite): tentar de novo não adianta. */
-const permanent = (e: { code?: string }) => !!e.code && /^(22|23)/.test(e.code);
+/**
+ * Recusa definitiva do banco (dado inválido, coluna que não existe mais, permissão): tentar de novo
+ * não adianta e travaria a fila inteira. Sem rede (status 0), 5xx, 401, 408 e 429 tentam de novo.
+ */
+const permanent = (status: number, code?: string) =>
+  (!!code && /^(22|23)/.test(code)) ||
+  (status >= 400 && status < 500 && ![401, 408, 429].includes(status));
 
 /** Envia a fila. Devolve true se ela ficou vazia. */
 async function flush(set: (s: Partial<LogState>) => void): Promise<boolean> {
@@ -131,12 +152,15 @@ async function flush(set: (s: Partial<LogState>) => void): Promise<boolean> {
   let failed = false;
   for (const [key, job] of [...pending]) {
     let error: { code?: string; message?: string } | null = null;
+    let status = 0;
     try {
-      ({ error } = await supabase.from(job.table).upsert(job.row, { onConflict: job.onConflict }));
+      ({ error, status } = await supabase
+        .from(job.table)
+        .upsert(job.row, { onConflict: job.onConflict }));
     } catch (e) {
       error = { message: String(e) };
     }
-    if (error && !permanent(error)) {
+    if (error && !permanent(status, error.code)) {
       failed = true;
       break; // tenta de novo mais tarde, na mesma ordem
     }
@@ -155,6 +179,16 @@ async function flush(set: (s: Partial<LogState>) => void): Promise<boolean> {
   return true;
 }
 
+/**
+ * Envia a fila agora e espera. Devolve true se não sobrou nada para enviar.
+ * Usado antes de sair da conta: com envio pendente, sair apagaria registros.
+ */
+export async function flushNow(): Promise<boolean> {
+  for (let n = 0; flushing && n < 50; n++) await new Promise((r) => setTimeout(r, 100));
+  if (!pending.size) return true;
+  return flush(useLogs.setState);
+}
+
 function scheduleSync(ms: number) {
   if (syncTimer) clearTimeout(syncTimer);
   syncTimer = setTimeout(() => void syncNow(), ms);
@@ -164,7 +198,7 @@ function scheduleSync(ms: number) {
 async function syncNow() {
   if (!meta) return;
   const set = useLogs.setState;
-  if (pending.size && !(await flush(set))) return;
+  if (pending.size && !(await flush(set))) return scheduleSync(RETRY_MS);
   const m = meta;
   try {
     const data = await pullAll(m.programId, m.fallbackStart);
@@ -203,25 +237,21 @@ type SessionRow = {
 };
 
 export const useLogs = create<LogState>((set, get) => ({
+  ...BLANK,
   ready: false,
   userId: null,
   programId: null,
-  startDate: "",
-  makeup: null,
-  prep: {},
-  sessions: {},
-  daily: {},
-  meals: {},
-  extras: {},
-  weights: {},
-  prs: {},
-  wins: [],
-  checkins: {},
-  sync: "synced",
 
   async load(userId, programId, fallbackStart) {
     meta = { userId, programId, fallbackStart };
-    const cur = get();
+    let cur = get();
+    if (cur.userId && cur.userId !== userId) {
+      // Outra pessoa entrou neste aparelho: nada do usuário anterior fica na memória.
+      // (A fila dele continua guardada no aparelho, separada, e sobe quando ele voltar.)
+      pending.clear();
+      set({ ...BLANK, ready: false, userId: null, programId: null });
+      cur = get();
+    }
     if (!cur.ready || cur.userId !== userId || cur.programId !== programId) {
       // Abre na hora com o que está no aparelho; a rede atualiza depois.
       const [snap, outbox] = await Promise.all([

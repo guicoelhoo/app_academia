@@ -77,6 +77,19 @@ try {
     "página controlada pelo SW",
   );
 
+  // Instalável? (o Lighthouse 12 não tem mais a categoria PWA; esta é a checagem do Chrome)
+  const cdp = await context.newCDPSession(page);
+  // O Playwright roda em janela anônima, onde nada é instalável: esse aviso não conta.
+  const installabilityErrors = (
+    (await cdp.send("Page.getInstallabilityErrors")) as {
+      installabilityErrors: { errorId: string }[];
+    }
+  ).installabilityErrors.filter((e) => e.errorId !== "in-incognito");
+  check(
+    installabilityErrors.length === 0,
+    `Chrome considera o app instalável${installabilityErrors.length ? ": " + installabilityErrors.map((e) => e.errorId).join(", ") : ""}`,
+  );
+
   // 2. Sem internet: abrir do zero e navegar pelas abas
   await context.setOffline(true);
   await page.goto(`${BASE}/`);
@@ -163,6 +176,109 @@ try {
     30000,
   );
   check(left.length === 0, "fila enviada ao Supabase quando a rede voltou");
+
+  const addCup = async () => {
+    if (new URL(page.url()).pathname !== "/nutricao") {
+      await page.goto(`${BASE}/nutricao`);
+      await page.locator("h1", { hasText: "Nutrição" }).waitFor({ timeout: 15000 });
+    }
+    await page.click('button[aria-label="Adicionar um copo"]');
+    await wait(800);
+  };
+  const hasDaily = (k: string[]) => k.some((x) => x.startsWith("d:"));
+
+  // 6. Envio recusado pelo banco (ex.: coluna que não existe mais) não trava a fila
+  let refused = 0;
+  await context.route("**/rest/v1/daily_logs*", (route) =>
+    route.request().method() === "POST" && ++refused
+      ? route.fulfill({
+          status: 400,
+          contentType: "application/json",
+          body: JSON.stringify({ code: "PGRST204", message: "coluna inexistente" }),
+        })
+      : route.continue(),
+  );
+  await addCup();
+  const afterBad = await poll(
+    () => outboxKeys(page),
+    (k) => !hasDaily(k),
+    15000,
+  );
+  check(
+    refused > 0 && !hasDaily(afterBad),
+    `envio recusado (400) é descartado e não trava a fila (${refused}×)`,
+  );
+  await context.unroute("**/rest/v1/daily_logs*");
+
+  // 7. Erro 500 na checagem da sessão (ex.: projeto pausado) não desloga nem apaga a fila
+  await context.route("**/rest/v1/**", (route) =>
+    route.request().method() === "GET" ? route.continue() : route.abort("failed"),
+  );
+  let auth500 = 0;
+  await context.route(
+    "**/auth/v1/user*",
+    (route) =>
+      ++auth500 &&
+      route.fulfill({ status: 500, contentType: "application/json", body: '{"message":"erro"}' }),
+  );
+  await addCup();
+  check(hasDaily(await outboxKeys(page)), "água pendente na fila");
+  await page.reload();
+  await page.locator("h1", { hasText: "Nutrição" }).waitFor({ timeout: 15000 });
+  await wait(3000);
+  check(
+    auth500 > 0 && new URL(page.url()).pathname === "/nutricao",
+    `erro 500 da sessão não manda para o login (${auth500}×)`,
+  );
+  check(hasDaily(await outboxKeys(page)), "fila continua no aparelho depois do erro 500");
+  await context.unroute("**/auth/v1/user*");
+  await context.unroute("**/rest/v1/**");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  const drained = await poll(
+    () => outboxKeys(page),
+    (k) => k.length === 0,
+    30000,
+  );
+  check(drained.length === 0, "fila sobe quando o servidor volta");
+
+  // 8. Sair da conta sem internet com algo pendente: não sai e não apaga nada
+  await context.setOffline(true);
+  await addCup();
+  await page.click('nav a[aria-label="Perfil"]');
+  await page.waitForURL((u) => u.pathname === "/perfil", { timeout: 15000 });
+  await page.click('button[aria-label="Configurações"]');
+  await page.getByRole("button", { name: "Sair da conta" }).click();
+  await wait(2500);
+  check(
+    new URL(page.url()).pathname === "/perfil",
+    "sem internet e com pendência, não sai da conta",
+  );
+  check(hasDaily(await outboxKeys(page)), "fila preservada ao tentar sair sem internet");
+  await page.keyboard.press("Escape");
+  await context.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await poll(
+    () => outboxKeys(page),
+    (k) => k.length === 0,
+    30000,
+  );
+
+  // 9. Com internet e fila vazia: sai e apaga o que o app guardou no aparelho
+  await page.click('button[aria-label="Configurações"]');
+  await page.getByRole("button", { name: "Sair da conta" }).click();
+  await page.waitForURL((u) => u.pathname === "/login", { timeout: 15000 });
+  const left2 = await page.evaluate(
+    () =>
+      new Promise<number>((res) => {
+        const q = indexedDB.open("brasa");
+        q.onsuccess = () => {
+          const k = q.result.transaction("kv").objectStore("kv").count();
+          k.onsuccess = () => res(k.result);
+        };
+        q.onerror = () => res(0);
+      }),
+  );
+  check(left2 === 0, "ao sair, nada do usuário fica no aparelho");
 } catch (e) {
   failures++;
   console.log("✗ falhou:", e instanceof Error ? e.message : e);

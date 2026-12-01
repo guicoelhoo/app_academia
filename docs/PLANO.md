@@ -290,15 +290,15 @@ Como ficou na fase 6 (difere do plano original: sem Dexie e sem Serwist).
    - navegação interna (RSC) sem rede devolve o HTML guardado, e o Next faz a navegação completa;
    - `/_next/static`: cache primeiro; ícones e manifest: cópia e atualiza por trás;
    - com internet, o app pede para renovar a cópia das páginas no máximo uma vez por dia.
-2. **Conta sem internet** (`src/lib/session/useAccount.ts`): abre com perfil e programa guardados no aparelho (o programa é revalidado pelo schema). Só volta ao login quando o servidor recusa a sessão, nunca por falta de rede.
+2. **Conta sem internet** (`src/lib/session/useAccount.ts`): abre com perfil e programa guardados no aparelho (o programa é revalidado pelo schema). Só volta ao login quando o servidor recusa a sessão (erro de autenticação 400–403); sem rede, erro 5xx ou projeto pausado mantêm o app aberto. Mesmo nesse caso a fila do usuário fica guardada e sobe quando ele entrar de novo.
 3. **Registros** (`src/store/logs.ts`):
    - a tela abre na hora com a cópia do aparelho; com rede, envia a fila e só depois lê o Supabase;
    - toda edição grava, na hora, a fila (`<uid>:outbox`) e a cópia (`<uid>:logs`): o app pode fechar a qualquer momento;
    - o `updated_at` de cada linha é o da edição, e o gatilho do banco faz "a última escrita vence";
-   - erro de dado (códigos 22/23) descarta o envio; qualquer outro erro tenta de novo em 8 s;
+   - recusa definitiva do banco (4xx, menos 401/408/429, ou códigos 22/23) descarta só aquele envio, para não travar a fila; sem rede e 5xx tentam de novo em 8 s;
    - sincroniza ao voltar a rede, ao voltar para o app e a cada 60 s; leitura com erro nunca troca os dados por listas vazias.
 4. **Indicador:** "Sem internet · salvo no aparelho", acima da barra, só enquanto há algo sem subir.
-5. **Sair da conta** apaga tudo o que o app guardou no aparelho; **zerar programa** apaga a cópia dos registros.
+5. **Sair da conta** primeiro envia a fila; com algo pendente (sem internet) não sai. Só com a fila vazia apaga o que o app guardou no aparelho. **Zerar programa** apaga a cópia dos registros. Troca de usuário no mesmo aparelho limpa a memória e as cópias do anterior (a fila dele fica separada).
 6. **Teste:** `npm run test:offline` (Playwright, build de produção local). Ver docs/OPERACAO.md.
 
 ## 7. Fases e critério de pronto
@@ -310,7 +310,7 @@ Como ficou na fase 6 (difere do plano original: sem Dexie e sem Serwist).
 | 3 | **Auth, schema e RLS.** | Migrações aplicadas. Guilherme loga por e-mail e por `guicoelhoo`. Cadastro público fechado. Testes de RLS provam que A não lê nem escreve dados de B. "Esqueci minha senha" funciona. Usuário sem programa vê o estado vazio. |
 | 4 | **Design system e componentes.** | Tokens e os 10 componentes numa página `/dev/componentes` (fora de produção). Screenshots em 390 px. |
 | 5 | **Telas, uma por vez:** Início → Treinos → Execução → Progresso → Nutrição → Perfil. | Para cada tela: mesmo comportamento do legado e screenshot em 390 px antes e depois do `/unslop`. Playwright cobre o fluxo login → iniciar → marcar → finalizar → ver no Progresso. |
-| 6 | **Offline e PWA.** | Instalado no iPhone, em modo avião, dá para executar e finalizar o treino. Ao voltar a rede, os dados aparecem no Supabase. Lighthouse PWA sem erros. |
+| 6 | **Offline e PWA.** | Instalado no iPhone, em modo avião, dá para executar e finalizar o treino. Ao voltar a rede, os dados aparecem no Supabase. Instalável segundo o Chrome (`Page.getInstallabilityErrors`, no `test:offline`): o Lighthouse 12 removeu a categoria PWA. |
 | 7 | **Importação do legado.** | Colar o JSON do app antigo mostra a prévia (X treinos, Y pesos…) e grava. Um teste cobre um JSON real anonimizado. |
 | 8 | **Produção.** | Domínio `*.vercel.app` ativo, cabeçalhos de segurança, cron de keepalive, `docs/OPERACAO.md` (reativar o Supabase, criar usuário, cadastrar programa) e o Guilherme usando. |
 
