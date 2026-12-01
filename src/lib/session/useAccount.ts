@@ -23,6 +23,9 @@ export function useAccount(): Account {
       const supabase = supabaseBrowser();
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) {
+        // Sessão inválida (ex.: usuário removido): limpa os cookies antes de ir para o login,
+        // senão o proxy ainda vê um token assinado e devolve para cá.
+        await supabase.auth.signOut({ scope: "local" });
         router.replace("/login");
         return;
       }
