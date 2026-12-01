@@ -20,6 +20,22 @@ eval "$(npx supabase status -o env | grep -E '^(API_URL|PUBLISHABLE_KEY|SECRET_K
 NEXT_PUBLIC_SUPABASE_URL=$API_URL NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=$PUBLISHABLE_KEY SUPABASE_SECRET_KEY=$SECRET_KEY npm run dev
 ```
 
+### Usuário de teste (só no banco local)
+
+Existe apenas no Supabase do Docker, nunca em produção. Tem o programa de exemplo (atleta anonimizado).
+
+| Campo | Valor |
+|---|---|
+| Endereço | http://localhost:3000 (suba com `bash scripts/dev-local.sh`) |
+| Usuário | `atleta_teste` (ou `teste@example.test`) |
+| Senha | `teste-local-123` |
+
+Use `?dia=AAAA-MM-DD` para simular outra data (ex.: `/?dia=2026-12-06` para o domingo de check-in);
+`?dia=hoje` volta ao dia real. Se o banco local for recriado (`npx supabase db reset`), o usuário some:
+recrie com `npm run user:create -- --local teste@example.test atleta_teste "Atleta Teste"` e
+`npm run program:seed -- --local atleta_teste private/programs/exemplo.json`; depois defina a senha em
+"Esqueci minha senha" e abra o link no Mailpit local (http://127.0.0.1:54324).
+
 ## Usuários e programas
 
 O cadastro pelo site é fechado. Usuários são criados por script, com a chave secreta do `.env.local`
