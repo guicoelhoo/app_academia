@@ -289,7 +289,7 @@ export const useLogs = create<LogState>((set, get) => ({
       {
         table: "daily_logs",
         onConflict: "user_id,date",
-        row: { user_id: get().userId, date, ...d, updated_at: now() },
+        row: { user_id: get().userId, date, ...d, updated_at: now(), deleted_at: null },
       },
       set,
     );
@@ -351,7 +351,7 @@ export const useLogs = create<LogState>((set, get) => ({
       {
         table: "body_weights",
         onConflict: "user_id,date",
-        row: { user_id: get().userId, date, kg, updated_at: now() },
+        row: { user_id: get().userId, date, kg, updated_at: now(), deleted_at: null },
       },
       set,
     );
@@ -372,6 +372,7 @@ export const useLogs = create<LogState>((set, get) => ({
           date: rec.d,
           note: rec.note ?? null,
           updated_at: now(),
+          deleted_at: null,
         },
       },
       set,
@@ -395,7 +396,14 @@ export const useLogs = create<LogState>((set, get) => ({
       {
         table: "checkins",
         onConflict: "program_id,week",
-        row: { program_id: get().programId, week, user_id: get().userId, ...c, updated_at: now() },
+        row: {
+          program_id: get().programId,
+          week,
+          user_id: get().userId,
+          ...c,
+          updated_at: now(),
+          deleted_at: null,
+        },
       },
       set,
     );
