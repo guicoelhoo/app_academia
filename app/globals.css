@@ -53,6 +53,49 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
+h1,
+h2,
+h3,
+h4 {
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.12;
+}
+
+/* Toque: encolhe um pouco ao apertar. */
+.press {
+  transition:
+    transform 0.12s ease,
+    background-color 0.2s,
+    opacity 0.2s;
+}
+.press:active {
+  transform: scale(0.96);
+}
+@media (hover: hover) {
+  .press:hover {
+    filter: brightness(1.12);
+  }
+}
+
+/* Folha inferior (BottomSheet): sobe de baixo, fundo escurece. */
+dialog.sheet[open] {
+  animation: sheet-up 0.32s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+dialog.sheet[open]::backdrop {
+  animation: fade-in 0.25s ease;
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 :focus-visible {
   outline: 2px solid var(--acc);
   outline-offset: 2px;
