@@ -53,7 +53,7 @@ function Action({
       onClick={onClick}
       className="press grid w-full grid-cols-[44px_1fr_auto] items-center gap-3 rounded-2xl border border-line bg-card p-2.5 text-left"
     >
-      <span className="grid size-11 place-items-center rounded-[14px] bg-acc-soft text-acc-2">
+      <span className="grid size-11 place-items-center rounded-[14px] bg-card-3 text-ink-2">
         <Icon name={icon} size={22} />
       </span>
       <span>

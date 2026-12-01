@@ -165,7 +165,7 @@ function TreinosView({ t }: { t: Training }) {
               {f.items.map((x) => (
                 <li
                   key={x}
-                  className="relative pl-4 before:absolute before:top-[0.6em] before:left-0 before:size-1.5 before:rounded-full before:bg-acc"
+                  className="relative pl-4 before:absolute before:top-[0.6em] before:left-0 before:size-1.5 before:rounded-full before:bg-dim"
                 >
                   {x}
                 </li>
@@ -324,7 +324,7 @@ function DayCard({ t, d }: { t: Training; d: string }) {
   if (i < 0) {
     return (
       <article className={shell}>
-        <span className="text-[13px] font-bold text-acc-2">
+        <span className="text-[13px] font-bold text-ink-2">
           {isToday ? "Hoje" : fmtLong(d)} · antes do bloco
         </span>
         <h2 className="text-[30px] leading-[1.05]">
@@ -355,7 +355,7 @@ function DayCard({ t, d }: { t: Training; d: string }) {
   if (i >= BLOCK_DAYS) {
     return (
       <article className={shell}>
-        <span className="text-[13px] font-bold text-acc-2">Bloco concluído</span>
+        <span className="text-[13px] font-bold text-ink-2">Bloco concluído</span>
         <h2 className="text-[30px]">
           {doneList(program, logs.sessions).length} treinos registrados
         </h2>
@@ -463,7 +463,7 @@ function DayCard({ t, d }: { t: Training; d: string }) {
   return (
     <article className={shell}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[13px] font-bold text-acc-2">
+        <span className="text-[13px] font-bold text-ink-2">
           {label} · Semana {wk + 1} · {program.weeks[wk].theme}
         </span>
         {status}
@@ -499,7 +499,7 @@ function DayCard({ t, d }: { t: Training; d: string }) {
             : editable
               ? pr.done
                 ? "Continuar treino"
-                : "Ver / Iniciar treino"
+                : "Começar treino"
               : "Ver treino"}
         </Button>
         <Button
