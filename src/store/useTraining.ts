@@ -10,10 +10,11 @@ import { useLogs } from "./logs";
 export function useTraining() {
   const account = useReadyAccount();
   const logs = useLogs();
-  const today = todayISO();
 
   return useMemo(() => {
     if (!account || !logs.ready) return null;
+    // A data só é lida aqui, já no navegador: na pré-renderização a conta ainda é null.
+    const today = todayISO();
     const program = account.program.data;
     const start = logs.startDate || program.startDate;
     const todayIdx = dayIndex(start, today);
@@ -29,7 +30,7 @@ export function useTraining() {
       dateOf: (i: number) => dateOfIndex(start, i),
       idxOf: (iso: string) => dayIndex(start, iso),
     };
-  }, [account, logs, today]);
+  }, [account, logs]);
 }
 
 export type Training = NonNullable<ReturnType<typeof useTraining>>;
