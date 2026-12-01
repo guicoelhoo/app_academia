@@ -3,7 +3,7 @@
 // navegação); enquanto a conta carrega, elas mostram um esqueleto. Erro e "sem programa"
 // substituem a página só depois de carregar.
 import { usePathname } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useMemo, type ReactNode } from "react";
 import { signOut } from "../(auth)/actions";
 import { EmptyState } from "@/components/EmptyState";
 import { FloatingBottomNav } from "@/components/FloatingBottomNav";
@@ -28,14 +28,16 @@ export function SignOutButton() {
 const FULLSCREEN = /^\/treino\//;
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const account = useAccount();
+  const [account, patchProfile] = useAccount();
   const load = useLogs((s) => s.load);
   const path = usePathname();
 
-  const ready: ReadyAccount | null =
-    account.status === "ready" && account.program
-      ? { profile: account.profile, program: account.program }
-      : null;
+  const profile = account.status === "ready" ? account.profile : null;
+  const program = account.status === "ready" ? account.program : null;
+  const ready: ReadyAccount | null = useMemo(
+    () => (profile && program ? { profile, program, patchProfile } : null),
+    [profile, program, patchProfile],
+  );
 
   const userId = ready?.profile.id;
   const programId = ready?.program.id;

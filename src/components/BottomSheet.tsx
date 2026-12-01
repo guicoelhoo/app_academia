@@ -16,8 +16,10 @@ export function BottomSheet({
   children: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const isOpen = useRef(open);
 
   useEffect(() => {
+    isOpen.current = open;
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) d.showModal();
@@ -27,7 +29,11 @@ export function BottomSheet({
   return (
     <dialog
       ref={ref}
-      onClose={onClose}
+      // O evento "close" chega depois; se quem fechou foi o próprio app (open virou false),
+      // não avisa de novo, senão uma folha que abre outra fecharia as duas.
+      onClose={() => {
+        if (isOpen.current) onClose();
+      }}
       onCancel={(e) => {
         e.preventDefault();
         onClose();

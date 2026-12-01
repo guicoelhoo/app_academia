@@ -2,7 +2,7 @@
 // Carrega quem está logado, o perfil e o programa ativo (validado pelo mesmo schema do seed).
 // Na fase de offline isto passa a ler primeiro do IndexedDB.
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { programSchema, type Program } from "@/domain/program/schema";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
@@ -13,7 +13,8 @@ export type Account =
   | { status: "error"; message: string }
   | { status: "ready"; profile: Profile; program: { id: string; data: Program } | null };
 
-export function useAccount(): Account {
+/** Conta carregada e uma função para atualizar o perfil na memória depois de salvar. */
+export function useAccount(): [Account, (patch: Partial<Profile>) => void] {
   const [state, setState] = useState<Account>({ status: "loading" });
   const router = useRouter();
 
@@ -61,5 +62,10 @@ export function useAccount(): Account {
     };
   }, [router]);
 
-  return state;
+  const patchProfile = useCallback(
+    (patch: Partial<Profile>) =>
+      setState((s) => (s.status === "ready" ? { ...s, profile: { ...s.profile, ...patch } } : s)),
+    [],
+  );
+  return [state, patchProfile];
 }

@@ -20,6 +20,8 @@ export function useTraining() {
     const todayIdx = dayIndex(start, today);
     return {
       profile: account.profile,
+      programId: account.program.id,
+      patchProfile: account.patchProfile,
       program,
       logs,
       today,

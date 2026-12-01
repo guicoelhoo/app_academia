@@ -9,6 +9,7 @@ import { parseISO } from "@/domain/dates";
 import { DOW_P, fmt, fmtLong, nf } from "@/domain/format";
 import { BLOCK_DAYS, codeAt, groupsOf, weekOf } from "@/domain/program/calendar";
 import { doneList, makeupOptions, progressOf, weekMainProgress } from "@/domain/training";
+import { useAvatarUrl } from "@/lib/session/avatar";
 import { useTraining, type Training } from "@/store/useTraining";
 import { CheckinSheet } from "./CheckinSheet";
 
@@ -42,6 +43,7 @@ type Cta = { href: string; icon: IconName; label: string };
 function InicioView({ t }: { t: Training }) {
   const { program, logs, today, todayIdx: i, profile } = t;
   const [checkin, setCheckin] = useState(false);
+  const avatar = useAvatarUrl(profile.avatar_path);
   const first = profile.name.split(" ")[0];
   const initials = profile.name
     .split(" ")
@@ -129,7 +131,12 @@ function InicioView({ t }: { t: Training }) {
           aria-label="Abrir perfil"
           className="press grid size-14 place-items-center overflow-hidden rounded-full border border-line-2 bg-card-3 text-[19px] font-black text-ink-2"
         >
-          {initials}
+          {avatar ? (
+            // eslint-disable-next-line @next/next/no-img-element -- link assinado e temporário
+            <img src={avatar} alt="" className="size-full object-cover" />
+          ) : (
+            initials
+          )}
         </Link>
       </header>
 

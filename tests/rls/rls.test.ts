@@ -204,6 +204,45 @@ describe("fotos de perfil", () => {
   });
 });
 
+describe("zerar programa", () => {
+  it("B não zera o programa de A", async () => {
+    const { error } = await B.db.rpc("reset_program", {
+      p_program: A.programId,
+      p_start: "2027-01-04",
+    });
+    expect(error).not.toBeNull();
+    const { data } = await A.db.from("workout_sessions").select("day_index").is("deleted_at", null);
+    expect(data?.length).toBeGreaterThan(0);
+  });
+
+  it("A zera o próprio: registros saem da lista e o bloco recomeça", async () => {
+    const day = "2026-11-20";
+    await A.db.from("body_weights").upsert({ user_id: A.id, date: day, kg: 80, updated_at: now() });
+    const { error } = await A.db.rpc("reset_program", {
+      p_program: A.programId,
+      p_start: "2027-01-04",
+    });
+    expect(error).toBeNull();
+    for (const t of ["workout_sessions", "body_weights", "daily_logs", "wins"])
+      expect((await A.db.from(t).select("*").is("deleted_at", null)).data, t).toEqual([]);
+    const { data: st } = await A.db
+      .from("program_state")
+      .select("start_date")
+      .eq("program_id", A.programId!)
+      .single();
+    expect(st?.start_date).toBe("2027-01-04");
+    // Gravar de novo depois de zerar traz o registro de volta.
+    await A.db
+      .from("body_weights")
+      .upsert(
+        { user_id: A.id, date: day, kg: 79, updated_at: now(), deleted_at: null },
+        { onConflict: "user_id,date" },
+      );
+    const { data: bw } = await A.db.from("body_weights").select("kg").is("deleted_at", null);
+    expect(bw?.map((x) => Number(x.kg))).toEqual([79]);
+  });
+});
+
 describe("sem login e sem cadastro público", () => {
   const anon = createClient(url, publishable, { auth: { persistSession: false } });
 
