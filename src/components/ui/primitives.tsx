@@ -120,3 +120,20 @@ export function CheckRow({
     </button>
   );
 }
+
+/** Bloco recolhível (details/summary) com a seta que gira ao abrir. */
+export function Fold({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <details className="group rounded-card border border-line bg-card p-5">
+      <summary className="flex cursor-pointer list-none items-center justify-between text-[17px] font-extrabold">
+        {title}
+        <Icon
+          name="down"
+          size={20}
+          className="text-mute transition-transform group-open:rotate-180"
+        />
+      </summary>
+      <div className="mt-3.5 grid gap-3.5">{children}</div>
+    </details>
+  );
+}

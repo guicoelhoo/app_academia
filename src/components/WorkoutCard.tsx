@@ -3,6 +3,13 @@ import type { ReactNode } from "react";
 import { Icon, type IconName } from "./ui/Icon";
 import { cx } from "./ui/primitives";
 
+/** Fundos das miniaturas de comida (uma cor por opção) com o ícone em tom claro. */
+export const FOOD_BG = [
+  "bg-[#5A2E1C] text-[#FBE3D6]",
+  "bg-[#3B3A22] text-[#FBE3D6]",
+  "bg-[#24343A] text-[#FBE3D6]",
+];
+
 export function Thumbs({
   icons,
   max = 2,
@@ -13,7 +20,6 @@ export function Thumbs({
   tone?: "light" | "food";
 }) {
   const shown = icons.slice(0, max);
-  const foodBg = ["bg-[#5A2E1C]", "bg-[#3B3A22]", "bg-[#24343A]"];
   return (
     <div className="flex items-center">
       {shown.map((ic, n) => (
@@ -22,7 +28,7 @@ export function Thumbs({
           className={cx(
             "grid size-10 flex-none place-items-center rounded-full border-2 border-card",
             n > 0 && "-ml-2.5",
-            tone === "food" ? `${foodBg[n % 3]} text-[#FBE3D6]` : "bg-[#F4F4F5] text-card",
+            tone === "food" ? `${FOOD_BG[n % 3]}` : "bg-[#F4F4F5] text-card",
           )}
         >
           <Icon name={ic} size={20} strokeWidth={2.2} />

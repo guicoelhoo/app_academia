@@ -10,7 +10,7 @@ import { QuickActions, StepsForm } from "@/components/QuickActions";
 import { WeeklyCalendar } from "@/components/WeeklyCalendar";
 import { WorkoutCard } from "@/components/WorkoutCard";
 import { Icon } from "@/components/ui/Icon";
-import { Button, Card, CheckRow, Chip, SectionTitle, cx } from "@/components/ui/primitives";
+import { Button, Card, CheckRow, Chip, Fold, SectionTitle, cx } from "@/components/ui/primitives";
 import { addDays, parseISO, programDow, sundayOf } from "@/domain/dates";
 import { DOW, DOW_P, fmt, fmtLong, nf, short } from "@/domain/format";
 import { BLOCK_DAYS, codeAt, exerciseList, groupsOf, weekOf } from "@/domain/program/calendar";
@@ -563,21 +563,5 @@ function Recovery({ t }: { t: Training }) {
         />
       </label>
     </Card>
-  );
-}
-
-function Fold({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <details className="group grid gap-3.5 rounded-card border border-line bg-card p-5">
-      <summary className="flex cursor-pointer list-none items-center justify-between text-[17px] font-extrabold">
-        {title}
-        <Icon
-          name="down"
-          size={20}
-          className="text-mute transition-transform group-open:rotate-180"
-        />
-      </summary>
-      <div className="mt-3.5 grid gap-3.5">{children}</div>
-    </details>
   );
 }
