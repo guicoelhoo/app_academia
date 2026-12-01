@@ -81,11 +81,22 @@ function PerfilView({ t }: { t: Training }) {
         <div className="grid gap-1">
           <h2 className="text-[28px] leading-tight">{profile.name}</h2>
           <span className="font-semibold text-ink-2">@{profile.username}</span>
-          <p className="mt-2 text-[15px] text-ink-2">
-            <b className="text-ink">{done.length}</b> {done.length === 1 ? "treino" : "treinos"} ·{" "}
-            <b className="text-ink">{prs}</b> {prs === 1 ? "recorde" : "recordes"} ·{" "}
-            <b className="text-ink">{t.streak}</b> de ofensiva
-          </p>
+          <dl className="mt-3 flex gap-6">
+            {(
+              [
+                [done.length, done.length === 1 ? "treino" : "treinos"],
+                [prs, prs === 1 ? "recorde" : "recordes"],
+                [t.streak, "ofensiva"],
+              ] as const
+            ).map(([n, label]) => (
+              <div key={label} className="grid">
+                <dt className="text-[13px] font-semibold text-mute">{label}</dt>
+                <dd className="order-first text-[22px] leading-tight font-extrabold tabular-nums">
+                  {n}
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
         <Avatar t={t} />
       </section>
@@ -122,7 +133,7 @@ function PerfilView({ t }: { t: Training }) {
               ["Bloco", `${fmt(t.start)} a ${fmt(t.dateOf(BLOCK_DAYS - 1))}`],
             ] as const
           ).map(([k, v]) => (
-            <div key={k} className="grid gap-0.5">
+            <div key={k} className="grid content-start gap-0.5">
               <dt className="text-[13px] font-semibold text-mute">{k}</dt>
               <dd className="text-[15px] font-semibold">{v}</dd>
             </div>
@@ -254,7 +265,7 @@ function Month({
           <Icon name="right" />
         </button>
       </div>
-      <div className="grid grid-cols-7 gap-1.5 text-center">
+      <div className="grid grid-cols-7 gap-y-1 text-center">
         {DOW.map((d) => (
           <span key={d} className="text-xs font-semibold text-mute">
             {d}
@@ -272,13 +283,20 @@ function Month({
             <span
               key={d}
               aria-label={`${fmt(d)}${isDone ? ", treino feito" : sched ? ", treino programado" : ""}`}
-              className={cx(
-                "grid aspect-square place-items-center rounded-xl text-[15px] font-bold tabular-nums",
-                isDone ? "bg-acc text-white" : sched ? "bg-card-2 text-ink" : "text-dim",
-                isToday && "ring-2 ring-ink ring-offset-2 ring-offset-bg",
-              )}
+              className="grid h-11 place-items-center"
             >
-              {n + 1}
+              <span
+                className={cx(
+                  "relative grid size-9 place-items-center rounded-full text-[15px] font-bold tabular-nums",
+                  isDone ? "bg-acc text-white" : sched ? "text-ink" : "text-dim",
+                  isToday && !isDone && "ring-1 ring-ink-2",
+                )}
+              >
+                {n + 1}
+                {sched && !isDone ? (
+                  <i className="absolute bottom-0.5 size-1 rounded-full bg-ink-2" />
+                ) : null}
+              </span>
             </span>
           );
         })}
@@ -353,11 +371,9 @@ function Settings({ t, onReset }: { t: Training; onReset: () => void }) {
       {rows.map((r) => (
         <div
           key={r.title}
-          className="grid grid-cols-[44px_1fr] items-center gap-3 rounded-2xl border border-line bg-card p-2.5"
+          className="grid grid-cols-[24px_1fr] items-start gap-3 border-b border-line py-3"
         >
-          <span className="grid size-11 place-items-center rounded-[14px] bg-card-3 text-ink-2">
-            <Icon name={r.icon} size={22} />
-          </span>
+          <Icon name={r.icon} size={20} className="mt-0.5 text-ink-2" />
           <span>
             <b className="font-bold">{r.title}</b>
             <small className="block text-[13px] text-mute">{r.sub}</small>
@@ -372,7 +388,7 @@ function Settings({ t, onReset }: { t: Training; onReset: () => void }) {
           Sair da conta
         </Button>
       </form>
-      <Button block variant="ghost" onClick={onReset}>
+      <Button block variant="danger" onClick={onReset}>
         Zerar programa
       </Button>
     </div>

@@ -6,7 +6,7 @@ const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).jo
 export { cx };
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "secondary" | "ghost";
+  variant?: "primary" | "secondary" | "ghost" | "danger";
   size?: "sm" | "md" | "lg";
   block?: boolean;
 };
@@ -30,6 +30,7 @@ export function Button({
         variant === "primary" && "bg-acc text-white",
         variant === "secondary" && "border border-line-2 bg-card-2 text-ink",
         variant === "ghost" && "text-acc-2",
+        variant === "danger" && "text-[#F87171]",
         block && "w-full",
         className,
       )}
