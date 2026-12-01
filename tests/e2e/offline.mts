@@ -51,6 +51,10 @@ const browser = await chromium.launch({ executablePath: exe });
 const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const page = await context.newPage();
 page.on("pageerror", (e) => console.log("  erro na página:", e.message));
+const cspViolations: string[] = [];
+page.on("console", (m) => {
+  if (/Content Security Policy/i.test(m.text())) cspViolations.push(m.text().slice(0, 160));
+});
 
 try {
   // 1. Login e instalação do service worker (com rede)
@@ -279,6 +283,11 @@ try {
       }),
   );
   check(left2 === 0, "ao sair, nada do usuário fica no aparelho");
+
+  check(
+    cspViolations.length === 0,
+    `nenhuma violação da CSP${cspViolations.length ? ": " + cspViolations[0] : ""}`,
+  );
 } catch (e) {
   failures++;
   console.log("✗ falhou:", e instanceof Error ? e.message : e);

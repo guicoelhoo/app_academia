@@ -92,11 +92,25 @@ Quem não tem programa vê "Seu programa está sendo preparado". O programa ante
 ```bash
 npx supabase login                       # uma vez, abre o navegador
 npx supabase link --project-ref voennmanemokeylunexk
-npx supabase db push                     # aplica o que estiver em supabase/migrations
+npx supabase db push --remote            # aplica o que estiver em supabase/migrations (o padrão do CLI é o banco local)
 ```
 
 ## Supabase Free pausado
 
 Projetos gratuitos pausam depois de cerca de 1 semana sem uso. Para reativar: painel do Supabase →
-projeto → **Restore project** (leva alguns minutos; os dados ficam). O cron diário de keepalive (fase 8)
-evita isso.
+projeto → **Restore project** (leva alguns minutos; os dados ficam).
+
+O cron diário da Vercel evita a pausa: todo dia às 9h (UTC) ele chama `/api/keepalive`
+(`vercel.json`), que faz uma leitura mínima no banco. A rota só responde com o cabeçalho
+`Authorization: Bearer <CRON_SECRET>`; a Vercel envia esse cabeçalho sozinha quando a variável
+`CRON_SECRET` existe no projeto (Settings → Environment Variables, ambiente Production).
+Para conferir: Vercel → projeto → **Settings → Cron Jobs** mostra a última execução.
+
+## Segurança (cabeçalhos)
+
+Definidos em `next.config.ts` para todas as páginas: CSP (só em produção), `X-Frame-Options: DENY`,
+`X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy` e HSTS.
+
+- A CSP libera scripts e estilos inline (páginas estáticas, sem nonce) e conexões e imagens só do
+  próprio site e do Supabase. Um serviço externo novo (ex.: analytics) precisa entrar na CSP.
+- `npm run test:offline` falha se o navegador registrar qualquer violação da CSP.
