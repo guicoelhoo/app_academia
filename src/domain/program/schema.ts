@@ -67,6 +67,8 @@ const templateBase = z.object({
   acc: z.array(exerciseSchema),
   warmup: z.array(z.string()).min(1),
   cooldown: z.array(z.string()).min(1),
+  /** Duração por semana informada pelo treinador; quando existe, vale no lugar da estimativa. */
+  plannedMinutes: z.array(z.number().positive()).length(4).optional(),
 });
 export const templateSchema = templateBase.extend({
   minutes: z.array(z.number()).length(4), // estimativa calculada pelo gerador

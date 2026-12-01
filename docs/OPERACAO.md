@@ -75,6 +75,16 @@ npm run program:build -- private/athletes/<nome>.json private/programs/<nome>.js
 npm run program:seed -- <usuario> private/programs/<nome>.json
 ```
 
+Plano escrito por treinador (ex.: PDF): transcreva as fichas num arquivo privado que gere
+`private/athletes/<nome>/base.json` e rode com `--fiel` (tempo da sessão, deload e alta demanda
+seguida viram aviso em vez de erro; a duração informada pelo treinador vai em `plannedMinutes`):
+
+```bash
+npx tsx private/athletes/larissa/base.mts
+npm run program:build -- private/athletes/larissa/perfil.json private/programs/larissa.json private/athletes/larissa/base.json --fiel
+npm run program:seed -- maninja private/programs/larissa.json
+```
+
 Quem não tem programa vê "Seu programa está sendo preparado". O programa anterior fica guardado, inativo.
 
 ## Migrações em produção
