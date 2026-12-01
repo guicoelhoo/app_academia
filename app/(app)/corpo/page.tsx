@@ -2,7 +2,7 @@
 // Composição corporal (bioimpedância): última medição, evolução mês a mês, gordura e músculo por
 // região com a diferença esquerda × direita, todos os valores e o histórico.
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { Fragment, useState, type FormEvent } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { GhostWave, LineChart } from "@/components/charts";
 import { SegmentFigure } from "@/components/SegmentFigure";
@@ -121,8 +121,14 @@ const signed = (v: number, d = 1) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${nf(Ma
 
 function Latest({ last, prev }: { last: BodyScan; prev?: BodyScan }) {
   const d = prev ? scanDelta(prev, last) : {};
-  const items: { label: string; value?: number | null; unit: string; delta?: number }[] = [
-    { label: "Gordura", value: last.fat, unit: "kg", delta: d.fat },
+  const items: {
+    label: string;
+    value?: number | null;
+    unit: string;
+    delta?: number;
+    pct?: number | null;
+  }[] = [
+    { label: "Gordura", value: last.fat, unit: "kg", delta: d.fat, pct: last.fatPct },
     { label: "Músculo", value: last.muscle, unit: "kg", delta: d.muscle },
     { label: "Peso", value: last.weight, unit: "kg", delta: d.weight },
   ];
@@ -140,6 +146,11 @@ function Latest({ last, prev }: { last: BodyScan; prev?: BodyScan }) {
               {x.value != null ? nf(x.value, 1) : "—"}
               <small className="ml-1 text-sm font-semibold text-ink-2">{x.unit}</small>
             </dd>
+            {x.pct != null ? (
+              <dd className="text-[13px] font-semibold text-ink-2 tabular-nums">
+                {nf(x.pct, 1)}% do peso
+              </dd>
+            ) : null}
             {x.delta != null ? (
               <dd className="text-[13px] font-semibold text-ink-2 tabular-nums">
                 {signed(x.delta)} kg
@@ -150,9 +161,8 @@ function Latest({ last, prev }: { last: BodyScan; prev?: BodyScan }) {
       </dl>
       <p className="text-[13px] text-mute">
         {prev
-          ? `Comparado com ${fmt(prev.date)} (${diffDays(prev.date, last.date)} dias antes).`
-          : "A comparação aparece a partir da segunda medição."}
-        {last.fatPct != null ? ` Gordura: ${nf(last.fatPct, 1)}% do peso.` : ""}
+          ? `vs ${fmt(prev.date)}, ${diffDays(prev.date, last.date)} dias antes`
+          : "A comparação aparece a partir da 2ª medição"}
       </p>
     </Card>
   );
@@ -235,20 +245,31 @@ function Segments({ last }: { last: BodyScan }) {
           ))}
         </div>
       </div>
-      <SegmentFigure values={seg ?? {}} />
+      <SegmentFigure values={seg ?? {}} highlight={highlightOf(asym)} />
       {asym.length ? (
         <ul className="grid gap-2">
           {asym.map((a) => (
             <li
               key={a.pair}
-              className="flex items-baseline justify-between gap-2 rounded-[14px] bg-card-2 px-3.5 py-3"
+              className="rounded-[14px] bg-card-2 px-3.5 py-3 text-[15px] tabular-nums"
             >
-              <span className="font-semibold">{a.pair[0].toUpperCase() + a.pair.slice(1)}</span>
-              <span className="text-sm text-ink-2 tabular-nums">
-                {a.bigger
-                  ? `${a.bigger} +${nf(Math.abs(a.right - a.left), 1)} kg (${nf(a.pct, 1)}%)`
-                  : "iguais"}
-              </span>
+              {a.bigger ? (
+                <>
+                  <b>
+                    {a.pair === "braços"
+                      ? `Braço ${a.bigger === "esquerda" ? "esquerdo" : "direito"}`
+                      : `Perna ${a.bigger}`}
+                  </b>{" "}
+                  <span className="text-ink-2">
+                    com +{nf(Math.abs(a.right - a.left), 1)} kg ({nf(a.pct, 1)}%)
+                  </span>
+                </>
+              ) : (
+                <>
+                  <b>{a.pair === "braços" ? "Braços" : "Pernas"}</b>{" "}
+                  <span className="text-ink-2">iguais</span>
+                </>
+              )}
             </li>
           ))}
         </ul>
@@ -257,9 +278,17 @@ function Segments({ last }: { last: BodyScan }) {
   );
 }
 
+/** Regiões do lado maior quando a diferença entre os lados passa de 5%. */
+function highlightOf(asym: ReturnType<typeof asymmetry>): Region[] {
+  const side = (pair: string, bigger: string): Region =>
+    pair === "braços" ? (bigger === "esquerda" ? "la" : "ra") : bigger === "esquerda" ? "ll" : "rl";
+  return asym.filter((a) => a.bigger && a.pct >= 5).map((a) => side(a.pair, a.bigger!));
+}
+
 function AllValues({ last, prev }: { last: BodyScan; prev?: BodyScan }) {
   const d = prev ? scanDelta(prev, last) : {};
-  const rows = METRICS.filter((m) => last[m.key] != null);
+  // Gordura em kg e em % numa linha só.
+  const rows = METRICS.filter((m) => m.key !== "fatPct" && last[m.key] != null);
   return (
     <Card>
       <SectionTitle
@@ -273,13 +302,11 @@ function AllValues({ last, prev }: { last: BodyScan; prev?: BodyScan }) {
             key={m.key + m.unit}
             className="grid grid-cols-[1fr_auto_64px] items-baseline gap-3 border-b border-line py-2.5 last:border-0"
           >
-            <dt className="text-[15px] text-ink-2">
-              {m.label}
-              {m.unit === "%" ? " (%)" : ""}
-            </dt>
+            <dt className="text-[15px] text-ink-2">{m.label}</dt>
             <dd className="text-[15px] font-bold tabular-nums">
               {nf(Number(last[m.key]), m.digits)}
-              {m.unit && m.unit !== "%" ? ` ${m.unit}` : ""}
+              {m.unit ? ` ${m.unit}` : ""}
+              {m.key === "fat" && last.fatPct != null ? ` · ${nf(last.fatPct, 1)}%` : ""}
             </dd>
             <dd className="text-right text-[13px] font-semibold text-mute tabular-nums">
               {d[m.key] != null ? signed(d[m.key]!, m.digits) : ""}
@@ -429,18 +456,41 @@ function ScanForm({
         <legend className="mb-2 text-sm font-bold">Principal</legend>
         {MAIN.map(metric)}
       </fieldset>
-      <fieldset className="grid grid-cols-2 gap-3">
-        <legend className="mb-2 text-sm font-bold">Mais valores</legend>
-        {MORE.map(metric)}
+      <fieldset className="grid grid-cols-[1fr_88px_88px] items-center gap-2">
+        <legend className="mb-2 text-sm font-bold">Por região (kg)</legend>
+        <span />
+        <span className="text-center text-[13px] font-semibold text-mute">Músculo</span>
+        <span className="text-center text-[13px] font-semibold text-mute">Gordura</span>
+        {REGIONS.map((r) => (
+          <Fragment key={r}>
+            <span className="text-sm font-semibold text-ink-2">{REGION_NAME[r]}</span>
+            {(["muscle", "fat"] as const).map((tissue) => (
+              <input
+                key={tissue}
+                className={inputCls + " text-center"}
+                inputMode="decimal"
+                aria-label={`${tissue === "muscle" ? "Músculo" : "Gordura"}: ${REGION_NAME[r]}`}
+                value={f[`${tissue}.${r}`] ?? ""}
+                placeholder={initial ? "" : (toForm(prev ?? null)[`${tissue}.${r}`] ?? "")}
+                onChange={(e) =>
+                  set(`${tissue}.${r}`, e.target.value.replace(/[^0-9.,]/g, "").slice(0, 7))
+                }
+              />
+            ))}
+          </Fragment>
+        ))}
       </fieldset>
-      {(["muscle", "fat"] as const).map((tissue) => (
-        <fieldset key={tissue} className="grid grid-cols-2 gap-3">
-          <legend className="mb-2 text-sm font-bold">
-            {tissue === "muscle" ? "Músculo por região" : "Gordura por região"} (kg)
-          </legend>
-          {REGIONS.map((r) => field(`${tissue}.${r}`, REGION_NAME[r]))}
-        </fieldset>
-      ))}
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center justify-between py-1 text-sm font-bold">
+          Mais valores
+          <Icon
+            name="down"
+            size={18}
+            className="text-mute transition-transform group-open:rotate-180"
+          />
+        </summary>
+        <div className="mt-3 grid grid-cols-2 gap-3">{MORE.map(metric)}</div>
+      </details>
       {err ? <p className="text-sm text-[#FDE68A]">{err}</p> : null}
       <Button type="submit" variant="primary" block>
         Salvar medição

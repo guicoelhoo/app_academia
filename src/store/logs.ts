@@ -616,6 +616,14 @@ useLogs.subscribe(() => {
   snapTimer = setTimeout(saveSnapshot, 800);
 });
 
+/** Ao sair da conta: para timers e esquece tudo da memória (nada mais é gravado no aparelho). */
+export function resetLogs() {
+  for (const t of [snapTimer, syncTimer, flushTimer]) if (t) clearTimeout(t);
+  pending.clear();
+  meta = null;
+  useLogs.setState({ ...BLANK, ready: false, userId: null, programId: null });
+}
+
 /** Esquece a cópia dos registros (depois de zerar o programa, a próxima abertura lê do banco). */
 export async function forgetLogsCopy(userId: string) {
   if (snapTimer) clearTimeout(snapTimer);
