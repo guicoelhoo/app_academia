@@ -20,7 +20,7 @@ export function Fab({
       aria-hidden={hidden || undefined}
       tabIndex={hidden ? -1 : undefined}
       className={cx(
-        "press fixed right-[max(16px,calc((100vw-520px)/2+16px))] bottom-[calc(102px+var(--safe-b))] z-[31] grid size-16 place-items-center rounded-full bg-acc text-white shadow-[0_10px_30px_rgb(0_0_0/0.5),0_2px_6px_rgb(0_0_0/0.4)] transition-[transform,opacity] duration-200",
+        "press fixed right-[max(16px,calc((100vw-520px)/2+16px))] bottom-[calc(102px+var(--safe-b))] z-[31] grid size-16 place-items-center rounded-full bg-acc text-white shadow-[var(--shadow-float)] transition-[transform,opacity] duration-200",
         hidden && "pointer-events-none scale-60 opacity-0",
       )}
     >

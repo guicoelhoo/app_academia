@@ -166,7 +166,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
           <button
             onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
             aria-label="Voltar"
-            className="press grid size-11 place-items-center rounded-full border border-line-2 bg-white/8"
+            className="press grid size-11 place-items-center rounded-full border border-line-2 bg-tint/8"
           >
             <Icon name="back" />
           </button>
@@ -193,9 +193,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
               key={n}
               className={cx(
                 "rounded-2xl px-4 py-3 text-sm leading-relaxed",
-                a.tone === "warn"
-                  ? "bg-[rgb(234_179_8/0.13)] text-[#FDE68A]"
-                  : "bg-acc-soft text-[#FFD9CC]",
+                a.tone === "warn" ? "bg-warn-soft text-warn" : "bg-acc-soft text-acc-ink",
               )}
             >
               {a.text}
@@ -262,7 +260,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
         </div>
       </div>
 
-      <footer className="absolute inset-x-0 bottom-0 bg-[linear-gradient(rgb(10_10_10/0),var(--bg)_30%)] px-4 pt-3 pb-[calc(12px+var(--safe-b))]">
+      <footer className="absolute inset-x-0 bottom-0 bg-[linear-gradient(rgb(var(--bg-rgb)/0),var(--bg)_30%)] px-4 pt-3 pb-[calc(12px+var(--safe-b))]">
         <div className="mx-auto max-w-[520px]">{foot}</div>
       </footer>
 
@@ -357,7 +355,7 @@ function ExerciseCard({
       )}
     >
       <div className="grid grid-cols-[44px_1fr] items-start gap-3">
-        <span className="grid size-11 place-items-center rounded-full bg-[#F4F4F5] text-card">
+        <span className="grid size-11 place-items-center rounded-full bg-ink text-card">
           <Icon name={e.ico} size={20} strokeWidth={2.2} />
         </span>
         <div>

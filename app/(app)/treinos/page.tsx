@@ -124,24 +124,34 @@ function TreinosView({ t }: { t: Training }) {
         <div className="grid grid-cols-4 gap-2">
           {program.weeks.map((w, n) => {
             const p = weekMainProgress(program, logs.sessions, n);
+            // Semana em que estamos (só dentro do bloco): card inteiro em laranja.
+            const now = n === cw && ti >= 0 && ti < BLOCK_DAYS;
             return (
               <button
                 key={n}
                 onClick={() => jumpTo(t.dateOf(n * 7))}
                 className={cx(
-                  "press grid gap-0.5 rounded-2xl border bg-card px-2.5 py-3 text-left",
-                  n === cw ? "border-line-2" : "border-line",
+                  "press grid gap-0.5 rounded-2xl border px-2.5 py-3 text-left",
+                  now ? "border-acc bg-acc text-white" : "border-line bg-card",
                 )}
-                aria-label={`Semana ${n + 1}, ${w.theme}: ${p.done} de ${p.total} treinos`}
+                aria-label={`Semana ${n + 1}, ${w.theme}: ${p.done} de ${p.total} treinos${now ? " (semana atual)" : ""}`}
+                aria-current={now ? "true" : undefined}
               >
                 <b className="text-[15px]">S{n + 1}</b>
-                <small className="text-xs font-semibold text-mute">{w.theme}</small>
-                <small className="text-xs font-semibold text-mute">
+                <small className={cx("text-xs font-semibold", now ? "text-white/85" : "text-mute")}>
+                  {w.theme}
+                </small>
+                <small className={cx("text-xs font-semibold", now ? "text-white/85" : "text-mute")}>
                   {p.done}/{p.total}
                 </small>
-                <span className="mt-1 h-1.5 overflow-hidden rounded-full bg-card-3">
+                <span
+                  className={cx(
+                    "mt-1 h-1.5 overflow-hidden rounded-full",
+                    now ? "bg-white/30" : "bg-card-3",
+                  )}
+                >
                   <i
-                    className="block h-full rounded-full bg-acc"
+                    className={cx("block h-full rounded-full", now ? "bg-white" : "bg-acc")}
                     style={{ width: `${(p.done / p.total) * 100}%` }}
                   />
                 </span>
@@ -384,7 +394,7 @@ function DayCard({ t, d }: { t: Training; d: string }) {
           <span className="text-[13px] font-bold text-ink-2">
             {isToday ? "Hoje" : fmtLong(d)} · semana {weekOf(i) + 1}
           </span>
-          <span className="grid size-12 place-items-center rounded-2xl bg-white/6 text-ink-2">
+          <span className="grid size-12 place-items-center rounded-2xl bg-tint/6 text-ink-2">
             <Icon name="moon" />
           </span>
         </div>
@@ -394,7 +404,7 @@ function DayCard({ t, d }: { t: Training; d: string }) {
         </p>
         {missed.length ? (
           <>
-            <p className="rounded-2xl bg-[rgb(234_179_8/0.13)] px-4 py-3 text-sm text-[#FDE68A]">
+            <p className="rounded-2xl bg-warn-soft px-4 py-3 text-sm text-warn">
               Ficou faltando{" "}
               {missed
                 .map((x) => `${program.templates[codeAt(program, x)!].name} (${fmt(t.dateOf(x))})`)
@@ -517,7 +527,7 @@ function DayCard({ t, d }: { t: Training; d: string }) {
               key={e.id}
               className="grid grid-cols-[40px_1fr_auto] items-center gap-3 border-t border-line py-2"
             >
-              <span className="grid size-10 place-items-center rounded-full bg-[#F4F4F5] text-card">
+              <span className="grid size-10 place-items-center rounded-full bg-ink text-card">
                 <Icon name={e.ico} size={20} strokeWidth={2.2} />
               </span>
               <span>

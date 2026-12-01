@@ -22,7 +22,7 @@ export function SegmentFigure({
   highlight?: Region[];
   unit?: string;
 }) {
-  const fill = (r: Region) => (highlight.includes(r) ? "#FF5722" : "#3A3A3F");
+  const fill = (r: Region) => (highlight.includes(r) ? "var(--acc)" : "var(--fig)");
   const hl = (r: Region) => (highlight.includes(r) ? "text-acc-2" : undefined);
   const label = (r: Region) =>
     values[r] == null ? "—" : `${nf(values[r]!, 1)}${unit ? " " + unit : ""}`;
@@ -41,7 +41,7 @@ export function SegmentFigure({
       </div>
       <div className="grid justify-items-center gap-1.5">
         <svg viewBox="0 0 100 152" className="h-[190px] w-[110px]" aria-hidden="true">
-          <circle cx="50" cy="13" r="9" fill="#3A3A3F" />
+          <circle cx="50" cy="13" r="9" fill="var(--fig)" />
           {(Object.keys(SHAPES) as Region[]).map((r) => (
             <path key={r} d={SHAPES[r]} fill={fill(r)} />
           ))}

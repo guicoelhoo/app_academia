@@ -15,7 +15,7 @@ export function StatCard({
   foot?: ReactNode;
 }) {
   return (
-    <article className="grid min-h-[220px] grid-rows-[auto_1fr_auto] gap-2.5 rounded-[26px] border border-line-2 bg-[rgb(20_20_22/0.92)] p-4">
+    <article className="grid min-h-[220px] grid-rows-[auto_1fr_auto] gap-2.5 rounded-[26px] border border-line-2 bg-card p-4">
       <h4 className="flex items-baseline justify-between gap-1.5 text-base font-bold tracking-normal">
         {title}
         {value != null ? (
@@ -41,7 +41,7 @@ export function GhostBars() {
       {h.map((v, n) => (
         <i
           key={n}
-          className="min-h-1 flex-1 rounded-t-md rounded-b-[3px] bg-[#262628]"
+          className="min-h-1 flex-1 rounded-t-md rounded-b-[3px] bg-card-3"
           style={{ height: `${v * 10}%` }}
         />
       ))}
@@ -67,7 +67,7 @@ export function Bars({
           className="min-h-1 flex-1 rounded-t-md rounded-b-[3px]"
           style={{
             height: `${Math.max(4, (v / m) * 100)}%`,
-            background: v ? "var(--acc)" : "#262628",
+            background: v ? "var(--acc)" : "var(--card-3)",
             opacity: dimBelow != null && v && v < dimBelow ? 0.45 : 1,
           }}
         />

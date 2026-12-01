@@ -212,7 +212,7 @@ function WeightForm({ t, onDone }: { t: Training; onDone: () => void }) {
           autoFocus
         />
       </Field>
-      {err ? <p className="text-sm text-[#FDE68A]">{err}</p> : null}
+      {err ? <p className="text-sm text-warn">{err}</p> : null}
       <Button type="submit" variant="primary" block>
         Registrar peso
       </Button>
