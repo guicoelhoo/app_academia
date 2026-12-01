@@ -70,7 +70,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const showNav = !!ready && !FULLSCREEN.test(path);
   return (
     <AccountContext value={ready}>
-      <div className="mx-auto w-full max-w-[520px] px-[18px] pt-[calc(var(--safe-t)+4px)] pb-[calc(150px+var(--safe-b))]">
+      <div className="mx-auto w-full max-w-[520px] px-5 pt-[calc(var(--safe-t)+4px)] pb-[calc(150px+var(--safe-b))]">
         {body}
       </div>
       {showNav ? <FloatingBottomNav /> : null}
