@@ -13,12 +13,18 @@
     "format:check": "prettier --check .",
     "check": "npm run lint && npm run typecheck && npm test && npm run format:check",
     "program:build": "tsx --tsconfig tsconfig.json scripts/build-seed.ts",
-    "parity": "tsx --tsconfig tsconfig.json scripts/legacy-parity.ts"
+    "parity": "tsx --tsconfig tsconfig.json scripts/legacy-parity.ts",
+    "test:rls": "vitest run --config vitest.rls.config.mts",
+    "user:create": "tsx --tsconfig tsconfig.json scripts/create-user.mts",
+    "program:seed": "tsx --tsconfig tsconfig.json scripts/seed-program.mts"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.120.0",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
+    "server-only": "^0.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -30,6 +36,7 @@
     "eslint-config-next": "16.4.6",
     "prettier": "^3.10.1",
     "prettier-plugin-tailwindcss": "^0.8.1",
+    "supabase": "^3.4.0",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5",

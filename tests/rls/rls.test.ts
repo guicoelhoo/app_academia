@@ -1,0 +1,222 @@
+// Testes de RLS: o usuário A não lê nem escreve nada do usuário B, e vice-versa.
+// Rodam contra o Supabase local: npm run test:rls
+import { randomUUID } from "node:crypto";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { localSupabase } from "./setup";
+
+const { url, publishable, secret } = localSupabase();
+const admin = createClient(url, secret, { auth: { persistSession: false } });
+const PASSWORD = "senha-de-teste-123";
+const tag = randomUUID().slice(0, 8);
+
+type User = { id: string; email: string; db: SupabaseClient; programId?: string };
+const A = {} as User;
+const B = {} as User;
+
+async function makeUser(u: User, name: string, username: string) {
+  u.email = `rls-${username}@example.test`;
+  const { data, error } = await admin.auth.admin.createUser({
+    email: u.email,
+    password: PASSWORD,
+    email_confirm: true,
+    user_metadata: { name, username },
+  });
+  if (error) throw error;
+  u.id = data.user.id;
+  u.db = createClient(url, publishable, { auth: { persistSession: false } });
+  const { error: e2 } = await u.db.auth.signInWithPassword({ email: u.email, password: PASSWORD });
+  if (e2) throw e2;
+}
+
+beforeAll(async () => {
+  await makeUser(A, "Usuário A", `rls_a_${tag}`);
+  await makeUser(B, "Usuário B", `rls_b_${tag}`);
+  const { data, error } = await admin
+    .from("programs")
+    .insert({ user_id: A.id, data: { teste: true } })
+    .select("id")
+    .single();
+  if (error) throw error;
+  A.programId = data.id;
+});
+
+afterAll(async () => {
+  for (const u of [A, B]) if (u.id) await admin.auth.admin.deleteUser(u.id);
+});
+
+const now = () => new Date().toISOString();
+
+describe("perfis", () => {
+  it("o gatilho cria o perfil com nome e usuário", async () => {
+    const { data } = await A.db.from("profiles").select("name, username").single();
+    expect(data).toEqual({ name: "Usuário A", username: `rls_a_${tag}` });
+  });
+
+  it("cada um vê só o próprio perfil", async () => {
+    const { data } = await B.db.from("profiles").select("id");
+    expect(data?.map((p) => p.id)).toEqual([B.id]);
+  });
+
+  it("edita o próprio nome, não o @usuário, e não edita o perfil do outro", async () => {
+    expect(
+      (await A.db.from("profiles").update({ name: "A novo" }).eq("id", A.id)).error,
+    ).toBeNull();
+    expect(
+      (await A.db.from("profiles").update({ username: "trocado" }).eq("id", A.id)).error,
+    ).not.toBeNull();
+    const { data } = await B.db
+      .from("profiles")
+      .update({ name: "invadido" })
+      .eq("id", A.id)
+      .select();
+    expect(data).toEqual([]);
+  });
+});
+
+describe("programas", () => {
+  it("A lê o próprio programa; B não vê nenhum (estado vazio)", async () => {
+    expect((await A.db.from("programs").select("id")).data).toHaveLength(1);
+    expect((await B.db.from("programs").select("id").maybeSingle()).data).toBeNull();
+  });
+
+  it("usuário não grava programa (só a service role)", async () => {
+    const { error } = await B.db.from("programs").insert({ user_id: B.id, data: {} });
+    expect(error).not.toBeNull();
+  });
+});
+
+describe("treinos", () => {
+  it("A grava e lê o próprio treino", async () => {
+    const { error } = await A.db.from("workout_sessions").insert({
+      program_id: A.programId,
+      day_index: 0,
+      user_id: A.id,
+      checked: { "ua1-1": true },
+      weights: { "ua1-1": "50" },
+      updated_at: now(),
+    });
+    expect(error).toBeNull();
+    expect((await A.db.from("workout_sessions").select("day_index")).data).toEqual([
+      { day_index: 0 },
+    ]);
+  });
+
+  it("B não lê, não altera e não apaga o treino de A", async () => {
+    expect((await B.db.from("workout_sessions").select("*")).data).toEqual([]);
+    const upd = await B.db
+      .from("workout_sessions")
+      .update({ notes: "x" })
+      .eq("program_id", A.programId!)
+      .select();
+    expect(upd.data).toEqual([]);
+    await B.db.from("workout_sessions").delete().eq("program_id", A.programId!);
+    expect((await A.db.from("workout_sessions").select("day_index")).data).toHaveLength(1);
+  });
+
+  it("B não grava treino no programa de A, nem em nome de A", async () => {
+    const asSelf = await B.db
+      .from("workout_sessions")
+      .insert({ program_id: A.programId, day_index: 1, user_id: B.id });
+    expect(asSelf.error).not.toBeNull();
+    const asA = await B.db
+      .from("workout_sessions")
+      .insert({ program_id: A.programId, day_index: 2, user_id: A.id });
+    expect(asA.error).not.toBeNull();
+  });
+
+  it("A não passa o próprio treino para outro dono", async () => {
+    const { error } = await A.db
+      .from("workout_sessions")
+      .update({ user_id: B.id })
+      .eq("program_id", A.programId!)
+      .eq("day_index", 0);
+    expect(error).not.toBeNull();
+  });
+
+  it("última escrita vence: uma edição mais antiga é ignorada", async () => {
+    const old = new Date(Date.now() - 60_000).toISOString();
+    await A.db
+      .from("workout_sessions")
+      .update({ notes: "antiga", updated_at: old })
+      .eq("day_index", 0);
+    const { data } = await A.db
+      .from("workout_sessions")
+      .select("notes")
+      .eq("day_index", 0)
+      .single();
+    expect(data?.notes).toBeNull();
+  });
+});
+
+describe("registros diários, refeições, peso, recordes e vitórias", () => {
+  const today = "2026-12-01";
+  const rows = (u: User): [string, Record<string, unknown>][] => [
+    ["daily_logs", { user_id: u.id, date: today, water_cups: 3, updated_at: now() }],
+    [
+      "meal_choices",
+      { user_id: u.id, date: today, slot: "cafe", option_index: 0, updated_at: now() },
+    ],
+    [
+      "extra_foods",
+      {
+        id: randomUUID(),
+        user_id: u.id,
+        date: today,
+        name: "fruta",
+        kcal: 80,
+        updated_at: now(),
+      },
+    ],
+    ["body_weights", { user_id: u.id, date: today, kg: 81.4, updated_at: now() }],
+    ["prs", { user_id: u.id, key: "squat", weight_kg: 72.5, date: today, updated_at: now() }],
+    [
+      "wins",
+      { id: randomUUID(), user_id: u.id, date: today, text: "não pulei", updated_at: now() },
+    ],
+  ];
+
+  it("cada um grava o seu e não enxerga o do outro", async () => {
+    for (const [t, row] of rows(A)) expect((await A.db.from(t).insert(row)).error, t).toBeNull();
+    for (const [t] of rows(A)) {
+      expect((await B.db.from(t).select("*")).data, t).toEqual([]);
+      expect((await A.db.from(t).select("*")).data, t).toHaveLength(1);
+    }
+  });
+
+  it("ninguém grava em nome do outro", async () => {
+    for (const [t, row] of rows(A))
+      expect((await B.db.from(t).insert(row)).error, t).not.toBeNull();
+  });
+});
+
+describe("fotos de perfil", () => {
+  const png = new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" });
+
+  it("A envia na própria pasta, não na de B; B não lê a de A", async () => {
+    expect((await A.db.storage.from("avatars").upload(`${A.id}/avatar.png`, png)).error).toBeNull();
+    expect(
+      (await A.db.storage.from("avatars").upload(`${B.id}/avatar.png`, png)).error,
+    ).not.toBeNull();
+    expect(
+      (await B.db.storage.from("avatars").download(`${A.id}/avatar.png`)).error,
+    ).not.toBeNull();
+  });
+});
+
+describe("sem login e sem cadastro público", () => {
+  const anon = createClient(url, publishable, { auth: { persistSession: false } });
+
+  it("visitante não lê nada", async () => {
+    for (const t of ["profiles", "programs", "workout_sessions", "daily_logs", "prs"])
+      expect((await anon.from(t).select("*")).data ?? [], t).toEqual([]);
+  });
+
+  it("cadastro pelo app está fechado", async () => {
+    const { error } = await anon.auth.signUp({
+      email: `novo-${tag}@example.test`,
+      password: PASSWORD,
+    });
+    expect(error).not.toBeNull();
+  });
+});

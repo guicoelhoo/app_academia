@@ -1,0 +1,50 @@
+// Renova a sessão do Supabase a cada requisição e manda quem não está logado para /login.
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+
+const PUBLIC_PATHS = ["/login", "/esqueci-senha", "/auth/"];
+
+export async function proxy(request: NextRequest) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) return NextResponse.next();
+
+  let response = NextResponse.next({ request });
+  const supabase = createServerClient(url, key, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll: (list) => {
+        for (const { name, value } of list) request.cookies.set(name, value);
+        response = NextResponse.next({ request });
+        for (const { name, value, options } of list) response.cookies.set(name, value, options);
+      },
+    },
+  });
+
+  // getClaims valida o token; não troque por getSession (não valida).
+  const { data } = await supabase.auth.getClaims();
+  const loggedIn = Boolean(data?.claims?.sub);
+  const path = request.nextUrl.pathname;
+  const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(p));
+
+  if (!loggedIn && !isPublic) {
+    const to = request.nextUrl.clone();
+    to.pathname = "/login";
+    to.search = path === "/" ? "" : `?de=${encodeURIComponent(path)}`;
+    return NextResponse.redirect(to);
+  }
+  if (loggedIn && path === "/login") {
+    const to = request.nextUrl.clone();
+    to.pathname = "/";
+    to.search = "";
+    return NextResponse.redirect(to);
+  }
+  return response;
+}
+
+export const config = {
+  matcher: [
+    // Fora: arquivos estáticos, ícones, manifest, imagem OG e o cron.
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|opengraph-image|manifest.webmanifest|brand/|api/keepalive|.*\\.(?:png|svg|jpg|jpeg|webp|ico|woff2?)$).*)",
+  ],
+};

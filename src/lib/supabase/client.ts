@@ -1,0 +1,10 @@
+// Cliente do navegador. A sessão fica em cookies, então o login sobrevive a fechar o PWA.
+import { createBrowserClient } from "@supabase/ssr";
+import { SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "./env";
+
+let client: ReturnType<typeof createBrowserClient> | undefined;
+
+export function supabaseBrowser() {
+  client ??= createBrowserClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  return client;
+}
