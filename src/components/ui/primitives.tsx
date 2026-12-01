@@ -124,7 +124,7 @@ export function CheckRow({
 /** Bloco recolhível (details/summary) com a seta que gira ao abrir. */
 export function Fold({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <details className="group grid gap-3.5 rounded-card border border-line bg-card p-5">
+    <details className="group rounded-card border border-line bg-card p-5">
       <summary className="flex cursor-pointer list-none items-center justify-between text-[17px] font-extrabold">
         {title}
         <Icon

@@ -120,7 +120,7 @@ function NutricaoView({ t }: { t: Training }) {
       </RingRow>
 
       <section className="grid gap-3">
-        <SectionTitle title="Refeições planejadas" aside={N.kcal.replace(" por dia", "")} />
+        <SectionTitle title="Refeições" aside={N.kcal.replace(" por dia", "")} />
         <div className="grid grid-cols-2 gap-3">
           {N.meals.map((ml) => {
             const opt = day.planned[ml.id];
@@ -216,10 +216,12 @@ function NutricaoView({ t }: { t: Training }) {
               aria-label={`${n + 1} ${n ? "copos" : "copo"}`}
               aria-pressed={n < water}
               className={cx(
-                "press h-11 rounded-[10px] border",
-                n < water ? "border-acc/40 bg-acc/25" : "border-line bg-card-2",
+                "press grid h-11 place-items-center rounded-[10px]",
+                n < water ? "text-acc" : "text-dim",
               )}
-            />
+            >
+              <Icon name="drop" size={26} fill={n < water ? "currentColor" : "none"} />
+            </button>
           ))}
         </div>
         {!can ? (
@@ -297,7 +299,7 @@ function MealSheet({
   return (
     <div className="grid gap-3">
       <p className="text-sm font-semibold text-mute">
-        {ml.time} · {fmt(d)}
+        {ml.time} · {d === t.today ? "hoje" : fmt(d)}
       </p>
       {ml.opts.map((o, n) => {
         const on = cur === n;
@@ -322,7 +324,7 @@ function MealSheet({
                 <Button
                   variant={on ? "primary" : "secondary"}
                   size="sm"
-                  className="mt-1 justify-self-start"
+                  className="mt-1 justify-self-start px-4"
                   onClick={() => {
                     t.logs.setMeal(d, id, n);
                     close();
