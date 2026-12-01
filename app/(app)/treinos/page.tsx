@@ -50,13 +50,15 @@ function TreinosView({ t }: { t: Training }) {
 
   const ti = t.todayIdx;
   const cw = ti < 0 ? 0 : Math.min(3, weekOf(ti));
+  // Semana que está sendo vista: a do dia selecionado (dentro do bloco) ou a de hoje.
+  const si = t.idxOf(sel);
+  const vw = si >= 0 && si < BLOCK_DAYS ? weekOf(si) : cw;
   const title = sel === today ? "Treinos" : `${DOW[parseISO(sel).getDay()]}, ${fmt(sel)}`;
   const codes = program.weekPattern.filter((c): c is WorkoutCode => !!c);
 
   function jumpTo(iso: string) {
     setSel(iso);
     setSunday(sundayOf(iso));
-    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   return (
@@ -96,27 +98,6 @@ function TreinosView({ t }: { t: Training }) {
       {sel === today && ti >= 0 && ti < BLOCK_DAYS ? <Recovery t={t} /> : null}
 
       <section className="grid gap-3">
-        <SectionTitle title="Meus treinos" aside={`${codes.length} fichas`} />
-        <div className="grid grid-cols-2 gap-3">
-          {codes.map((code) => {
-            const tpl = program.templates[code];
-            const day = DOW_P[program.weekPattern.indexOf(code)];
-            const n = tpl.main.length + tpl.acc.length;
-            return (
-              <WorkoutCard
-                key={code}
-                title={`${day[0].toUpperCase() + day.slice(1)} · ${tpl.name}`}
-                subtitle={`${n} exercícios${tpl.bonus ? " · bônus" : ""}`}
-                icons={[...tpl.main, ...tpl.acc].map((e) => e.ico)}
-                onOpen={() => router.push(`/treino/${nextOf(t, code)}`)}
-                onMenu={() => setMenu(code)}
-              />
-            );
-          })}
-        </div>
-      </section>
-
-      <section className="grid gap-3">
         <SectionTitle
           title="Bloco de 4 semanas"
           aside={`${fmt(t.start)} – ${fmt(t.dateOf(BLOCK_DAYS - 1))}`}
@@ -124,18 +105,21 @@ function TreinosView({ t }: { t: Training }) {
         <div className="grid grid-cols-4 gap-2">
           {program.weeks.map((w, n) => {
             const p = weekMainProgress(program, logs.sessions, n);
-            // Semana em que estamos (só dentro do bloco): card inteiro em laranja.
-            const now = n === cw && ti >= 0 && ti < BLOCK_DAYS;
+            // Semana que está sendo vista: card inteiro em laranja.
+            const now = n === vw;
             return (
               <button
                 key={n}
-                onClick={() => jumpTo(t.dateOf(n * 7))}
+                // Semana atual: volta para hoje; outra semana: abre no 1º dia dela.
+                onClick={() =>
+                  jumpTo(n === cw && ti >= 0 && ti < BLOCK_DAYS ? today : t.dateOf(n * 7))
+                }
                 className={cx(
                   "press grid gap-0.5 rounded-2xl border px-2.5 py-3 text-left",
                   now ? "border-acc bg-acc text-white" : "border-line bg-card",
                 )}
-                aria-label={`Semana ${n + 1}, ${w.theme}: ${p.done} de ${p.total} treinos${now ? " (semana atual)" : ""}`}
-                aria-current={now ? "true" : undefined}
+                aria-label={`Semana ${n + 1}, ${w.theme}: ${p.done} de ${p.total} treinos${now ? " (em exibição)" : ""}`}
+                aria-pressed={now}
               >
                 <b className="text-[15px]">S{n + 1}</b>
                 <small className={cx("text-xs font-semibold", now ? "text-white/85" : "text-mute")}>
@@ -160,8 +144,42 @@ function TreinosView({ t }: { t: Training }) {
           })}
         </div>
         <p className="text-sm text-mute">
-          {program.weeks[cw].rpe} · {program.weeks[cw].note}
+          {program.weeks[vw].rpe} · {program.weeks[vw].note}
         </p>
+      </section>
+
+      <section className="grid gap-3">
+        <SectionTitle
+          title="Treinos da semana"
+          aside={`semana ${vw + 1}${vw === cw && ti >= 0 && ti < BLOCK_DAYS ? " · atual" : ""}`}
+        />
+        <div className="grid grid-cols-2 gap-3">
+          {codes.map((code) => {
+            const tpl = program.templates[code];
+            const idx = vw * 7 + program.weekPattern.indexOf(code);
+            const day = DOW_P[idx % 7];
+            const n = tpl.main.length + tpl.acc.length;
+            const done = logs.sessions[idx]?.doneOn;
+            return (
+              <WorkoutCard
+                key={code}
+                title={`${day[0].toUpperCase() + day.slice(1)} · ${tpl.name}`}
+                subtitle={`${fmt(t.dateOf(idx))} · ${n} exercícios${tpl.bonus ? " · bônus" : ""}`}
+                highlighted={idx === t.activeIdx}
+                badge={
+                  done ? (
+                    <Chip accent>
+                      <Icon name="check" size={14} strokeWidth={2.6} /> Feito
+                    </Chip>
+                  ) : null
+                }
+                icons={[...tpl.main, ...tpl.acc].map((e) => e.ico)}
+                onOpen={() => router.push(`/treino/${idx}`)}
+                onMenu={() => setMenu(code)}
+              />
+            );
+          })}
+        </div>
       </section>
 
       <Fold title="Mobilidade nas folgas">
@@ -203,24 +221,32 @@ function TreinosView({ t }: { t: Training }) {
         onClose={() => setMenu(null)}
         title={menu ? program.templates[menu].title : ""}
       >
-        {menu ? <FichaMenu t={t} code={menu} close={() => setMenu(null)} /> : null}
+        {menu ? (
+          <FichaMenu
+            t={t}
+            code={menu}
+            idx={vw * 7 + program.weekPattern.indexOf(menu)}
+            close={() => setMenu(null)}
+          />
+        ) : null}
       </BottomSheet>
     </div>
   );
 }
 
-/** Próximo dia (a partir de hoje) com essa ficha; se não houver, o último. */
-function nextOf(t: Training, code: WorkoutCode) {
-  const from = Math.max(0, t.todayIdx);
-  for (let n = from; n < BLOCK_DAYS; n++) if (codeAt(t.program, n) === code) return n;
-  for (let n = BLOCK_DAYS - 1; n >= 0; n--) if (codeAt(t.program, n) === code) return n;
-  return 0;
-}
-
-function FichaMenu({ t, code, close }: { t: Training; code: WorkoutCode; close: () => void }) {
+function FichaMenu({
+  t,
+  code,
+  idx: nx,
+  close,
+}: {
+  t: Training;
+  code: WorkoutCode;
+  idx: number;
+  close: () => void;
+}) {
   const router = useRouter();
   const tpl = t.program.templates[code];
-  const nx = nextOf(t, code);
   const times = doneList(t.program, t.logs.sessions).filter((x) => x.code === code).length;
   return (
     <div className="grid gap-2">

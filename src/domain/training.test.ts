@@ -141,6 +141,13 @@ describe("trocar o treino de hoje", () => {
     expect(swapOptions(program, s, today, d(today), { date: d(today), idx: 7 })).toEqual([]);
   });
 
+  it("com o bloco todo, inclui os treinos das próximas semanas (adiantar)", () => {
+    const opts = swapOptions(program, lost, today, d(today), null, "block");
+    expect(opts.slice(0, 4)).toEqual([7, 8, 13, 14]);
+    expect(opts.at(-1)).toBe(27);
+    expect(opts.every((i) => i >= 7 && codeAt(program, i))).toBe(true);
+  });
+
   it("fora do bloco não há troca", () => {
     expect(swapOptions(program, lost, -1, d(-1), null)).toEqual([]);
     expect(swapOptions(program, lost, 28, d(28), null)).toEqual([]);
