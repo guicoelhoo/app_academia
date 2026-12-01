@@ -21,7 +21,7 @@ import {
 import {
   durationMin,
   lastWeight,
-  makeupOptions,
+  swapOptions,
   prUpdateFor,
   progressOf,
   suggestedWeight,
@@ -65,10 +65,9 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
         sorenessToday: logs.daily[today]?.soreness,
       })
     : [];
-  const canMakeup =
-    !s.doneOn &&
-    i < todayIdx &&
-    makeupOptions(program, logs.sessions, todayIdx, today, logs.makeup).includes(i);
+  const canSwap =
+    !s.doneOn && swapOptions(program, logs.sessions, todayIdx, today, logs.makeup).includes(i);
+  const activeCode = codeAt(program, t.activeIdx);
 
   const [rest, setRest] = useState<Rest>(null);
   const [finishing, setFinishing] = useState(false);
@@ -100,7 +99,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
   }
 
   function makeup() {
-    logs.setMakeup({ date: today, idx: i });
+    logs.setMakeup(i === todayIdx ? null : { date: today, idx: i });
   }
 
   const exs = exerciseList(program, c, wk);
@@ -131,11 +130,23 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
         <Icon name="bolt" size={20} /> Finalizar treino
       </Button>
     );
-  } else if (canMakeup) {
+  } else if (canSwap) {
+    const instead =
+      activeCode && t.activeIdx !== i && !logs.sessions[t.activeIdx]?.doneOn
+        ? program.templates[activeCode].name
+        : null;
     foot = (
-      <Button variant="primary" size="lg" block onClick={makeup}>
-        <Icon name="play" size={20} /> Fazer este treino hoje
-      </Button>
+      <div className="grid gap-2">
+        <Button variant="primary" size="lg" block onClick={makeup}>
+          <Icon name="play" size={20} />{" "}
+          {i === todayIdx ? "Voltar ao treino do dia" : "Fazer este treino hoje"}
+        </Button>
+        {instead && i !== todayIdx ? (
+          <p className="text-center text-sm text-mute">
+            No lugar de {instead}, que fica para recuperar num dia de descanso.
+          </p>
+        ) : null}
+      </div>
     );
   } else {
     foot = (

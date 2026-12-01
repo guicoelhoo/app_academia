@@ -3,12 +3,19 @@
 import Link from "next/link";
 import { useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
+import { SwapList } from "@/components/SwapList";
 import { FlameIcon, Icon, type IconName } from "@/components/ui/Icon";
 import { Button, cx } from "@/components/ui/primitives";
 import { parseISO } from "@/domain/dates";
 import { DOW_P, fmt, fmtLong, nf } from "@/domain/format";
 import { BLOCK_DAYS, codeAt, groupsOf, weekOf } from "@/domain/program/calendar";
-import { doneList, makeupOptions, progressOf, weekMainProgress } from "@/domain/training";
+import {
+  doneList,
+  makeupOptions,
+  progressOf,
+  swapOptions,
+  weekMainProgress,
+} from "@/domain/training";
 import { useAvatarUrl } from "@/lib/session/avatar";
 import { daysSinceLast } from "@/domain/bodyScan";
 import { useTraining, type Training } from "@/store/useTraining";
@@ -44,6 +51,8 @@ type Cta = { href: string; icon: IconName; label: string };
 function InicioView({ t }: { t: Training }) {
   const { program, logs, today, todayIdx: i, profile } = t;
   const [checkin, setCheckin] = useState(false);
+  const [swap, setSwap] = useState(false);
+  const canSwap = swapOptions(program, logs.sessions, i, today, logs.makeup).length > 0;
   const avatar = useAvatarUrl(profile.avatar_path);
   const first = profile.name.split(" ")[0];
   const initials = profile.name
@@ -157,6 +166,14 @@ function InicioView({ t }: { t: Training }) {
           <Icon name={cta.icon} size={20} />
           {cta.label}
         </Link>
+        {canSwap ? (
+          <button
+            onClick={() => setSwap(true)}
+            className="press relative z-[1] -mt-3 justify-self-center px-3 py-2 text-[15px] font-semibold text-ink-2"
+          >
+            Fazer outro treino hoje
+          </button>
+        ) : null}
       </article>
 
       {inBlock ? <WeekDots t={t} wk={wk} /> : null}
@@ -204,6 +221,9 @@ function InicioView({ t }: { t: Training }) {
         ) : null}
       </section>
 
+      <BottomSheet open={swap} onClose={() => setSwap(false)} title="Fazer outro treino hoje">
+        {swap ? <SwapList t={t} onPick={() => setSwap(false)} /> : null}
+      </BottomSheet>
       <BottomSheet open={checkin} onClose={() => setCheckin(false)} title="Check-in de domingo">
         {checkin ? <CheckinSheet t={t} week={wk} onDone={() => setCheckin(false)} /> : null}
       </BottomSheet>

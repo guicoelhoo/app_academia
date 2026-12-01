@@ -25,7 +25,7 @@ export function FinishSheet({ t, i, onDone }: { t: Training; i: number; onDone: 
     }
     const now = Date.now();
     logs.updateSession(i, { doneOn: today, finishedAt: now, startedAt: s.startedAt ?? now });
-    if (logs.makeup?.idx === i) logs.setMakeup(null);
+    // A troca/recuperação do dia continua marcada: o Início mostra o treino feito hoje como concluído.
     onDone();
   }
 

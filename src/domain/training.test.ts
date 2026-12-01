@@ -6,6 +6,7 @@ import {
   bestPr,
   lastWeight,
   makeupOptions,
+  swapOptions,
   prUpdateFor,
   previousVolume,
   progressOf,
@@ -118,6 +119,31 @@ describe("recuperar treino perdido", () => {
 
   it("não oferece em dia de treino", () => {
     expect(makeupOptions(program, lost, 12, d(12), null)).toEqual([]);
+  });
+});
+
+describe("trocar o treino de hoje", () => {
+  const today = 12; // sábado da semana 2 (Upper B); perdeu UA (7) e LA (8), fez o Extra (9)
+  const lost = sessionsOf([[9, fullSession(9, { doneOn: d(9) })]]);
+
+  it("em dia de treino oferece os da semana ainda não feitos, antes e depois de hoje", () => {
+    expect(swapOptions(program, lost, today, d(today), null)).toEqual([7, 8, 13]);
+  });
+
+  it("com uma troca escolhida, o treino do próprio dia aparece para voltar", () => {
+    expect(swapOptions(program, lost, today, d(today), { date: d(today), idx: 7 })).toEqual([
+      8, 12, 13,
+    ]);
+  });
+
+  it("um treino por dia: depois de concluir um hoje, não há troca", () => {
+    const s = { ...lost, 7: fullSession(7, { doneOn: d(today) }) };
+    expect(swapOptions(program, s, today, d(today), { date: d(today), idx: 7 })).toEqual([]);
+  });
+
+  it("fora do bloco não há troca", () => {
+    expect(swapOptions(program, lost, -1, d(-1), null)).toEqual([]);
+    expect(swapOptions(program, lost, 28, d(28), null)).toEqual([]);
   });
 });
 
