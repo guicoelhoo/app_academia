@@ -117,7 +117,9 @@ export function Showcase() {
         </Button>
         <Button onClick={() => setSheet(true)}>Abrir folha</Button>
         <Chip>Bônus</Chip>
-        <Chip accent>✓ Concluído</Chip>
+        <Chip accent>
+          <Icon name="check" size={16} strokeWidth={3} /> Concluído
+        </Chip>
       </div>
 
       <Card>

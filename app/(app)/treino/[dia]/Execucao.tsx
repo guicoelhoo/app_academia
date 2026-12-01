@@ -113,7 +113,8 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
     foot = (
       <div className="flex items-center justify-between gap-3">
         <Chip accent>
-          ✓ Concluído em {fmt(s.doneOn)}
+          <Icon name="check" size={16} strokeWidth={3} />
+          Concluído em {fmt(s.doneOn)}
           {s.feel ? ` · ${FEEL_LABEL[s.feel]}` : ""}
           {dur ? ` · ${dur} min` : ""}
         </Chip>
@@ -341,7 +342,7 @@ function ExerciseCard({
     <article
       className={cx(
         "grid gap-3 rounded-card border bg-card p-4",
-        allDone ? "border-acc/30" : "border-line",
+        allDone ? "border-line-2" : "border-line",
       )}
     >
       <div className="grid grid-cols-[44px_1fr] items-start gap-3">
@@ -356,7 +357,7 @@ function ExerciseCard({
         </div>
       </div>
       <div className="flex flex-wrap gap-1.5">
-        <Chip accent>
+        <Chip>
           {p.s} × {p.r} @ RPE {p.rpe}
         </Chip>
         {p.xl ? <Chip>+{p.xl} extra esquerda</Chip> : null}
