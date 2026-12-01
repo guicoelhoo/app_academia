@@ -2,19 +2,16 @@
 // Casco da área logada. As páginas sempre renderizam (o Next precisa disso para pré-montar a
 // navegação); enquanto a conta carrega, elas mostram um esqueleto. Erro e "sem programa"
 // substituem a página só depois de carregar.
-import { createContext, use, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, type ReactNode } from "react";
 import { signOut } from "../(auth)/actions";
 import { EmptyState } from "@/components/EmptyState";
-import type { Program } from "@/domain/program/schema";
-import { useAccount, type Profile } from "@/lib/session/useAccount";
+import { FloatingBottomNav } from "@/components/FloatingBottomNav";
+import { AccountContext, type ReadyAccount } from "@/lib/session/AccountContext";
+import { useAccount } from "@/lib/session/useAccount";
+import { useLogs } from "@/store/logs";
 
-type Ready = { profile: Profile; program: { id: string; data: Program } };
-const AccountContext = createContext<Ready | null>(null);
-
-/** Perfil e programa do usuário logado, ou null enquanto carrega. */
-export function useReadyAccount(): Ready | null {
-  return use(AccountContext);
-}
+export { useReadyAccount } from "@/lib/session/AccountContext";
 
 export function SignOutButton() {
   return (
@@ -26,11 +23,27 @@ export function SignOutButton() {
   );
 }
 
+/** Telas em tela cheia, sem a barra de navegação (ex.: execução do treino). */
+const FULLSCREEN = /^\/treino\//;
+
 export function AppShell({ children }: { children: ReactNode }) {
   const account = useAccount();
+  const load = useLogs((s) => s.load);
+  const path = usePathname();
+
+  const ready: ReadyAccount | null =
+    account.status === "ready" && account.program
+      ? { profile: account.profile, program: account.program }
+      : null;
+
+  const userId = ready?.profile.id;
+  const programId = ready?.program.id;
+  const programStart = ready?.program.data.startDate;
+  useEffect(() => {
+    if (userId && programId && programStart) load(userId, programId, programStart);
+  }, [userId, programId, programStart, load]);
 
   let body: ReactNode = children;
-  let ready: Ready | null = null;
   if (account.status === "error") {
     body = (
       <EmptyState title="Algo deu errado" body={account.message}>
@@ -52,15 +65,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         <SignOutButton />
       </EmptyState>
     );
-  } else if (account.status === "ready" && account.program) {
-    ready = { profile: account.profile, program: account.program };
   }
 
+  const showNav = !!ready && !FULLSCREEN.test(path);
   return (
     <AccountContext value={ready}>
-      <div className="mx-auto w-full max-w-[520px] px-[18px] pt-[calc(var(--safe-t)+16px)] pb-[calc(var(--safe-b)+40px)]">
+      <div className="mx-auto w-full max-w-[520px] px-[18px] pt-[calc(var(--safe-t)+4px)] pb-[calc(150px+var(--safe-b))]">
         {body}
       </div>
+      {showNav ? <FloatingBottomNav /> : null}
     </AccountContext>
   );
 }
