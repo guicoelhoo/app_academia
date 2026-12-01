@@ -10,6 +10,7 @@ import { DOW_P, fmt, fmtLong, nf } from "@/domain/format";
 import { BLOCK_DAYS, codeAt, groupsOf, weekOf } from "@/domain/program/calendar";
 import { doneList, makeupOptions, progressOf, weekMainProgress } from "@/domain/training";
 import { useAvatarUrl } from "@/lib/session/avatar";
+import { daysSinceLast } from "@/domain/bodyScan";
 import { useTraining, type Training } from "@/store/useTraining";
 import { CheckinSheet } from "./CheckinSheet";
 
@@ -175,6 +176,8 @@ function InicioView({ t }: { t: Training }) {
         />
       </section>
 
+      <ScanReminder t={t} />
+
       <section className="grid gap-2.5 rounded-card border border-line bg-white/3 px-5 py-4 text-[15px] text-ink-2">
         {isSunday ? (
           <>
@@ -297,5 +300,25 @@ function Tile({
       </b>
       <small className="text-xs font-semibold text-mute">{label}</small>
     </div>
+  );
+}
+
+/** Lembrete da bioimpedância mensal: sem medição ainda, ou 30 dias desde a última. */
+function ScanReminder({ t }: { t: Training }) {
+  const days = daysSinceLast(Object.values(t.logs.scans), t.today);
+  if (days != null && days < 30) return null;
+  return (
+    <Link
+      href="/corpo"
+      className="press grid grid-cols-[1fr_auto] items-center gap-3 rounded-card border border-line bg-card px-5 py-4"
+    >
+      <span className="grid gap-0.5">
+        <b>Bioimpedância do mês</b>
+        <small className="text-sm text-mute">
+          {days == null ? "Registre a primeira medição da balança" : `A última foi há ${days} dias`}
+        </small>
+      </span>
+      <Icon name="right" size={20} className="text-mute" />
+    </Link>
   );
 }

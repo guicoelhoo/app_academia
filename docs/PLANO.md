@@ -311,7 +311,7 @@ Como ficou na fase 6 (difere do plano original: sem Dexie e sem Serwist).
 | 4 | **Design system e componentes.** | Tokens e os 10 componentes numa página `/dev/componentes` (fora de produção). Screenshots em 390 px. |
 | 5 | **Telas, uma por vez:** Início → Treinos → Execução → Progresso → Nutrição → Perfil. | Para cada tela: mesmo comportamento do legado e screenshot em 390 px antes e depois do `/unslop`. Playwright cobre o fluxo login → iniciar → marcar → finalizar → ver no Progresso. |
 | 6 | **Offline e PWA.** | Instalado no iPhone, em modo avião, dá para executar e finalizar o treino. Ao voltar a rede, os dados aparecem no Supabase. Instalável segundo o Chrome (`Page.getInstallabilityErrors`, no `test:offline`): o Lighthouse 12 removeu a categoria PWA. |
-| 7 | **Importação do legado.** | Colar o JSON do app antigo mostra a prévia (X treinos, Y pesos…) e grava. Um teste cobre um JSON real anonimizado. |
+| 7 | ~~Importação do legado.~~ **Cancelada em 01/12/2026** a pedido do Guilherme. No lugar entra a bioimpedância (a definir). | — |
 | 8 | **Produção.** | Domínio `*.vercel.app` ativo, cabeçalhos de segurança, cron de keepalive, `docs/OPERACAO.md` (reativar o Supabase, criar usuário, cadastrar programa) e o Guilherme usando. |
 
 Cada fase vira commits pequenos numa branch, com um PR para a `main`.
