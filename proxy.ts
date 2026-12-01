@@ -2,7 +2,13 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/esqueci-senha", "/auth/"];
+const PUBLIC_PATHS = [
+  "/login",
+  "/esqueci-senha",
+  "/auth/",
+  // vitrine de componentes: só existe fora de produção (a página dá 404 lá)
+  ...(process.env.NODE_ENV === "production" ? [] : ["/dev/"]),
+];
 
 export async function proxy(request: NextRequest) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
