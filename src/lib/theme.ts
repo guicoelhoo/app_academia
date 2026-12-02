@@ -4,7 +4,7 @@ export type Theme = "dark" | "light" | "auto";
 export const THEME_KEY = "brasa:theme";
 
 /** Script inline: lê a escolha, aplica html[data-theme] e a cor da barra do sistema. */
-export const THEME_SCRIPT = `(function(){try{var k="${THEME_KEY}",m=matchMedia("(prefers-color-scheme: light)");function a(){var v=localStorage.getItem(k)||"dark",l=v==="light"||(v==="auto"&&m.matches);document.documentElement.dataset.theme=l?"light":"dark";var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute("content",l?"#f4f4f5":"#0a0a0a")}a();m.addEventListener("change",a);window.__brasaTheme=a}catch(e){}})();`;
+export const THEME_SCRIPT = `(function(){try{var k="${THEME_KEY}",m=matchMedia("(prefers-color-scheme: light)");function a(){var v=localStorage.getItem(k)||"dark",l=v==="light"||(v==="auto"&&m.matches);document.documentElement.dataset.theme=l?"light":"dark";var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute("content",l?"#f4f4f5":"#000000")}a();m.addEventListener("change",a);window.__brasaTheme=a}catch(e){}})();`;
 
 export function getTheme(): Theme {
   try {

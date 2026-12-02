@@ -26,6 +26,8 @@ export const MUSCLE_GROUPS = [
   "Cardio",
 ] as const;
 
+export type MuscleGroup = (typeof MUSCLE_GROUPS)[number];
+
 export const EXERCISE_ICONS = [
   "barbell",
   "dumbbell",

@@ -3,6 +3,7 @@
 import { notFound, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
+import { MuscleThumb } from "@/components/MuscleFigure";
 import { RestTimer, type Rest } from "@/components/RestTimer";
 import { toast } from "@/components/Toast";
 import { Icon } from "@/components/ui/Icon";
@@ -172,7 +173,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
             <Icon name="back" />
           </button>
           <div className="min-w-0">
-            <h2 className="truncate text-[19px]">{tpl.title}</h2>
+            <h2 className="truncate text-[26px]">{tpl.title}</h2>
             <small className="text-[13px] font-semibold text-mute">
               {DOW_P[i % 7]}, {fmt(t.dateOf(i))} · Semana {wk + 1} · {W.theme}
             </small>
@@ -291,7 +292,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="grid gap-2">
-      <span className="text-[13px] font-semibold text-mute">{title}</span>
+      <h3 className="display text-[20px] text-mute">{title}</h3>
       {children}
     </section>
   );
@@ -355,10 +356,8 @@ function ExerciseCard({
         allDone ? "border-line-2" : "border-line",
       )}
     >
-      <div className="grid grid-cols-[44px_1fr] items-start gap-3">
-        <span className="grid size-11 place-items-center rounded-full bg-ink text-card">
-          <Icon name={e.ico} size={20} strokeWidth={2.2} />
-        </span>
+      <div className="grid grid-cols-[48px_1fr] items-center gap-3">
+        <MuscleThumb group={e.g} />
         <div>
           <h3 className="text-[17px] leading-tight">{e.name}</h3>
           <span className="text-[13px] font-semibold text-mute">
