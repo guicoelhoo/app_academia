@@ -28,7 +28,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx supabase start -x studio,imgproxy,mailpit,postgres-meta,logflare,vector,supavisor
+      - run: npx supabase start -x studio,imgproxy,postgres-meta,logflare,vector,supavisor
       - run: npm run test:rls
       - if: always()
         run: npx supabase stop --no-backup
