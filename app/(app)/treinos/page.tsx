@@ -45,7 +45,8 @@ function TreinosView({ t }: { t: Training }) {
   const [sel, setSel] = useState(today);
   const [sunday, setSunday] = useState(sundayOf(today));
   const [stepsOpen, setStepsOpen] = useState(false);
-  const [menu, setMenu] = useState<WorkoutCode | null>(null);
+  // Dia do bloco do card cujo menu "…" está aberto.
+  const [menu, setMenu] = useState<number | null>(null);
   const router = useRouter();
 
   const ti = t.todayIdx;
@@ -54,7 +55,6 @@ function TreinosView({ t }: { t: Training }) {
   const si = t.idxOf(sel);
   const vw = si >= 0 && si < BLOCK_DAYS ? weekOf(si) : cw;
   const title = sel === today ? "Treinos" : `${DOW[parseISO(sel).getDay()]}, ${fmt(sel)}`;
-  const codes = program.weekPattern.filter((c): c is WorkoutCode => !!c);
 
   function jumpTo(iso: string) {
     setSel(iso);
@@ -154,15 +154,17 @@ function TreinosView({ t }: { t: Training }) {
           aside={`semana ${vw + 1}${vw === cw && ti >= 0 && ti < BLOCK_DAYS ? " · atual" : ""}`}
         />
         <div className="grid grid-cols-2 gap-3">
-          {codes.map((code) => {
+          {/* Um card por dia de treino (o mesmo treino pode cair em dois dias, ex.: ABC 2×). */}
+          {program.weekPattern.map((code, slot) => {
+            if (!code) return null;
             const tpl = program.templates[code];
-            const idx = vw * 7 + program.weekPattern.indexOf(code);
-            const day = DOW_P[idx % 7];
+            const idx = vw * 7 + slot;
+            const day = DOW_P[slot];
             const n = tpl.main.length + tpl.acc.length;
             const done = logs.sessions[idx]?.doneOn;
             return (
               <WorkoutCard
-                key={code}
+                key={slot}
                 title={`${day[0].toUpperCase() + day.slice(1)} · ${tpl.name}`}
                 subtitle={`${fmt(t.dateOf(idx))} · ${n} exercícios${tpl.bonus ? " · bônus" : ""}`}
                 highlighted={idx === t.activeIdx}
@@ -175,7 +177,7 @@ function TreinosView({ t }: { t: Training }) {
                 }
                 icons={[...tpl.main, ...tpl.acc].map((e) => e.ico)}
                 onOpen={() => router.push(`/treino/${idx}`)}
-                onMenu={() => setMenu(code)}
+                onMenu={() => setMenu(idx)}
               />
             );
           })}
@@ -219,15 +221,10 @@ function TreinosView({ t }: { t: Training }) {
       <BottomSheet
         open={menu != null}
         onClose={() => setMenu(null)}
-        title={menu ? program.templates[menu].title : ""}
+        title={menu != null ? program.templates[codeAt(program, menu)!].title : ""}
       >
-        {menu ? (
-          <FichaMenu
-            t={t}
-            code={menu}
-            idx={vw * 7 + program.weekPattern.indexOf(menu)}
-            close={() => setMenu(null)}
-          />
+        {menu != null ? (
+          <FichaMenu t={t} code={codeAt(program, menu)!} idx={menu} close={() => setMenu(null)} />
         ) : null}
       </BottomSheet>
     </div>
@@ -341,11 +338,12 @@ function DayRings({ t, d, onSteps }: { t: Training; d: string; onSteps: () => vo
   );
 }
 
+// Preparação antes do bloco começar (vale para qualquer programa).
 const PREP = [
   "Pesar em jejum e registrar",
-  "Fita métrica nas duas coxas, 15 cm acima da patela",
-  "Teste de leg press unilateral: mesma carga, reps até a falha técnica em cada perna",
-  "Fotos de frente, lado e costas",
+  "Fotos de frente, lado e costas, com a mesma luz",
+  "Conhecer os exercícios do primeiro treino",
+  "Medir a cintura com fita métrica, na altura do umbigo",
 ];
 
 function DayCard({ t, d }: { t: Training; d: string }) {

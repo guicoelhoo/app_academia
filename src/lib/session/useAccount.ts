@@ -37,7 +37,13 @@ export const PROFILE_COLS =
 export type Account =
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "ready"; profile: Profile; program: { id: string; data: Program } | null };
+  | {
+      status: "ready";
+      profile: Profile;
+      program: { id: string; data: Program } | null;
+      /** true quando veio do servidor; false quando é a cópia do aparelho (pode estar antiga). */
+      fresh?: boolean;
+    };
 
 type Saved = { profile: Profile; program: { id: string; data: unknown } | null };
 
@@ -136,7 +142,7 @@ export function useAccount(): [Account, (patch: Partial<Profile>) => void] {
         }
         program = { id: prog.id, data: parsed.data };
       }
-      setState({ status: "ready", profile: profile as Profile, program });
+      setState({ status: "ready", profile: profile as Profile, program, fresh: true });
       void writeDevice(auth.user.id, "account", { profile, program } satisfies Saved);
     })();
     return () => {

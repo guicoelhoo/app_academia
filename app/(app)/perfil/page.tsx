@@ -2,7 +2,7 @@
 // Perfil: foto, números, calendário do mês, ficha do programa e configurações (sair, zerar).
 // Porte de Perfil(), settingsSheet(), editProf() e do fluxo "Zerar programa" do legado.
 import Link from "next/link";
-import { useActionState, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { BottomSheet } from "@/components/BottomSheet";
 import { toast } from "@/components/Toast";
@@ -16,10 +16,9 @@ import { doneList } from "@/domain/training";
 import { uploadAvatar, useAvatarUrl } from "@/lib/session/avatar";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { getTheme, setTheme, type Theme } from "@/lib/theme";
-import { deleteAccount, type FormState } from "../../(auth)/actions";
-import { clearDevice } from "@/offline/device";
+import { DeleteAccount } from "@/components/DeleteAccount";
 import { signOutSafely } from "@/offline/signOut";
-import { forgetLogsCopy, resetLogs } from "@/store/logs";
+import { forgetLogsCopy } from "@/store/logs";
 import { useTraining, type Training } from "@/store/useTraining";
 
 export default function Perfil() {
@@ -416,49 +415,6 @@ function Settings({
         Excluir minha conta
       </Button>
     </div>
-  );
-}
-
-/** Exclusão definitiva da conta (LGPD): apaga tudo no servidor e neste aparelho. */
-function DeleteAccount({ onCancel }: { onCancel: () => void }) {
-  const [state, action, pending] = useActionState(async (prev: FormState, fd: FormData) => {
-    if (
-      String(fd.get("confirm") ?? "")
-        .trim()
-        .toUpperCase() === "EXCLUIR"
-    ) {
-      // A conta vai sumir: nada do que está no aparelho precisa subir.
-      resetLogs();
-      await clearDevice();
-    }
-    return deleteAccount(prev, fd);
-  }, undefined);
-  return (
-    <form action={action} className="grid gap-3.5">
-      <p className="text-mute">
-        Apaga a conta e tudo o que é dela: treinos, cargas, peso, bioimpedância, refeições, fotos,
-        recordes e check-ins. É imediato e não dá para desfazer.
-      </p>
-      <label className="grid gap-1.5 text-sm font-semibold text-ink-2">
-        Para confirmar, digite EXCLUIR
-        <input
-          name="confirm"
-          autoCapitalize="characters"
-          autoComplete="off"
-          className={inputCls}
-          required
-        />
-      </label>
-      {state?.error ? <p className="text-sm text-warn">{state.error}</p> : null}
-      <div className="grid grid-cols-2 gap-2.5">
-        <Button onClick={onCancel} disabled={pending}>
-          Cancelar
-        </Button>
-        <Button type="submit" variant="danger" disabled={pending}>
-          {pending ? "Excluindo…" : "Excluir"}
-        </Button>
-      </div>
-    </form>
   );
 }
 
