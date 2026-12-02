@@ -168,3 +168,18 @@ export async function deleteAccount(_: FormState, form: FormData): Promise<FormS
   await supabase.auth.signOut({ scope: "local" });
   redirect("/login?conta=excluida");
 }
+
+/** O @usuário está livre? (A RLS não deixa o navegador ver o perfil dos outros.) */
+export async function usernameAvailable(username: string): Promise<boolean> {
+  const u = username.trim().toLowerCase();
+  if (!/^[a-z0-9._]{3,30}$/.test(u)) return false;
+  const supabase = await supabaseServer();
+  const { data: me } = await supabase.auth.getUser();
+  if (!me.user) return false;
+  const { data } = await supabaseAdmin()
+    .from("profiles")
+    .select("id")
+    .eq("username", u)
+    .maybeSingle();
+  return !data || data.id === me.user.id;
+}

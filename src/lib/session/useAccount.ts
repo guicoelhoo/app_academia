@@ -17,7 +17,22 @@ import {
   writeDevice,
 } from "@/offline/device";
 
-export type Profile = { id: string; name: string; username: string; avatar_path: string | null };
+export type Profile = {
+  id: string;
+  name: string;
+  username: string;
+  avatar_path: string | null;
+  /** Quando terminou o primeiro acesso; null manda para /bem-vindo. */
+  onboarded_at?: string | null;
+  /** Respostas e metas do primeiro acesso (formato em src/domain/targets.ts). */
+  onboarding?: unknown;
+  /** false: o @usuário foi gerado e a pessoa ainda pode escolher o dela (uma vez). */
+  username_chosen?: boolean;
+  terms_accepted_at?: string | null;
+};
+
+export const PROFILE_COLS =
+  "id, name, username, avatar_path, onboarded_at, onboarding, username_chosen, terms_accepted_at";
 
 export type Account =
   | { status: "loading" }
@@ -100,11 +115,7 @@ export function useAccount(): [Account, (patch: Partial<Profile>) => void] {
       rememberUser(auth.user.id);
 
       const [{ data: profile, error: pErr }, { data: prog, error: gErr }] = await Promise.all([
-        supabase
-          .from("profiles")
-          .select("id, name, username, avatar_path")
-          .eq("id", auth.user.id)
-          .single(),
+        supabase.from("profiles").select(PROFILE_COLS).eq("id", auth.user.id).single(),
         supabase.from("programs").select("id, data").eq("is_active", true).maybeSingle(),
       ]);
       if (!alive) return;

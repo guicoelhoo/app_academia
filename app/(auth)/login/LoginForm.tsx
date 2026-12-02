@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
 import { Field, FormMessage, SubmitButton } from "@/components/auth/AuthCard";
+import { GoogleButton } from "@/components/auth/GoogleButton";
 import { signIn } from "../actions";
 
 export function LoginForm() {
@@ -13,6 +14,7 @@ export function LoginForm() {
 
   return (
     <form action={action} className="grid gap-4">
+      <GoogleButton />
       <input type="hidden" name="de" value={params.get("de") ?? "/"} />
       <Field
         label="E-mail ou usuário"

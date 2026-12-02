@@ -56,3 +56,4 @@ next-env.d.ts
 /docs/CONTEXTO-PROJETO-TREINO.md
 /PROMPT-CLAUDE-CODE-WEB.md
 /tests/e2e/*.png
+*.stackdump
