@@ -342,6 +342,41 @@ describe("@usuário gerado (ex.: entrou pelo Google)", () => {
   });
 });
 
+describe("trocar o programa ativo (montador)", () => {
+  it("usuário comum não chama activate_program", async () => {
+    const { error } = await A.db.rpc("activate_program", {
+      p_user: A.id,
+      p_data: { x: 1 },
+      p_start: "2026-12-07",
+    });
+    expect(error).not.toBeNull();
+  });
+
+  it("o servidor troca numa transação: um ativo, o anterior guardado, estado criado", async () => {
+    const { data: novo, error } = await admin.rpc("activate_program", {
+      p_user: A.id,
+      p_data: { version: 1, teste: "montador" },
+      p_start: "2026-12-07",
+    });
+    expect(error).toBeNull();
+    const { data: ativos } = await admin
+      .from("programs")
+      .select("id")
+      .eq("user_id", A.id)
+      .eq("is_active", true);
+    expect(ativos?.map((p) => p.id)).toEqual([novo]);
+    const { data: st } = await admin
+      .from("program_state")
+      .select("start_date")
+      .eq("program_id", novo)
+      .single();
+    expect(st?.start_date).toBe("2026-12-07");
+    expect(
+      (await admin.from("programs").select("id").eq("id", A.programId!).single()).data,
+    ).not.toBeNull();
+  });
+});
+
 describe("excluir conta", () => {
   it("apagar o usuário leva junto perfil, programa e registros", async () => {
     const email = `apagar-${tag}@example.test`;

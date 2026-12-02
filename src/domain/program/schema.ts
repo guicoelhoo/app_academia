@@ -136,7 +136,11 @@ export const programBaseSchema = z.object({
   version: z.literal(1),
   weekPattern: z.array(workoutCode.nullable()).length(7), // índice 0 = segunda
   weeks: z.array(weekSchema).length(4),
-  templates: z.record(workoutCode, templateBase),
+  // Só as fichas usadas (um programa "Corpo inteiro" tem 3). O tipo segue indexado pelos 5
+  // códigos: quem lê sempre usa um código que veio do weekPattern.
+  templates: z
+    .partialRecord(workoutCode, templateBase)
+    .transform((t) => t as Record<WorkoutCode, z.infer<typeof templateBase>>),
   rpeExplain: z.string(),
   prs: z.array(z.object({ key: z.string(), name: z.string() })),
   nutrition: nutritionSchema,
@@ -181,7 +185,9 @@ export const programSchema = programBaseSchema.extend({
   subtitle: z.string(),
   startDate: iso,
   athlete: athleteProfileSchema.shape.athlete,
-  templates: z.record(workoutCode, templateSchema),
+  templates: z
+    .partialRecord(workoutCode, templateSchema)
+    .transform((t) => t as Record<WorkoutCode, Template>),
   prs: z.array(
     z.object({
       key: z.string(),
