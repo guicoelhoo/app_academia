@@ -3,7 +3,10 @@
 // navegação); enquanto a conta carrega, elas mostram um esqueleto. Erro e "sem programa"
 // substituem a página só depois de carregar.
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, type ReactNode } from "react";
+import Link from "next/link";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { BottomSheet } from "@/components/BottomSheet";
+import { DeleteAccount } from "@/components/DeleteAccount";
 import { EmptyState } from "@/components/EmptyState";
 import { FloatingBottomNav } from "@/components/FloatingBottomNav";
 import { SyncStatus } from "@/components/SyncStatus";
@@ -75,14 +78,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   } else if (account.status === "ready" && !account.program) {
     const first = account.profile.name.split(" ")[0];
-    body = (
-      <EmptyState
-        title={`${first}, seu programa está sendo preparado`}
-        body="Assim que ele for cadastrado, seus treinos, metas e refeições aparecem aqui."
-      >
-        <SignOutButton />
-      </EmptyState>
-    );
+    body = <NoProgram first={first} />;
   }
 
   const showNav = !!ready && !FULLSCREEN.test(path);
@@ -95,5 +91,35 @@ export function AppShell({ children }: { children: ReactNode }) {
       {ready ? <SyncStatus withNav={showNav} /> : null}
       <Toaster />
     </AccountContext>
+  );
+}
+
+/** Conta sem programa: monta o treino no app. Sair e excluir a conta continuam à mão (LGPD). */
+function NoProgram({ first }: { first: string }) {
+  const [deleting, setDeleting] = useState(false);
+  return (
+    <EmptyState
+      title={`${first}, vamos montar seu treino`}
+      body="Escolha um modelo pronto, ajuste os exercícios e comece na segunda-feira."
+    >
+      <Link
+        href="/montar"
+        className="press inline-flex h-12 items-center rounded-2xl bg-acc px-5 font-bold text-white"
+      >
+        Montar meu treino
+      </Link>
+      <div className="flex flex-wrap items-center gap-3">
+        <SignOutButton />
+        <button
+          onClick={() => setDeleting(true)}
+          className="h-12 px-2 text-sm font-semibold text-danger"
+        >
+          Excluir minha conta
+        </button>
+      </div>
+      <BottomSheet open={deleting} onClose={() => setDeleting(false)} title="Excluir minha conta?">
+        {deleting ? <DeleteAccount onCancel={() => setDeleting(false)} /> : null}
+      </BottomSheet>
+    </EmptyState>
   );
 }

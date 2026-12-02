@@ -209,7 +209,7 @@ function InicioView({ t }: { t: Training }) {
         ) : (
           <p>
             {i < 0
-              ? "Antes de segunda: pese em jejum, meça as coxas e faça o teste de leg press unilateral."
+              ? "Antes de começar: pese em jejum, tire fotos de frente, lado e costas e dê uma olhada no primeiro treino."
               : W.note}
           </p>
         )}

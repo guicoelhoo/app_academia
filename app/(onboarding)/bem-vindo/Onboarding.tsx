@@ -38,14 +38,20 @@ type StepId =
   | "targets";
 
 export function OnboardingFlow() {
-  const [account] = useAccount();
+  const [account, patchProfile] = useAccount();
   if (account.status === "loading")
     return <div className="min-h-dvh bg-bg" aria-busy="true" aria-label="Carregando" />;
   if (account.status === "error") return <p className="p-6 text-mute">{account.message}</p>;
-  return <Flow profile={account.profile} />;
+  return <Flow profile={account.profile} patchProfile={patchProfile} />;
 }
 
-function Flow({ profile }: { profile: Profile }) {
+function Flow({
+  profile,
+  patchProfile,
+}: {
+  profile: Profile;
+  patchProfile: (p: Partial<Profile>) => void;
+}) {
   const router = useRouter();
   const steps: StepId[] = [
     ...(profile.terms_accepted_at ? [] : (["terms"] as const)),
@@ -134,7 +140,15 @@ function Flow({ profile }: { profile: Profile }) {
         { user_id: profile.id, date: today, kg: parsed.data.body.weightKg, updated_at: now },
         { onConflict: "user_id,date" },
       );
-    router.replace("/");
+    // A cópia da conta no aparelho passa a ter as respostas (o montador lê dela primeiro).
+    patchProfile({
+      onboarding: parsed.data,
+      onboarded_at: now,
+      ...(patch.username ? { username: String(patch.username), username_chosen: true } : {}),
+      ...(patch.terms_accepted_at ? { terms_accepted_at: now } : {}),
+    });
+    // Sem programa ainda: o próximo passo é montar o treino (quem já tem volta ao início).
+    router.replace("/montar");
   }
 
   return (
