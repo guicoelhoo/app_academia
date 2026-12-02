@@ -5,6 +5,9 @@ import { NextResponse, type NextRequest } from "next/server";
 const PUBLIC_PATHS = [
   "/login",
   "/esqueci-senha",
+  "/cadastro",
+  "/termos",
+  "/privacidade",
   "/auth/",
   // vitrine de componentes: só existe fora de produção (a página dá 404 lá)
   ...(process.env.NODE_ENV === "production" ? [] : ["/dev/"]),
@@ -39,7 +42,7 @@ export async function proxy(request: NextRequest) {
     to.search = path === "/" ? "" : `?de=${encodeURIComponent(path)}`;
     return NextResponse.redirect(to);
   }
-  if (loggedIn && path === "/login") {
+  if (loggedIn && (path === "/login" || path === "/cadastro")) {
     const to = request.nextUrl.clone();
     to.pathname = "/";
     to.search = "";

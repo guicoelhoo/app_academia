@@ -9,6 +9,7 @@ export function LoginForm() {
   const params = useSearchParams();
   const [state, action, pending] = useActionState(signIn, undefined);
   const linkError = params.get("erro") === "link";
+  const deleted = params.get("conta") === "excluida";
 
   return (
     <form action={action} className="grid gap-4">
@@ -30,6 +31,7 @@ export function LoginForm() {
         autoComplete="current-password"
         required
       />
+      {deleted ? <FormMessage ok="Sua conta e todos os seus dados foram excluídos." /> : null}
       <FormMessage
         error={
           state?.error ?? (linkError ? "O link expirou ou já foi usado. Peça outro." : undefined)
@@ -42,6 +44,12 @@ export function LoginForm() {
       >
         Esqueci minha senha
       </Link>
+      <p className="justify-self-center text-sm text-mute">
+        Não tem conta?{" "}
+        <Link href="/cadastro" className="font-semibold text-acc-2">
+          Criar conta
+        </Link>
+      </p>
     </form>
   );
 }

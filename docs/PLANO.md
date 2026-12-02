@@ -21,6 +21,7 @@ Status: **aguardando aprovação**. Nenhum código escrito ainda.
 | Ficha em Word (C) | Entra depois, como botão "Baixar ficha para imprimir" (fase 2 do produto) |
 | Check-in (A) | Sem resposta ainda. Por padrão vira diário semanal com resumo em números. |
 | Plano aprovado | 30/11/2026 |
+| Novos usuários (02/12/2026) | **Cadastro aberto para amigos.** E-mail pelo SMTP padrão do Supabase (poucos usuários; limite de ~2 e-mails/hora aceito). Login com Google entra; Apple não (exige conta paga de desenvolvedor). O treino é **montado no app** (editor + modelos prontos, com dicas por sexo como sugestão); sem leitura de PDF por IA (custo). Exercícios com **figura do músculo destacado** desenhada pelo app; biblioteca inicial de ~120 exercícios + exercícios próprios. **Ranking entre amigos** (dias treinados), opcional por pessoa. Ordem: cadastro e importação antes da nova cara. |
 | Offline (fase 6, 01/12/2026) | **Sem Dexie e sem Serwist.** O store (Zustand) continua sendo a fonte das telas; o aparelho guarda uma cópia da conta e dos registros e a fila de envios (`idb-keyval`, em `src/offline/`). O Serwist para Turbopack não suporta `cacheComponents`, então o service worker é próprio (`public/sw.js`). Ver a seção 6. |
 
 ### Como as regras do técnico ficam sem o técnico
@@ -312,6 +313,11 @@ Como ficou na fase 6 (difere do plano original: sem Dexie e sem Serwist).
 | 5 | **Telas, uma por vez:** Início → Treinos → Execução → Progresso → Nutrição → Perfil. | Para cada tela: mesmo comportamento do legado e screenshot em 390 px antes e depois do `/unslop`. Playwright cobre o fluxo login → iniciar → marcar → finalizar → ver no Progresso. |
 | 6 | **Offline e PWA.** | Instalado no iPhone, em modo avião, dá para executar e finalizar o treino. Ao voltar a rede, os dados aparecem no Supabase. Instalável segundo o Chrome (`Page.getInstallabilityErrors`, no `test:offline`): o Lighthouse 12 removeu a categoria PWA. |
 | 7 | ~~Importação do legado.~~ **Cancelada em 01/12/2026** a pedido do Guilherme. No lugar entra a bioimpedância (a definir). | — |
+| 9 | **Cadastro aberto.** | Criar conta (nome, @usuário, e-mail, senha, aceite de termos e privacidade), confirmação por e-mail em português, Termos e Privacidade (LGPD), "Excluir minha conta". **Feita em 02/12/2026**, com o cadastro ainda **fechado em produção** até a fase 11. |
+| 10 | **Primeiro acesso.** | Uma pergunta por tela (sexo, idade, altura, peso, objetivo, nível, dias, tempo); metas de nutrição sugeridas e editáveis; @usuário editável uma vez; Entrar com Google. |
+| 11 | **Montar o treino no app.** | Modelos (Upper/Lower 4x, Inferior/Superior + glúteo, Full body 3x, ABC), editor com biblioteca de exercícios, progressão das 4 semanas gerada e ajustável. Ao terminar: **abrir o cadastro em produção**. |
+| 12 | **Nova cara.** | Direção inspirada em FitFolio/BeFit (preto, títulos condensados, métricas em barras, músculo destacado), página pública de apresentação; 2–3 opções para escolher. |
+| 13 | **Ranking entre amigos.** | Dias treinados (semanal, mensal, geral), participação opcional. |
 | 8 | **Produção.** | Domínio `*.vercel.app` ativo, cabeçalhos de segurança, cron de keepalive, `docs/OPERACAO.md` (reativar o Supabase, criar usuário, cadastrar programa) e o Guilherme usando. **Feita em 01/12/2026**: CSP sem nonce (páginas estáticas), keepalive diário com `CRON_SECRET`. |
 
 Cada fase vira commits pequenos numa branch, com um PR para a `main`.

@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
 
-export type FormState = { error?: string; ok?: string; login?: string } | undefined;
+export type FormState =
+  { error?: string; ok?: string; login?: string; fields?: Record<string, string> } | undefined;
 
 const GENERIC = "Usuário ou senha incorretos.";
 
@@ -82,4 +83,88 @@ export async function updatePassword(_: FormState, form: FormData): Promise<Form
   const { error } = await supabase.auth.updateUser({ password });
   if (error) return { error: "Não deu para trocar a senha. Peça um link novo e tente de novo." };
   redirect("/");
+}
+
+/** Versão dos termos e da política aceitos no cadastro (guardada no perfil com a data). */
+const TERMS_VERSION = "2026-12";
+
+/** Cria a conta. A confirmação chega por e-mail; o perfil nasce pelo gatilho do banco. */
+export async function signUp(_: FormState, form: FormData): Promise<FormState> {
+  const fields = {
+    name: String(form.get("name") ?? "")
+      .trim()
+      .replace(/\s+/g, " ")
+      .slice(0, 60),
+    username: String(form.get("username") ?? "")
+      .trim()
+      .toLowerCase()
+      .replace(/^@/, ""),
+    email: String(form.get("email") ?? "")
+      .trim()
+      .toLowerCase(),
+  };
+  const password = String(form.get("password") ?? "");
+  const back = (error: string) => ({ error, fields });
+
+  if (!fields.name) return back("Digite seu nome.");
+  if (!/^[a-z0-9._]{3,30}$/.test(fields.username))
+    return back("O usuário precisa de 3 a 30 letras minúsculas, números, ponto ou _.");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fields.email)) return back("Confira o e-mail.");
+  if (password.length < 8) return back("A senha precisa de pelo menos 8 caracteres.");
+  if (form.get("terms") !== "on")
+    return back("Para criar a conta, aceite os termos de uso e a política de privacidade.");
+
+  const { data: taken } = await supabaseAdmin()
+    .from("profiles")
+    .select("id")
+    .eq("username", fields.username)
+    .maybeSingle();
+  if (taken) return back("Esse usuário já existe. Escolha outro.");
+
+  const supabase = await supabaseServer();
+  const { data, error } = await supabase.auth.signUp({
+    email: fields.email,
+    password,
+    options: {
+      data: { name: fields.name, username: fields.username, terms: TERMS_VERSION },
+      emailRedirectTo: `${await origin()}/auth/callback?next=/`,
+    },
+  });
+  if (error) {
+    if (error.status === 429)
+      return back("Muitos cadastros agora. Espere alguns minutos e tente de novo.");
+    if (/password/i.test(error.message)) return back("Escolha uma senha mais forte.");
+    return back("Não deu para criar a conta agora. Tente de novo em instantes.");
+  }
+  // Sem confirmação de e-mail (banco local, por exemplo) a sessão já vem pronta.
+  if (data.session) redirect("/");
+  // Mesma resposta se o e-mail já tinha conta: não revela quem está cadastrado.
+  return {
+    ok: `Pronto! Mandamos um link de confirmação para ${fields.email}. Abra o e-mail neste aparelho para entrar. Confira também o spam.`,
+  };
+}
+
+/** Exclui a conta e tudo o que é dela (registros, programa, fotos). Não dá para desfazer. */
+export async function deleteAccount(_: FormState, form: FormData): Promise<FormState> {
+  if (
+    String(form.get("confirm") ?? "")
+      .trim()
+      .toUpperCase() !== "EXCLUIR"
+  )
+    return { error: "Digite EXCLUIR para confirmar." };
+  const supabase = await supabaseServer();
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return { error: "Sua sessão expirou. Entre de novo e tente outra vez." };
+  const uid = data.user.id;
+  const admin = supabaseAdmin();
+
+  // Fotos primeiro (o Storage não apaga em cascata); depois o usuário, que leva o resto junto.
+  const { data: files } = await admin.storage.from("avatars").list(uid);
+  if (files?.length)
+    await admin.storage.from("avatars").remove(files.map((f) => `${uid}/${f.name}`));
+  const { error } = await admin.auth.admin.deleteUser(uid);
+  if (error) return { error: "Não deu para excluir agora. Tente de novo em instantes." };
+
+  await supabase.auth.signOut({ scope: "local" });
+  redirect("/login?conta=excluida");
 }
