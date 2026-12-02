@@ -306,6 +306,42 @@ describe("sem login e sem cadastro público", () => {
   });
 });
 
+describe("@usuário gerado (ex.: entrou pelo Google)", () => {
+  it("troca uma vez só; ninguém reabre a troca", async () => {
+    const email = `google-${tag}@example.test`;
+    const { data } = await admin.auth.admin.createUser({
+      email,
+      password: PASSWORD,
+      email_confirm: true,
+      user_metadata: { full_name: "Pessoa Google" },
+    });
+    const id = data.user!.id;
+    const db = createClient(url, publishable, { auth: { persistSession: false } });
+    await db.auth.signInWithPassword({ email, password: PASSWORD });
+
+    const p0 = (await db.from("profiles").select("name, username_chosen").single()).data;
+    expect(p0).toMatchObject({ name: "Pessoa Google", username_chosen: false });
+
+    const novo = `escolhido_${tag}`;
+    expect((await db.from("profiles").update({ username: novo }).eq("id", id)).error).toBeNull();
+    const p1 = (await db.from("profiles").select("username, username_chosen").single()).data;
+    expect(p1).toEqual({ username: novo, username_chosen: true });
+
+    expect(
+      (
+        await db
+          .from("profiles")
+          .update({ username: `outro_${tag}` })
+          .eq("id", id)
+      ).error,
+    ).not.toBeNull();
+    expect(
+      (await db.from("profiles").update({ username_chosen: false }).eq("id", id)).error,
+    ).not.toBeNull();
+    await admin.auth.admin.deleteUser(id);
+  });
+});
+
 describe("excluir conta", () => {
   it("apagar o usuário leva junto perfil, programa e registros", async () => {
     const email = `apagar-${tag}@example.test`;

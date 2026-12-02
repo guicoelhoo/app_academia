@@ -2,7 +2,7 @@
 // Casco da área logada. As páginas sempre renderizam (o Next precisa disso para pré-montar a
 // navegação); enquanto a conta carrega, elas mostram um esqueleto. Erro e "sem programa"
 // substituem a página só depois de carregar.
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, type ReactNode } from "react";
 import { EmptyState } from "@/components/EmptyState";
 import { FloatingBottomNav } from "@/components/FloatingBottomNav";
@@ -33,6 +33,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [account, patchProfile] = useAccount();
   const load = useLogs((s) => s.load);
   const path = usePathname();
+  const router = useRouter();
 
   const profile = account.status === "ready" ? account.profile : null;
   const program = account.status === "ready" ? account.program : null;
@@ -51,8 +52,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (userId) void registerServiceWorker();
   }, [userId]);
 
+  // Quem ainda não fez o primeiro acesso vai para as perguntas.
+  // null = o servidor diz que não fez; ausente (cópia antiga do aparelho) conta como feito.
+  const needsOnboarding = account.status === "ready" && account.profile.onboarded_at === null;
+  useEffect(() => {
+    if (needsOnboarding) router.replace("/bem-vindo");
+  }, [needsOnboarding, router]);
+
   let body: ReactNode = children;
-  if (account.status === "error") {
+  if (needsOnboarding) {
+    body = <div className="min-h-[60dvh]" aria-busy="true" aria-label="Carregando" />;
+  } else if (account.status === "error") {
     body = (
       <EmptyState title="Algo deu errado" body={account.message}>
         <button

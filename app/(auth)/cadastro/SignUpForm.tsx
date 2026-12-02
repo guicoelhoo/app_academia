@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { Field, FormMessage, SubmitButton } from "@/components/auth/AuthCard";
+import { GoogleButton } from "@/components/auth/GoogleButton";
 import { signUp } from "../actions";
 
 export function SignUpForm() {
@@ -20,6 +21,7 @@ export function SignUpForm() {
 
   return (
     <form action={action} className="grid gap-4">
+      <GoogleButton />
       <Field
         label="Nome"
         name="name"

@@ -76,6 +76,26 @@ Para abrir em produção (ao fim da fase 11):
 4. **Authentication → Sign In / Providers**: ligue **Allow new users to sign up**.
 5. **URL Configuration**: o Site URL e o redirect `https://<site>/auth/callback` já estão cadastrados.
 
+### Primeiro acesso e Entrar com Google (fase 10)
+
+Quem entra sem ter feito o primeiro acesso (`profiles.onboarded_at` vazio) vai para `/bem-vindo`.
+Contas antigas foram marcadas como feitas na migração `20261202140000_onboarding.sql`.
+
+O botão "Continuar com Google" só aparece com `NEXT_PUBLIC_GOOGLE_LOGIN=1`. Para ligar:
+
+1. [Google Cloud Console](https://console.cloud.google.com) → crie um projeto "Brasa" →
+   **APIs e serviços → Tela de consentimento OAuth** (Externo; nome Brasa; seu e-mail de suporte).
+2. **Credenciais → Criar credenciais → ID do cliente OAuth** → tipo **Aplicativo da Web** →
+   em **URIs de redirecionamento autorizados**, coloque
+   `https://voennmanemokeylunexk.supabase.co/auth/v1/callback`.
+3. Copie o **ID do cliente** e a **chave secreta** para o painel do Supabase → **Authentication →
+   Sign In / Providers → Google** → ligue e salve.
+4. Vercel → **Settings → Environment Variables** → `NEXT_PUBLIC_GOOGLE_LOGIN` = `1` (Production) →
+   faça um novo deploy.
+
+Quem entra pelo Google ganha um @usuário gerado e escolhe o dele (uma vez) no primeiro acesso, onde
+também aceita os termos. Uma conta Google com o mesmo e-mail de uma conta existente entra nela.
+
 O SMTP padrão do Supabase manda poucos e-mails por hora (confirmação e "esqueci minha senha"). Para
 um grupo de amigos basta; se travar, o caminho é um SMTP próprio (ex.: Resend com domínio).
 
