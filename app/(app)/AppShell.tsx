@@ -87,7 +87,21 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="mx-auto w-full max-w-[520px] px-5 pt-[calc(var(--safe-t)+4px)] pb-[calc(150px+var(--safe-b))]">
         {body}
       </div>
-      {showNav ? <FloatingBottomNav /> : null}
+      {/* Faixas fixas nas bordas: o texto que rola não aparece sob a barra de status nem colado
+          no pé da tela, por baixo da barra de abas. */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 z-20 h-[var(--safe-t)] bg-bg"
+      />
+      {showNav ? (
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-[calc(var(--safe-b)+64px)] bg-[linear-gradient(rgb(var(--bg-rgb)/0),var(--bg)_65%)]"
+          />
+          <FloatingBottomNav />
+        </>
+      ) : null}
       {ready ? <SyncStatus withNav={showNav} /> : null}
       <Toaster />
     </AccountContext>
