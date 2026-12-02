@@ -60,6 +60,29 @@ sobe quando a rede volta. O navegador embutido do app Claude não registra servi
 6. Desligue o modo avião e abra o app: o aviso some. No Supabase (Table Editor →
    `workout_sessions`) o treino aparece com `done_on` de hoje.
 
+## Cadastro aberto (fase 9)
+
+O código do cadastro já existe (`/cadastro`, `/termos`, `/privacidade`, "Excluir minha conta"), mas em
+**produção o cadastro continua fechado** até o editor de treino (fase 11): quem se cadastrasse cairia num
+app sem programa. No banco local ele está aberto, com confirmação por e-mail (Mailpit).
+
+Para abrir em produção (ao fim da fase 11):
+
+1. `npx supabase db push --remote` (aplica `20261202130000_signup.sql`, se ainda não foi).
+2. Painel do Supabase → **Authentication → Emails → Templates**: em **Confirm signup** e **Reset
+   password**, copie assunto e HTML de `supabase/templates/confirmacao.html` e `recuperar-senha.html`
+   (assuntos no `supabase/config.jsonc`).
+3. **Authentication → Sign In / Providers → Email**: ligue **Confirm email**.
+4. **Authentication → Sign In / Providers**: ligue **Allow new users to sign up**.
+5. **URL Configuration**: o Site URL e o redirect `https://<site>/auth/callback` já estão cadastrados.
+
+O SMTP padrão do Supabase manda poucos e-mails por hora (confirmação e "esqueci minha senha"). Para
+um grupo de amigos basta; se travar, o caminho é um SMTP próprio (ex.: Resend com domínio).
+
+Se o `npx supabase start` falhar pedindo uma imagem que não existe (ex.: `postgrest:v17.1`), é porque
+a CLI copia as versões do projeto de produção ligado (`supabase/.temp/*-version`). Renomeie o arquivo
+da versão problemática (ex.: `rest-version`) e suba de novo.
+
 ## Usuários e programas
 
 O cadastro pelo site é fechado. Usuários são criados por script, com a chave secreta do `.env.local`

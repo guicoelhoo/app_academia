@@ -2,7 +2,7 @@
 // Perfil: foto, números, calendário do mês, ficha do programa e configurações (sair, zerar).
 // Porte de Perfil(), settingsSheet(), editProf() e do fluxo "Zerar programa" do legado.
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { BottomSheet } from "@/components/BottomSheet";
 import { toast } from "@/components/Toast";
@@ -16,8 +16,10 @@ import { doneList } from "@/domain/training";
 import { uploadAvatar, useAvatarUrl } from "@/lib/session/avatar";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { getTheme, setTheme, type Theme } from "@/lib/theme";
+import { deleteAccount, type FormState } from "../../(auth)/actions";
+import { clearDevice } from "@/offline/device";
 import { signOutSafely } from "@/offline/signOut";
-import { forgetLogsCopy } from "@/store/logs";
+import { forgetLogsCopy, resetLogs } from "@/store/logs";
 import { useTraining, type Training } from "@/store/useTraining";
 
 export default function Perfil() {
@@ -33,7 +35,7 @@ export default function Perfil() {
   return <PerfilView t={t} />;
 }
 
-type Sheet = null | "edit" | "settings" | "reset";
+type Sheet = null | "edit" | "settings" | "reset" | "delete";
 
 function PerfilView({ t }: { t: Training }) {
   const { program, logs, profile, today } = t;
@@ -162,10 +164,15 @@ function PerfilView({ t }: { t: Training }) {
         {sheet === "edit" ? <EditProfile t={t} onDone={close} /> : null}
       </BottomSheet>
       <BottomSheet open={sheet === "settings"} onClose={close} title="Configurações">
-        {sheet === "settings" ? <Settings t={t} onReset={() => setSheet("reset")} /> : null}
+        {sheet === "settings" ? (
+          <Settings t={t} onReset={() => setSheet("reset")} onDelete={() => setSheet("delete")} />
+        ) : null}
       </BottomSheet>
       <BottomSheet open={sheet === "reset"} onClose={close} title="Zerar o programa?">
         {sheet === "reset" ? <ResetFlow t={t} today={today} onCancel={close} /> : null}
+      </BottomSheet>
+      <BottomSheet open={sheet === "delete"} onClose={close} title="Excluir minha conta?">
+        {sheet === "delete" ? <DeleteAccount onCancel={close} /> : null}
       </BottomSheet>
     </div>
   );
@@ -362,7 +369,15 @@ const SYNC = {
   local: "Sem conexão agora. Fica neste aparelho e sobe quando a internet voltar",
 } as const;
 
-function Settings({ t, onReset }: { t: Training; onReset: () => void }) {
+function Settings({
+  t,
+  onReset,
+  onDelete,
+}: {
+  t: Training;
+  onReset: () => void;
+  onDelete: () => void;
+}) {
   const rows = [
     { icon: "drop" as const, title: "Armazenamento", sub: SYNC[t.logs.sync] },
     {
@@ -397,7 +412,53 @@ function Settings({ t, onReset }: { t: Training; onReset: () => void }) {
       <Button block variant="danger" onClick={onReset}>
         Zerar programa
       </Button>
+      <Button block variant="danger" onClick={onDelete}>
+        Excluir minha conta
+      </Button>
     </div>
+  );
+}
+
+/** Exclusão definitiva da conta (LGPD): apaga tudo no servidor e neste aparelho. */
+function DeleteAccount({ onCancel }: { onCancel: () => void }) {
+  const [state, action, pending] = useActionState(async (prev: FormState, fd: FormData) => {
+    if (
+      String(fd.get("confirm") ?? "")
+        .trim()
+        .toUpperCase() === "EXCLUIR"
+    ) {
+      // A conta vai sumir: nada do que está no aparelho precisa subir.
+      resetLogs();
+      await clearDevice();
+    }
+    return deleteAccount(prev, fd);
+  }, undefined);
+  return (
+    <form action={action} className="grid gap-3.5">
+      <p className="text-mute">
+        Apaga a conta e tudo o que é dela: treinos, cargas, peso, bioimpedância, refeições, fotos,
+        recordes e check-ins. É imediato e não dá para desfazer.
+      </p>
+      <label className="grid gap-1.5 text-sm font-semibold text-ink-2">
+        Para confirmar, digite EXCLUIR
+        <input
+          name="confirm"
+          autoCapitalize="characters"
+          autoComplete="off"
+          className={inputCls}
+          required
+        />
+      </label>
+      {state?.error ? <p className="text-sm text-warn">{state.error}</p> : null}
+      <div className="grid grid-cols-2 gap-2.5">
+        <Button onClick={onCancel} disabled={pending}>
+          Cancelar
+        </Button>
+        <Button type="submit" variant="danger" disabled={pending}>
+          {pending ? "Excluindo…" : "Excluir"}
+        </Button>
+      </div>
+    </form>
   );
 }
 

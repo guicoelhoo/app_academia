@@ -1,0 +1,59 @@
+import type { Metadata } from "next";
+
+export const metadata: Metadata = { title: "Política de privacidade" };
+
+export default function Privacidade() {
+  return (
+    <>
+      <h1>Política de privacidade</h1>
+      <p className="text-sm text-mute">
+        Versão de dezembro de 2026 · conforme a LGPD (Lei 13.709/2018)
+      </p>
+
+      <h2>O que guardamos</h2>
+      <ul>
+        <li>
+          Conta: nome, usuário, e-mail e senha (a senha é guardada cifrada; ninguém consegue lê-la).
+        </li>
+        <li>Foto de perfil, se você enviar.</li>
+        <li>Treinos, cargas, refeições, água, passos, recordes, vitórias e check-ins.</li>
+        <li>
+          <b>Dados de saúde</b>: peso e composição corporal (bioimpedância). A LGPD trata esses
+          dados como sensíveis; eles só são usados com o seu consentimento, dado no cadastro.
+        </li>
+      </ul>
+
+      <h2>Para que usamos</h2>
+      <p>
+        Só para o app funcionar para você: mostrar seus treinos, metas e evolução. Não vendemos, não
+        compartilhamos com terceiros e não usamos para publicidade.
+      </p>
+
+      <h2>Quem vê</h2>
+      <p>
+        Só você. Cada conta enxerga apenas os próprios dados, regra aplicada no próprio banco de
+        dados. Se no futuro houver ranking entre amigos, aparecer nele será opcional.
+      </p>
+
+      <h2>Onde ficam</h2>
+      <p>
+        No Supabase (banco de dados, login e fotos) e na Vercel (hospedagem do site), serviços que
+        protegem os dados com conexão cifrada. Uma cópia fica no seu aparelho para o app funcionar
+        sem internet; ela é apagada quando você sai da conta.
+      </p>
+
+      <h2>Seus direitos</h2>
+      <ul>
+        <li>Ver e corrigir seus dados no próprio app.</li>
+        <li>
+          Excluir a conta e tudo o que é dela, a qualquer momento, em Perfil → Configurações →
+          Excluir minha conta. A exclusão é imediata e não dá para desfazer.
+        </li>
+        <li>Retirar o consentimento: basta excluir a conta.</li>
+      </ul>
+
+      <h2>Dúvidas</h2>
+      <p>Fale com quem convidou você para o Brasa ou com o responsável pelo app.</p>
+    </>
+  );
+}

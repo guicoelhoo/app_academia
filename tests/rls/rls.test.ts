@@ -266,11 +266,69 @@ describe("sem login e sem cadastro público", () => {
       expect((await anon.from(t).select("*")).data ?? [], t).toEqual([]);
   });
 
-  it("cadastro pelo app está fechado", async () => {
-    const { error } = await anon.auth.signUp({
+  it("cadastro cria o perfil com o usuário escolhido e o aceite dos termos", async () => {
+    const username = `novo_${tag}`;
+    const { data, error } = await anon.auth.signUp({
       email: `novo-${tag}@example.test`,
       password: PASSWORD,
+      options: { data: { name: "Pessoa Nova", username, terms: "2026-12" } },
     });
-    expect(error).not.toBeNull();
+    expect(error).toBeNull();
+    const id = data.user!.id;
+    const { data: p } = await admin
+      .from("profiles")
+      .select("name, username, terms_accepted_at")
+      .eq("id", id)
+      .single();
+    expect(p).toMatchObject({ name: "Pessoa Nova", username });
+    expect(p?.terms_accepted_at).not.toBeNull();
+    await admin.auth.admin.deleteUser(id);
+  });
+
+  it("usuário repetido ou inválido no cadastro vira um gerado, sem falhar", async () => {
+    const ids: string[] = [];
+    for (const [i, username] of [`rls_a_${tag}`, "Inválido!"].entries()) {
+      const { data, error } = await anon.auth.signUp({
+        email: `dup${i}-${tag}@example.test`,
+        password: PASSWORD,
+        options: { data: { name: "Outra", username } },
+      });
+      expect(error).toBeNull();
+      ids.push(data.user!.id);
+      const { data: p } = await admin
+        .from("profiles")
+        .select("username")
+        .eq("id", data.user!.id)
+        .single();
+      expect(p?.username).toMatch(/^dup\d/);
+    }
+    for (const id of ids) await admin.auth.admin.deleteUser(id);
+  });
+});
+
+describe("excluir conta", () => {
+  it("apagar o usuário leva junto perfil, programa e registros", async () => {
+    const email = `apagar-${tag}@example.test`;
+    const { data } = await admin.auth.admin.createUser({
+      email,
+      password: PASSWORD,
+      email_confirm: true,
+    });
+    const id = data.user!.id;
+    await admin.from("programs").insert({ user_id: id, data: { x: 1 } });
+    await admin
+      .from("wins")
+      .insert({ id: randomUUID(), user_id: id, date: "2026-12-01", text: "x" });
+    expect((await admin.auth.admin.deleteUser(id)).error).toBeNull();
+    for (const t of ["profiles", "programs", "wins"])
+      expect(
+        (
+          await admin
+            .from(t)
+            .select("*")
+            .eq(t === "profiles" ? "id" : "user_id", id)
+        ).data,
+        t,
+      ).toEqual([]);
   });
 });
