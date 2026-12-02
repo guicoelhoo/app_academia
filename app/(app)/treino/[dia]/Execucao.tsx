@@ -74,6 +74,16 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
   const [rest, setRest] = useState<Rest>(null);
   const [finishing, setFinishing] = useState(false);
 
+  // A execução cobre a tela; a página de trás não rola (no iOS ela puxava a tela junto).
+  useEffect(() => {
+    const el = document.documentElement;
+    const prev = el.style.overflow;
+    el.style.overflow = "hidden";
+    return () => {
+      el.style.overflow = prev;
+    };
+  }, []);
+
   function toggle(key: string, restLabel?: string, restSec?: number) {
     const on = !s.checked[key];
     const checked = { ...s.checked };
@@ -189,7 +199,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
       </header>
 
       <div className="flex-1 overflow-y-auto overscroll-contain">
-        <div className="mx-auto grid max-w-[520px] gap-5 px-4 pt-4 pb-[calc(160px+var(--safe-b))]">
+        <div className="mx-auto grid max-w-[520px] gap-5 px-4 pt-4 pb-8">
           {alerts.map((a, n) => (
             <p
               key={n}
@@ -262,7 +272,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
         </div>
       </div>
 
-      <footer className="absolute inset-x-0 bottom-0 bg-[linear-gradient(rgb(var(--bg-rgb)/0),var(--bg)_30%)] px-4 pt-3 pb-[calc(12px+var(--safe-b))]">
+      <footer className="border-t border-line bg-bg px-4 pt-3 pb-[calc(12px+var(--safe-b))]">
         <div className="mx-auto max-w-[520px]">{foot}</div>
       </footer>
 
