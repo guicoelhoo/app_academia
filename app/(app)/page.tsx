@@ -131,7 +131,7 @@ function InicioView({ t }: { t: Training }) {
       <header className="flex items-center justify-between gap-4 pt-[calc(var(--safe-t)+24px)]">
         <div>
           <p className="font-semibold text-mute">{greeting()},</p>
-          <h1 className="mt-0.5 mb-1.5 text-[44px] leading-none tracking-[-0.04em]">{first}</h1>
+          <h1 className="mt-1 mb-1.5 text-[56px] leading-[0.9]">{first}</h1>
           <p className="font-semibold text-mute">
             {DOW_P[(parseISO(today).getDay() + 6) % 7]}, {fmtLong(today)}
           </p>
@@ -150,14 +150,11 @@ function InicioView({ t }: { t: Training }) {
         </Link>
       </header>
 
-      <article className="relative grid min-h-96 content-between gap-6 overflow-hidden rounded-poster border border-line-2 p-6 shadow-[var(--shadow-float)] [background:var(--hero)]">
-        <span className="text-sm font-bold text-acc-ink-2">{eye}</span>
-        <div className="relative z-[1] grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2">
-          <h2 className="col-span-2 text-[clamp(42px,12.5vw,60px)] leading-[0.94] tracking-[-0.045em]">
-            {title}
-          </h2>
-          <p className="font-semibold text-ink-2">{sub}</p>
-          {inBlock ? <WeekRing done={week.done} total={week.total} /> : null}
+      <article className="relative grid min-h-80 content-between gap-6 overflow-hidden rounded-poster border border-line p-6 [background:var(--hero)]">
+        <span className="text-sm font-semibold text-acc-2">{eye}</span>
+        <div className="grid gap-3">
+          <h2 className="text-[clamp(48px,13.5vw,68px)] leading-[0.88]">{title}</h2>
+          <p className="font-medium text-ink-2">{sub}</p>
         </div>
         <Link
           href={cta.href}
@@ -176,7 +173,7 @@ function InicioView({ t }: { t: Training }) {
         ) : null}
       </article>
 
-      {inBlock ? <WeekDots t={t} wk={wk} /> : null}
+      {inBlock ? <WeekDots t={t} wk={wk} done={week.done} total={week.total} /> : null}
 
       <section className="grid grid-cols-3 gap-2.5">
         <Tile icon={<FlameIcon size={22} />} value={String(t.streak)} label="de ofensiva" />
@@ -231,71 +228,63 @@ function InicioView({ t }: { t: Training }) {
   );
 }
 
-function WeekRing({ done, total }: { done: number; total: number }) {
-  const r = 46,
-    C = 2 * Math.PI * r,
-    pct = total ? done / total : 0;
+function WeekDots({
+  t,
+  wk,
+  done,
+  total,
+}: {
+  t: Training;
+  wk: number;
+  done: number;
+  total: number;
+}) {
   return (
-    <div
-      className="relative size-28 flex-none"
-      role="img"
-      aria-label={`${done} de ${total} treinos da semana`}
-    >
-      <svg viewBox="0 0 110 110" className="size-full -rotate-90" aria-hidden="true">
-        <circle cx="55" cy="55" r={r} fill="none" stroke="var(--card-3)" strokeWidth="9" />
-        <circle
-          cx="55"
-          cy="55"
-          r={r}
-          fill="none"
-          stroke="var(--acc)"
-          strokeWidth="9"
-          strokeLinecap="round"
-          strokeDasharray={C}
-          strokeDashoffset={C * (1 - pct)}
-        />
-      </svg>
-      <span className="absolute inset-0 grid place-content-center text-center">
-        <b className="text-[26px] leading-none font-black tracking-tight">
-          {done}/{total}
-        </b>
-        <small className="text-[11px] font-semibold text-mute">na semana</small>
-      </span>
-    </div>
-  );
-}
-
-function WeekDots({ t, wk }: { t: Training; wk: number }) {
-  return (
-    <section className="grid grid-cols-7 gap-1 text-center" aria-label={`Semana ${wk + 1}`}>
-      {DOW_P.map((d, n) => {
-        const x = wk * 7 + n;
-        const c = codeAt(t.program, x);
-        const done = !!t.logs.sessions[x]?.doneOn;
-        const state = done ? "done" : !c ? "off" : x < t.todayIdx && c !== "EX" ? "miss" : "sched";
-        const label = `${d}: ${done ? "feito" : !c ? "descanso" : state === "miss" ? "não feito" : t.program.templates[c].name}`;
-        return (
-          <span key={d} className="grid justify-items-center gap-1.5" aria-label={label}>
-            <small
-              className={cx("text-xs font-semibold", x === t.todayIdx ? "text-ink" : "text-mute")}
-            >
-              {d.slice(0, 3)}
-            </small>
-            <i
-              className={cx(
-                "grid size-9 place-items-center rounded-full border-2",
-                state === "done" && "border-acc bg-acc",
-                state === "off" && "border-dashed border-line-2",
-                state === "miss" && "border-acc/40",
-                state === "sched" && "border-card-3",
-                x === t.todayIdx && "shadow-[0_0_0_3px_var(--bg),0_0_0_5px_var(--ink-2)]",
-              )}
-            >
-              {done ? <Icon name="check" size={18} strokeWidth={3} className="text-white" /> : null}
-            </i>
-          </span>
-        );
-      })}
+    <section className="grid gap-3" aria-label={`Semana ${wk + 1}`}>
+      <div className="flex items-baseline justify-between">
+        <h2 className="text-[26px]">Semana {wk + 1}</h2>
+        <span className="text-sm font-semibold text-mute tabular-nums">
+          {done} de {total} treinos
+        </span>
+      </div>
+      <div className="grid grid-cols-7 gap-1 text-center">
+        {DOW_P.map((d, n) => {
+          const x = wk * 7 + n;
+          const c = codeAt(t.program, x);
+          const done = !!t.logs.sessions[x]?.doneOn;
+          const state = done
+            ? "done"
+            : !c
+              ? "off"
+              : x < t.todayIdx && c !== "EX"
+                ? "miss"
+                : "sched";
+          const label = `${d}: ${done ? "feito" : !c ? "descanso" : state === "miss" ? "não feito" : t.program.templates[c].name}`;
+          return (
+            <span key={d} className="grid justify-items-center gap-1.5" aria-label={label}>
+              <small
+                className={cx("text-xs font-semibold", x === t.todayIdx ? "text-ink" : "text-mute")}
+              >
+                {d.slice(0, 3)}
+              </small>
+              <i
+                className={cx(
+                  "grid size-9 place-items-center rounded-full border-2",
+                  state === "done" && "border-acc bg-acc",
+                  state === "off" && "border-dashed border-line-2",
+                  state === "miss" && "border-acc/40",
+                  state === "sched" && "border-card-3",
+                  x === t.todayIdx && "shadow-[0_0_0_3px_var(--bg),0_0_0_5px_var(--ink-2)]",
+                )}
+              >
+                {done ? (
+                  <Icon name="check" size={18} strokeWidth={3} className="text-white" />
+                ) : null}
+              </i>
+            </span>
+          );
+        })}
+      </div>
     </section>
   );
 }
@@ -314,9 +303,9 @@ function Tile({
   return (
     <div className="grid justify-items-start gap-1 rounded-card border border-line bg-card p-4">
       {icon}
-      <b className="text-[26px] leading-[1.1] font-black tracking-tight">
+      <b className="display text-[34px] leading-none">
         {value}
-        {unit ? <em className="text-[15px] text-mute not-italic">{unit}</em> : null}
+        {unit ? <em className="text-[20px] text-mute not-italic">{unit}</em> : null}
       </b>
       <small className="text-xs font-semibold text-mute">{label}</small>
     </div>

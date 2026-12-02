@@ -47,6 +47,7 @@ export function WorkoutCard({
   title,
   subtitle,
   icons,
+  figure,
   thumbTone,
   badge,
   highlighted,
@@ -56,7 +57,9 @@ export function WorkoutCard({
 }: {
   title: string;
   subtitle: string;
-  icons: IconName[];
+  icons?: IconName[];
+  /** No lugar das miniaturas (ex.: a figura com os músculos da ficha). */
+  figure?: ReactNode;
   thumbTone?: "light" | "food";
   badge?: ReactNode;
   highlighted?: boolean;
@@ -79,7 +82,9 @@ export function WorkoutCard({
       />
       <div className="pointer-events-none relative grid gap-2.5">
         <div className="pr-8">
-          <Thumbs icons={icons} max={thumbTone === "food" ? 3 : 2} tone={thumbTone} />
+          {figure ?? (
+            <Thumbs icons={icons ?? []} max={thumbTone === "food" ? 3 : 2} tone={thumbTone} />
+          )}
         </div>
         <h3 className="text-[19px] leading-tight">{title}</h3>
         <p className="text-sm font-semibold text-mute">{subtitle}</p>

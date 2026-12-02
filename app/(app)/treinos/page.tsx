@@ -5,11 +5,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { BottomSheet } from "@/components/BottomSheet";
-import { ProgressRing, RingRow } from "@/components/ProgressRing";
+import { MetricList, MetricRow } from "@/components/MetricRow";
+import { MusclePair, MuscleThumb } from "@/components/MuscleFigure";
 import { QuickActions, StepsForm } from "@/components/QuickActions";
 import { WeeklyCalendar } from "@/components/WeeklyCalendar";
 import { WorkoutCard } from "@/components/WorkoutCard";
-import { Icon } from "@/components/ui/Icon";
+import { FlameIcon, Icon } from "@/components/ui/Icon";
 import { Button, Card, CheckRow, Chip, Fold, SectionTitle, cx } from "@/components/ui/primitives";
 import { addDays, parseISO, programDow, sundayOf } from "@/domain/dates";
 import { DOW, DOW_P, fmt, fmtLong, nf, short } from "@/domain/format";
@@ -92,7 +93,7 @@ function TreinosView({ t }: { t: Training }) {
           };
         }}
       />
-      <DayRings t={t} d={sel} onSteps={() => setStepsOpen(true)} />
+      <DayMetrics t={t} d={sel} onSteps={() => setStepsOpen(true)} />
       <DayCard t={t} d={sel} />
 
       {sel === today && ti >= 0 && ti < BLOCK_DAYS ? <Recovery t={t} /> : null}
@@ -121,7 +122,7 @@ function TreinosView({ t }: { t: Training }) {
                 aria-label={`Semana ${n + 1}, ${w.theme}: ${p.done} de ${p.total} treinos${now ? " (em exibição)" : ""}`}
                 aria-pressed={now}
               >
-                <b className="text-[15px]">S{n + 1}</b>
+                <b className="display text-[22px]">S{n + 1}</b>
                 <small className={cx("text-xs font-semibold", now ? "text-white/85" : "text-mute")}>
                   {w.theme}
                 </small>
@@ -175,7 +176,7 @@ function TreinosView({ t }: { t: Training }) {
                     </Chip>
                   ) : null
                 }
-                icons={[...tpl.main, ...tpl.acc].map((e) => e.ico)}
+                figure={<MusclePair groups={[...tpl.main, ...tpl.acc].map((e) => e.g)} />}
                 onOpen={() => router.push(`/treino/${idx}`)}
                 onMenu={() => setMenu(idx)}
               />
@@ -274,7 +275,7 @@ function FichaMenu({
   );
 }
 
-function DayRings({ t, d, onSteps }: { t: Training; d: string; onSteps: () => void }) {
+function DayMetrics({ t, d, onSteps }: { t: Training; d: string; onSteps: () => void }) {
   const router = useRouter();
   const { program, logs } = t;
   const TG = program.nutrition.targets;
@@ -287,8 +288,9 @@ function DayRings({ t, d, onSteps }: { t: Training; d: string; onSteps: () => vo
   const sp = c ? progressOf(program, logs.sessions, i) : null;
   const goal = program.nutrition.stepsGoal;
   return (
-    <RingRow label="Métricas do dia">
-      <ProgressRing
+    <MetricList label="Métricas do dia">
+      <MetricRow
+        icon={<FlameIcon size={18} />}
         label="Calorias"
         value={m.kcal}
         max={TG.kcal}
@@ -296,7 +298,8 @@ function DayRings({ t, d, onSteps }: { t: Training; d: string; onSteps: () => vo
         sub={m.kcal >= TG.kcalMin ? "na meta" : `faltam ${nf(TG.kcal - m.kcal)}`}
         onClick={() => router.push("/nutricao")}
       />
-      <ProgressRing
+      <MetricRow
+        icon="barbell"
         label="Volume"
         value={pv ? vol : (sp?.setsDone ?? 0)}
         max={pv || sp?.setsTotal || 1}
@@ -313,7 +316,8 @@ function DayRings({ t, d, onSteps }: { t: Training; d: string; onSteps: () => vo
                 : "meta: 1º treino"
         }
       />
-      <ProgressRing
+      <MetricRow
+        icon="repeat"
         label="Séries"
         value={sp?.setsDone ?? 0}
         max={sp?.setsTotal ?? 1}
@@ -326,7 +330,8 @@ function DayRings({ t, d, onSteps }: { t: Training; d: string; onSteps: () => vo
             : "descanso"
         }
       />
-      <ProgressRing
+      <MetricRow
+        icon="steps"
         label="Passos"
         value={steps}
         max={goal}
@@ -334,7 +339,7 @@ function DayRings({ t, d, onSteps }: { t: Training; d: string; onSteps: () => vo
         sub={steps >= goal ? "na meta" : `faltam ${nf(goal - steps)}`}
         onClick={onSteps}
       />
-    </RingRow>
+    </MetricList>
   );
 }
 
@@ -361,7 +366,7 @@ function DayCard({ t, d }: { t: Training; d: string }) {
         <span className="text-[13px] font-bold text-ink-2">
           {isToday ? "Hoje" : fmtLong(d)} · antes do bloco
         </span>
-        <h2 className="text-[30px] leading-[1.05]">
+        <h2 className="text-[38px]">
           O bloco começa {DOW_P[programDow(t.start)]}, {fmt(t.start)}
         </h2>
         <p className="text-mute">
@@ -390,7 +395,7 @@ function DayCard({ t, d }: { t: Training; d: string }) {
     return (
       <article className={shell}>
         <span className="text-[13px] font-bold text-ink-2">Bloco concluído</span>
-        <h2 className="text-[30px]">
+        <h2 className="text-[38px]">
           {doneList(program, logs.sessions).length} treinos registrados
         </h2>
         <p className="text-mute">Seus números ficam no Progresso para montar o próximo bloco.</p>
@@ -422,7 +427,7 @@ function DayCard({ t, d }: { t: Training; d: string }) {
             <Icon name="moon" />
           </span>
         </div>
-        <h2 className="text-[30px]">Dia de descanso</h2>
+        <h2 className="text-[38px]">Dia de descanso</h2>
         <p className="text-mute">
           Descanso ativo: 30 a 40 min de caminhada e {flow.name.toLowerCase()} ({flow.min} min).
         </p>
@@ -502,7 +507,7 @@ function DayCard({ t, d }: { t: Training; d: string }) {
         </span>
         {status}
       </div>
-      <h2 className="text-[34px] leading-none">{tpl.name}</h2>
+      <h2 className="text-[48px] leading-[0.92]">{tpl.name}</h2>
       <p className="font-semibold text-ink-2">{groupsOf(program, c).slice(0, 4).join(" · ")}</p>
       <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold text-mute">
         <span className="inline-flex items-center gap-1.5">
@@ -551,9 +556,7 @@ function DayCard({ t, d }: { t: Training; d: string }) {
               key={e.id}
               className="grid grid-cols-[40px_1fr_auto] items-center gap-3 border-t border-line py-2"
             >
-              <span className="grid size-10 place-items-center rounded-full bg-ink text-card">
-                <Icon name={e.ico} size={20} strokeWidth={2.2} />
-              </span>
+              <MuscleThumb group={e.g} size="sm" />
               <span>
                 <b className="text-[15px] leading-tight font-bold">{e.name.split(" (")[0]}</b>
                 <small className="block text-[13px] text-mute">{e.g}</small>
