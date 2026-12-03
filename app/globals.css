@@ -39,12 +39,6 @@
   --food-ink: #fbe3d6;
   --shadow-float: 0 10px 40px rgb(0 0 0 / 0.55);
   --hero: linear-gradient(170deg, #1a1a1a, #101010 70%);
-  --glow: radial-gradient(
-    90% 70% at 50% 0%,
-    rgb(120 52 22 / 0.3),
-    rgb(60 30 18 / 0.12) 45%,
-    transparent 75%
-  );
   --radius: 20px;
   --radius-poster: 30px;
   --safe-t: env(safe-area-inset-top, 0px);
@@ -84,12 +78,6 @@ html[data-theme="light"] {
   --food-ink: #5a2e1c;
   --shadow-float: 0 10px 30px rgb(0 0 0 / 0.12);
   --hero: linear-gradient(170deg, #ffffff, #fafafa 70%);
-  --glow: radial-gradient(
-    90% 70% at 50% 0%,
-    rgb(255 87 34 / 0.12),
-    rgb(255 87 34 / 0.04) 45%,
-    transparent 75%
-  );
   color-scheme: light;
 }
 
@@ -155,6 +143,14 @@ h2,
   text-transform: uppercase;
   letter-spacing: 0.005em;
   line-height: 0.98;
+}
+/* Unidade ao lado do número grande ("kg", "dias") fica na fonte do texto, em minúscula. */
+h1 small,
+h2 small,
+.display small {
+  font-family: var(--font-sans);
+  text-transform: none;
+  letter-spacing: normal;
 }
 h3,
 h4 {

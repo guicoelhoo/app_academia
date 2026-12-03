@@ -114,10 +114,6 @@ function ProgressoView({ t }: { t: Training }) {
 
   return (
     <>
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 z-0 h-[420px] [background:var(--glow)]"
-      />
       <div className="relative z-[1] grid gap-5">
         <div className="grid grid-cols-[52px_1fr_52px] items-center pt-[calc(var(--safe-t)+8px)]">
           <button
@@ -204,7 +200,7 @@ function MainChart({
         <>
           <GhostWave W={340} H={220} stroke={2} />
           <div className="absolute inset-0 grid place-content-center gap-1 text-center">
-            <b className="text-[30px] font-black text-acc">{nf(pts[0].y)}</b>
+            <b className="display text-[40px] text-acc">{nf(pts[0].y)}</b>
             <span className="text-mute">1 registro no período: a curva aparece a partir do 2º</span>
           </div>
         </>
@@ -226,7 +222,7 @@ function BigNumber({ label, value, unit }: { label: string; value: string; unit:
   return (
     <div>
       <span className="font-semibold text-ink-2">{label}</span>
-      <div className="text-[34px] leading-[1.05] font-black tracking-tight tabular-nums">
+      <div className="display text-[44px] tabular-nums">
         {value} <small className="text-base font-semibold text-ink-2">{unit}</small>
       </div>
     </div>
@@ -543,7 +539,7 @@ function NutriStats({
         </StatCard>
         <StatCard title="Peso" foot={`Último peso · ${fmt(last.d)}`}>
           <div className="grid h-full content-between">
-            <div className="text-[38px] font-black tracking-tight">
+            <div className="display text-[48px]">
               {nf(last.kg, 1)} <small className="text-[15px] text-ink-2">kg</small>
             </div>
             {bwIn.length > 1 ? (
@@ -592,7 +588,7 @@ function Records({ t }: { t: Training }) {
               <span className="text-[13px] font-bold text-ink-2">{p.name}</span>
               {b ? (
                 <>
-                  <b className="text-2xl font-black tracking-tight">
+                  <b className="display text-[30px]">
                     {nf(b.w, 1)} kg{b.r ? <small className="text-sm"> × {b.r}</small> : null}
                   </b>
                   <small className="text-xs font-semibold text-mute">
@@ -601,7 +597,7 @@ function Records({ t }: { t: Training }) {
                 </>
               ) : (
                 <>
-                  <b className="text-2xl font-black text-dim">—</b>
+                  <b className="display text-[30px] text-dim">—</b>
                   <small className="text-xs font-semibold text-mute">Sem registro</small>
                 </>
               )}

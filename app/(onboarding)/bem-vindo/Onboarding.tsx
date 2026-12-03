@@ -409,7 +409,7 @@ function Q({ title, lead, children }: { title: string; lead?: string; children: 
   return (
     <div className="grid gap-5">
       <div className="grid gap-2">
-        <h1 className="text-[32px] leading-[1.05]">{title}</h1>
+        <h1 className="text-[40px]">{title}</h1>
         {lead ? <p className="text-mute">{lead}</p> : null}
       </div>
       {children}
@@ -499,7 +499,7 @@ function Stepper({
           }}
           onBlur={() => push(parseNumber(text) ?? value)}
           aria-label={unit}
-          className="w-full bg-transparent text-center text-[56px] leading-none font-black tracking-tight tabular-nums outline-none"
+          className="display w-full bg-transparent text-center text-[72px] tabular-nums outline-none"
         />
         <span className="font-semibold text-mute">{unit}</span>
       </label>

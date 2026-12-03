@@ -4,6 +4,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
+import { MuscleThumb } from "@/components/MuscleFigure";
 import { Icon } from "@/components/ui/Icon";
 import { cx } from "@/components/ui/primitives";
 import { generateBase, resolve, type Plan, type PlanExercise } from "@/domain/builder/generate";
@@ -253,7 +254,7 @@ function Head({ title, lead, children }: { title: string; lead?: string; childre
   return (
     <div className="grid gap-4">
       <div className="grid gap-1.5">
-        <h1 className="text-[30px] leading-[1.05]">{title}</h1>
+        <h1 className="text-[40px]">{title}</h1>
         {lead ? <p className="text-mute">{lead}</p> : null}
       </div>
       {children}
@@ -302,7 +303,7 @@ function Sessions({
   return (
     <div className="grid gap-4">
       <div className="grid gap-1.5">
-        <h1 className="text-[30px] leading-[1.05]">Ajuste as fichas</h1>
+        <h1 className="text-[40px]">Ajuste as fichas</h1>
         <p className="text-mute">
           Séries e repetições da semana 1. As semanas 2 a 4 se ajustam sozinhas.
         </p>
@@ -345,7 +346,8 @@ function Sessions({
               className="grid gap-2 rounded-2xl border border-line bg-card p-3"
             >
               <div className="flex items-start justify-between gap-2">
-                <span className="grid">
+                <MuscleThumb group={x.g} size="sm" />
+                <span className="grid flex-1">
                   <b className="leading-snug">{x.name}</b>
                   <small className="text-[13px] text-mute">
                     {x.g}
@@ -534,8 +536,9 @@ function AddExercise({ onAdd }: { onAdd: (e: PlanExercise) => void }) {
               onClick={() =>
                 onAdd({ key: e.key, sets: e.cardio ? 1 : 3, reps: e.cardio ? "15" : "10" })
               }
-              className="press grid w-full grid-cols-[1fr_auto] items-center gap-2 rounded-xl border border-line bg-card px-3.5 py-2.5 text-left"
+              className="press grid w-full grid-cols-[40px_1fr_auto] items-center gap-3 rounded-xl border border-line bg-card px-3 py-2.5 text-left"
             >
+              <MuscleThumb group={e.g} size="sm" />
               <span>
                 <b className="text-[15px]">{e.name}</b>
                 <small className="block text-[13px] text-mute">

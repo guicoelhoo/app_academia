@@ -5,12 +5,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { BottomSheet } from "@/components/BottomSheet";
-import { ProgressRing, RingRow } from "@/components/ProgressRing";
+import { MetricList, MetricRow } from "@/components/MetricRow";
 import { QuickActions } from "@/components/QuickActions";
 import { toast } from "@/components/Toast";
 import { WeeklyCalendar } from "@/components/WeeklyCalendar";
 import { FOOD_BG, WorkoutCard } from "@/components/WorkoutCard";
-import { Icon, type IconName } from "@/components/ui/Icon";
+import { FlameIcon, Icon, type IconName } from "@/components/ui/Icon";
 import { Button, Card, Chip, Fold, SectionTitle, cx } from "@/components/ui/primitives";
 import { addDays, parseISO, sundayOf } from "@/domain/dates";
 import { DOW, fmt, nf, parseNumber, short } from "@/domain/format";
@@ -88,36 +88,40 @@ function NutricaoView({ t }: { t: Training }) {
         })}
       />
 
-      <RingRow label="Macros do dia">
-        <ProgressRing
+      <MetricList label="Macros do dia">
+        <MetricRow
+          icon={<FlameIcon size={18} />}
           label="Calorias"
           value={m.kcal}
           max={TG.kcal}
           text={short(m.kcal)}
           sub={m.kcal >= TG.kcalMin ? "na meta" : `faltam ${nf(TG.kcal - m.kcal)}`}
         />
-        <ProgressRing
+        <MetricRow
+          icon="egg"
           label="Proteína"
           value={m.p}
           max={TG.p}
           text={nf(m.p)}
           sub={left(m.p, TG.p, " g")}
         />
-        <ProgressRing
+        <MetricRow
+          icon="bowl"
           label="Carbo"
           value={m.c}
           max={TG.c}
           text={nf(m.c)}
           sub={left(m.c, TG.c, " g")}
         />
-        <ProgressRing
+        <MetricRow
+          icon="drop"
           label="Gordura"
           value={m.g}
           max={TG.g}
           text={nf(m.g)}
           sub={left(m.g, TG.g, " g")}
         />
-      </RingRow>
+      </MetricList>
 
       <section className="grid gap-3">
         <SectionTitle title="Refeições" aside={N.kcal.replace(" por dia", "")} />
@@ -197,7 +201,7 @@ function NutricaoView({ t }: { t: Training }) {
           >
             −
           </button>
-          <b className="text-[34px] font-black tracking-tight tabular-nums">
+          <b className="display text-[44px] tabular-nums">
             {water} <small className="text-base font-semibold text-ink-2">/ {N.water}</small>
           </b>
           <button
