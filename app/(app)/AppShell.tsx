@@ -91,13 +91,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           no pé da tela, por baixo da barra de abas. */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 z-20 h-[var(--safe-t)] bg-bg"
+        className="pointer-events-none fixed inset-x-0 top-0 z-20 h-[calc(var(--safe-t)+16px)] bg-[linear-gradient(var(--bg)_calc(100%-16px),rgb(var(--bg-rgb)/0))]"
       />
       {showNav ? (
         <>
           <div
             aria-hidden="true"
-            className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-[calc(var(--safe-b)+64px)] bg-[linear-gradient(rgb(var(--bg-rgb)/0),var(--bg)_65%)]"
+            className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-[calc(var(--safe-b)+120px)] bg-[linear-gradient(rgb(var(--bg-rgb)/0),var(--bg)_30%)]"
           />
           <FloatingBottomNav />
         </>
