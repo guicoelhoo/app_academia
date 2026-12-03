@@ -1,9 +1,11 @@
-// Renova a sessão do Supabase a cada requisição e manda quem não está logado para /login.
+// Renova a sessão do Supabase a cada requisição. Quem não está logado vai para a página de entrada
+// (/conheca) quando abre o endereço principal, e para /login nas outras páginas do app.
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
 const PUBLIC_PATHS = [
   "/login",
+  "/conheca",
   "/esqueci-senha",
   "/cadastro",
   "/termos",
@@ -38,11 +40,11 @@ export async function proxy(request: NextRequest) {
 
   if (!loggedIn && !isPublic) {
     const to = request.nextUrl.clone();
-    to.pathname = "/login";
+    to.pathname = path === "/" ? "/conheca" : "/login";
     to.search = path === "/" ? "" : `?de=${encodeURIComponent(path)}`;
     return NextResponse.redirect(to);
   }
-  if (loggedIn && (path === "/login" || path === "/cadastro")) {
+  if (loggedIn && (path === "/login" || path === "/cadastro" || path === "/conheca")) {
     const to = request.nextUrl.clone();
     to.pathname = "/";
     to.search = "";
