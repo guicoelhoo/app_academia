@@ -118,10 +118,23 @@ try {
     check(true, `aba ${label} sem internet`);
   }
 
-  // 3. Sem internet: abrir o treino, marcar série e anotar carga
-  await page
-    .getByRole("link", { name: /Começar treino|Continuar treino|Ver resumo do treino/ })
-    .click();
+  // 3. Sem internet: abrir o treino, marcar série e anotar carga. Em dia de descanso o Início não
+  //    tem "Começar treino": usa "Fazer outro treino hoje" (o teste não depende do dia da semana).
+  const start = page.getByRole("link", {
+    name: /Começar treino|Continuar treino|Ver resumo do treino/,
+  });
+  const swap = page.getByRole("button", { name: "Fazer outro treino hoje" });
+  await start.or(swap).first().waitFor({ timeout: 15000 });
+  if (await start.isVisible()) await start.click();
+  else {
+    await swap.click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button")
+      .filter({ hasText: /Previsto|faltando/ })
+      .first()
+      .click();
+  }
   await page.waitForURL(/\/treino\/\d+/, { timeout: 15000 });
   // Rodadas anteriores podem ter concluído o treino: desfaz para repetir o fluxo.
   const undo = page.getByRole("button", { name: "Desfazer" });

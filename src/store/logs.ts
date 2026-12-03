@@ -57,6 +57,8 @@ type LogState = {
   /** Bioimpedância por data. */
   scans: Record<string, BodyScan>;
   sync: SyncStatus;
+  /** Sem cópia no aparelho e sem rede: não há o que mostrar (a tela avisa em vez de carregar). */
+  unavailable: boolean;
 
   load: (userId: string, programId: string, fallbackStart: string) => Promise<void>;
   updateSession: (i: number, patch: Partial<SessionLog>) => void;
@@ -205,17 +207,30 @@ function scheduleSync(ms: number) {
 async function syncNow() {
   if (!meta) return;
   const set = useLogs.setState;
-  if (pending.size && !(await flush(set))) return scheduleSync(RETRY_MS);
+  const offline = () => {
+    if (!useLogs.getState().ready) set({ unavailable: true });
+    scheduleSync(RETRY_MS);
+  };
+  if (pending.size && !(await flush(set))) return offline();
   const m = meta;
   try {
     const data = await pullAll(m.programId, m.fallbackStart);
     // Se algo foi editado durante a leitura, o que está na tela é mais novo: tenta depois.
     if (meta !== m || pending.size) return scheduleSync(RETRY_MS);
-    set({ ...data, ready: true, userId: m.userId, programId: m.programId, sync: "synced" });
+    set({
+      ...data,
+      ready: true,
+      userId: m.userId,
+      programId: m.programId,
+      sync: "synced",
+      unavailable: false,
+    });
+    // Grava a cópia já: se o app fechar ou a rede cair logo depois, ele ainda abre offline.
+    saveSnapshot();
     scheduleSync(REFRESH_MS);
   } catch {
     set({ sync: "local" });
-    scheduleSync(RETRY_MS);
+    offline();
   }
 }
 
@@ -248,6 +263,7 @@ export const useLogs = create<LogState>((set, get) => ({
   ready: false,
   userId: null,
   programId: null,
+  unavailable: false,
 
   async load(userId, programId, fallbackStart) {
     meta = { userId, programId, fallbackStart };
@@ -256,7 +272,7 @@ export const useLogs = create<LogState>((set, get) => ({
       // Outra pessoa entrou neste aparelho: nada do usuário anterior fica na memória.
       // (A fila dele continua guardada no aparelho, separada, e sobe quando ele voltar.)
       pending.clear();
-      set({ ...BLANK, ready: false, userId: null, programId: null });
+      set({ ...BLANK, ready: false, userId: null, programId: null, unavailable: false });
       cur = get();
     }
     if (!cur.ready || cur.userId !== userId || cur.programId !== programId) {
@@ -621,7 +637,7 @@ export function resetLogs() {
   for (const t of [snapTimer, syncTimer, flushTimer]) if (t) clearTimeout(t);
   pending.clear();
   meta = null;
-  useLogs.setState({ ...BLANK, ready: false, userId: null, programId: null });
+  useLogs.setState({ ...BLANK, ready: false, userId: null, programId: null, unavailable: false });
 }
 
 /** Esquece a cópia dos registros (depois de zerar o programa, a próxima abertura lê do banco). */

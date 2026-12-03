@@ -35,6 +35,8 @@ const FULLSCREEN = /^\/treino\//;
 export function AppShell({ children }: { children: ReactNode }) {
   const [account, patchProfile] = useAccount();
   const load = useLogs((s) => s.load);
+  // Sem cópia dos registros no aparelho e sem rede: avisa em vez de ficar carregando.
+  const unavailable = useLogs((s) => s.unavailable && !s.ready);
   const path = usePathname();
   const router = useRouter();
 
@@ -68,6 +70,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   } else if (account.status === "error") {
     body = (
       <EmptyState title="Algo deu errado" body={account.message}>
+        <button
+          onClick={() => window.location.reload()}
+          className="h-12 rounded-2xl bg-acc px-5 font-bold text-white"
+        >
+          Tentar de novo
+        </button>
+      </EmptyState>
+    );
+  } else if (ready && unavailable) {
+    body = (
+      <EmptyState
+        title="Sem conexão"
+        body="Seus treinos ainda não estão guardados neste aparelho. Abra o app com internet uma vez e ele passa a funcionar offline."
+      >
         <button
           onClick={() => window.location.reload()}
           className="h-12 rounded-2xl bg-acc px-5 font-bold text-white"
