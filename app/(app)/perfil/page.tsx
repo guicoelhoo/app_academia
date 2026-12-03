@@ -83,7 +83,7 @@ function PerfilView({ t }: { t: Training }) {
 
       <section className="grid grid-cols-[1fr_auto] items-center gap-4">
         <div className="grid gap-1">
-          <h2 className="text-[28px] leading-tight">{profile.name}</h2>
+          <h2 className="text-[38px] leading-[0.95]">{profile.name}</h2>
           <span className="font-semibold text-ink-2">@{profile.username}</span>
           <dl className="mt-3 flex gap-6">
             {(
@@ -95,9 +95,7 @@ function PerfilView({ t }: { t: Training }) {
             ).map(([n, label]) => (
               <div key={label} className="grid">
                 <dt className="text-[13px] font-semibold text-mute">{label}</dt>
-                <dd className="order-first text-[22px] leading-tight font-extrabold tabular-nums">
-                  {n}
-                </dd>
+                <dd className="display order-first text-[32px] tabular-nums">{n}</dd>
               </div>
             ))}
           </dl>

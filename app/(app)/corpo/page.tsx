@@ -61,7 +61,7 @@ function CorpoView({ t }: { t: Training }) {
         >
           <Icon name="back" />
         </button>
-        <h1 className="text-center text-[22px]">Composição corporal</h1>
+        <h1 className="text-center text-[26px]">Composição corporal</h1>
         <button
           className="press grid size-[52px] place-items-center rounded-full border border-line-2"
           onClick={() => setEditing("new")}
@@ -142,7 +142,7 @@ function Latest({ last, prev }: { last: BodyScan; prev?: BodyScan }) {
         {items.map((x) => (
           <div key={x.label} className="grid content-start gap-0.5">
             <dt className="text-[13px] font-semibold text-mute">{x.label}</dt>
-            <dd className="text-[26px] leading-tight font-extrabold tabular-nums">
+            <dd className="display text-[34px] tabular-nums">
               {x.value != null ? nf(x.value, 1) : "—"}
               <small className="ml-1 text-sm font-semibold text-ink-2">{x.unit}</small>
             </dd>
@@ -201,7 +201,7 @@ function Trend({ scans }: { scans: BodyScan[] }) {
             <GhostWave W={340} H={180} stroke={2} />
             <div className="absolute inset-0 grid place-content-center gap-1 text-center">
               {pts.length ? (
-                <b className="text-[30px] font-black text-acc">
+                <b className="display text-[40px] text-acc">
                   {nf(pts[0].y, 1)} {unit}
                 </b>
               ) : null}

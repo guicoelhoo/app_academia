@@ -20,7 +20,7 @@ export function StatCard({
         {title}
         {value != null ? (
           <span>
-            <b className="text-[22px] font-black">{value}</b>
+            <b className="display text-[28px]">{value}</b>
             {unit ? (
               <small className="ml-1 text-[13px] font-semibold text-ink-2">{unit}</small>
             ) : null}
