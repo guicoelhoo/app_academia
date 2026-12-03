@@ -17,6 +17,7 @@ import { mealsTotals } from "@/domain/nutrition";
 import { bestPr, doneList, durationMin, sessionVolume } from "@/domain/training";
 import { mealsDayOf } from "@/store/logs";
 import { useTraining, type Training } from "@/store/useTraining";
+import { Amigos } from "./Amigos";
 
 const LEN = { "7D": 7, "30D": 30, "90D": 90, "1A": 365 } as const;
 type Period = keyof typeof LEN;
@@ -40,7 +41,9 @@ export default function Progresso() {
 function ProgressoView({ t }: { t: Training }) {
   const router = useRouter();
   // Só roda no navegador (a tela aparece depois que a conta carrega): pode ler a URL direto.
-  const [mode, setMode] = useState<"treino" | "nutri">("treino");
+  const [mode, setMode] = useState<"treino" | "nutri" | "amigos">(() =>
+    new URLSearchParams(window.location.search).get("aba") === "amigos" ? "amigos" : "treino",
+  );
   const [tpl, setTpl] = useState<WorkoutCode | "all">(() => {
     const f = new URLSearchParams(window.location.search).get("ficha");
     return f && f in t.program.templates ? (f as WorkoutCode) : "all";
@@ -124,28 +127,30 @@ function ProgressoView({ t }: { t: Training }) {
             <Icon name="back" />
           </button>
           <div
-            className="inline-grid grid-cols-2 justify-self-center rounded-full border border-line-2 bg-tint/8 p-1"
+            className="mx-2 grid grid-cols-3 rounded-full border border-line-2 bg-tint/8 p-1"
             role="group"
             aria-label="Tipo de estatística"
           >
-            {(["treino", "nutri"] as const).map((m) => (
+            {(["treino", "nutri", "amigos"] as const).map((m) => (
               <button
                 key={m}
                 aria-pressed={mode === m}
                 onClick={() => setMode(m)}
                 className={cx(
-                  "press min-h-11 rounded-full px-5 font-bold",
+                  "press min-h-11 rounded-full px-1 text-[15px] font-bold",
                   mode === m ? "bg-tint/12 text-ink" : "text-ink-2",
                 )}
               >
-                {m === "treino" ? "Treino" : "Nutrição"}
+                {m === "treino" ? "Treino" : m === "nutri" ? "Nutrição" : "Amigos"}
               </button>
             ))}
           </div>
           <span />
         </div>
 
-        {mode === "treino" ? (
+        {mode === "amigos" ? (
+          <Amigos t={t} />
+        ) : mode === "treino" ? (
           <TreinoStats
             t={t}
             win={win}
@@ -160,7 +165,7 @@ function ProgressoView({ t }: { t: Training }) {
           <NutriStats t={t} win={win} controls={controls} range={range} />
         )}
 
-        {mode === "treino" ? (
+        {mode === "amigos" ? null : mode === "treino" ? (
           <>
             <Records t={t} />
             <BodyWeight t={t} />

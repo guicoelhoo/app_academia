@@ -403,3 +403,88 @@ describe("excluir conta", () => {
       ).toEqual([]);
   });
 });
+
+describe("amigos e ranking", () => {
+  const range = { p_from: "2030-01-01", p_to: "2030-01-31" };
+  const anon = () => createClient(url, publishable, { auth: { persistSession: false } });
+  const ranking = async (u: User) => (await u.db.rpc("friend_ranking", range)).data ?? [];
+  const share = (u: User, on: boolean) =>
+    u.db.from("profiles").update({ share_ranking: on }).eq("id", u.id);
+
+  beforeAll(async () => {
+    // Um programa só para estes testes, com dois dias concluídos para B e um para A.
+    for (const [u, days] of [
+      [A, ["2030-01-02"]],
+      [B, ["2030-01-03", "2030-01-05"]],
+    ] as const) {
+      const { data } = await admin
+        .from("programs")
+        .insert({ user_id: u.id, data: { teste: "ranking" }, is_active: false })
+        .select("id")
+        .single();
+      for (const [n, d] of days.entries())
+        await admin.from("workout_sessions").insert({
+          program_id: data!.id,
+          day_index: n,
+          user_id: u.id,
+          done_on: d,
+          updated_at: now(),
+        });
+    }
+  });
+
+  it("ninguém grava amizade direto na tabela", async () => {
+    const { error } = await A.db.from("friendships").insert({ requester: A.id, addressee: B.id });
+    expect(error).not.toBeNull();
+  });
+
+  it("pedido pelo @usuário", async () => {
+    const send = async (u: string) =>
+      (await A.db.rpc("send_friend_request", { p_username: u })).data;
+    expect(await send(`@rls_b_${tag}`)).toBe("sent");
+    expect(await send(`rls_b_${tag}`)).toBe("pending");
+    expect(await send(`rls_a_${tag}`)).toBe("self");
+    expect(await send(`ninguem_${tag}`)).toBe("not_found");
+    const kinds = async (u: User) =>
+      ((await u.db.rpc("my_friends")).data ?? []).map((f: { kind: string }) => f.kind);
+    expect(await kinds(A)).toEqual(["outgoing"]);
+    expect(await kinds(B)).toEqual(["incoming"]);
+  });
+
+  it("ranking só para quem participa, e só com amigos aceitos", async () => {
+    expect(await ranking(A)).toEqual([]);
+    await share(A, true);
+    await share(B, true);
+    // Pedido ainda pendente: A vê só a si mesmo.
+    expect((await ranking(A)).map((r: { username: string }) => r.username)).toEqual([
+      `rls_a_${tag}`,
+    ]);
+    expect(
+      (await B.db.rpc("respond_friend_request", { p_from: A.id, p_accept: true })).error,
+    ).toBeNull();
+    const rows = await ranking(A);
+    expect(rows.map((r: { days: number; is_me: boolean }) => [r.days, r.is_me])).toEqual([
+      [2, false],
+      [1, true],
+    ]);
+    // O treino de B continua fechado para A; só a contagem aparece.
+    expect((await A.db.from("workout_sessions").select("*").eq("user_id", B.id)).data).toEqual([]);
+  });
+
+  it("quem desliga o ranking some da lista dos amigos", async () => {
+    await share(B, false);
+    expect((await ranking(A)).map((r: { is_me: boolean }) => r.is_me)).toEqual([true]);
+    expect(await ranking(B)).toEqual([]);
+  });
+
+  it("sem login não chama as funções", async () => {
+    expect((await anon().rpc("friend_ranking", range)).error).not.toBeNull();
+    expect((await anon().rpc("send_friend_request", { p_username: "x" })).error).not.toBeNull();
+  });
+
+  it("desfazer a amizade apaga dos dois lados", async () => {
+    await B.db.rpc("remove_friend", { p_other: A.id });
+    expect((await A.db.rpc("my_friends")).data).toEqual([]);
+    expect((await A.db.from("friendships").select("*")).data).toEqual([]);
+  });
+});

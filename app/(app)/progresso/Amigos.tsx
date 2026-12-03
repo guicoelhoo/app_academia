@@ -1,0 +1,433 @@
+"use client";
+// Progresso → Amigos: ranking de dias treinados (semana, mês, geral), pedidos de amizade pelo
+// @usuário e a lista de amigos. Precisa de internet: os dados dos amigos não ficam no aparelho.
+// Tudo passa pelas funções do banco (friend_ranking, my_friends, send_friend_request…), que só
+// mostram a contagem de dias de amigos aceitos que também participam.
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "@/components/Toast";
+import { Icon } from "@/components/ui/Icon";
+import { Button, Card, SectionTitle, cx } from "@/components/ui/primitives";
+import { addDays, programDow } from "@/domain/dates";
+import { supabaseBrowser } from "@/lib/supabase/client";
+import type { Training } from "@/store/useTraining";
+
+type Friend = { user_id: string; name: string; username: string; kind: string };
+type Row = { user_id: string; name: string; username: string; days: number; is_me: boolean };
+type Scope = "semana" | "mes" | "geral";
+
+const SCOPES: { id: Scope; label: string }[] = [
+  { id: "semana", label: "Semana" },
+  { id: "mes", label: "Mês" },
+  { id: "geral", label: "Geral" },
+];
+
+const SENT: Record<string, (u: string) => string> = {
+  sent: (u) => `Pedido enviado para @${u}`,
+  accepted: () => "Vocês agora são amigos",
+  pending: (u) => `O pedido para @${u} já está esperando resposta`,
+  already: () => "Vocês já são amigos",
+  self: () => "Esse é o seu @",
+  not_found: (u) => `Ninguém com o @${u} no Brasa`,
+  limit: () => "Muitos pedidos esperando resposta. Espere alguns serem aceitos",
+};
+
+function rangeOf(scope: Scope, today: string) {
+  if (scope === "semana") return { p_from: addDays(today, -programDow(today)), p_to: today };
+  if (scope === "mes") return { p_from: `${today.slice(0, 8)}01`, p_to: today };
+  return { p_from: "2000-01-01", p_to: today };
+}
+
+const initials = (name: string) =>
+  name
+    .split(" ")
+    .filter(Boolean)
+    .map((x) => x[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+export function Amigos({ t }: { t: Training }) {
+  const db = supabaseBrowser();
+  const me = t.profile.id;
+  const [state, setState] = useState<"loading" | "offline" | "ready">("loading");
+  const [share, setShare] = useState(false);
+  const [friends, setFriends] = useState<Friend[]>([]);
+  const [scope, setScope] = useState<Scope>("semana");
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const [p, f] = await Promise.all([
+        db.from("profiles").select("share_ranking").eq("id", me).single(),
+        db.rpc("my_friends"),
+      ]);
+      if (p.error || f.error) throw p.error ?? f.error;
+      setShare(!!p.data.share_ranking);
+      setFriends(f.data ?? []);
+      setState("ready");
+    } catch {
+      setState("offline");
+    }
+  }, [db, me]);
+
+  useEffect(() => {
+    // Primeira carga ao abrir a aba (dados de fora do aparelho).
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- busca assíncrona, não derivação
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    if (state !== "ready" || !share) return;
+    let live = true;
+    db.rpc("friend_ranking", rangeOf(scope, t.today)).then(
+      ({ data, error }: { data: Row[] | null; error: unknown }) => {
+        if (live) setRows(error ? [] : (data ?? []));
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [db, state, share, scope, t.today, friends]);
+
+  async function setSharing(on: boolean) {
+    setBusy(true);
+    const { error } = await db.from("profiles").update({ share_ranking: on }).eq("id", me);
+    setBusy(false);
+    if (error) return toast("Não deu para salvar agora. Tente de novo");
+    setRows(null);
+    setShare(on);
+  }
+
+  async function act(run: () => PromiseLike<{ error: unknown }>, ok?: string) {
+    setBusy(true);
+    const { error } = await run();
+    setBusy(false);
+    if (error) return toast("Não deu agora. Confira a internet e tente de novo");
+    if (ok) toast(ok);
+    await load();
+  }
+
+  if (state === "loading")
+    return <div className="h-72 rounded-card bg-card" aria-busy="true" aria-label="Carregando" />;
+  if (state === "offline")
+    return (
+      <Card>
+        <h3 className="text-lg">Sem conexão</h3>
+        <p className="text-mute">
+          O ranking e os amigos precisam de internet. Seus treinos continuam salvos no aparelho.
+        </p>
+        <Button className="justify-self-start" onClick={() => void load()}>
+          Tentar de novo
+        </Button>
+      </Card>
+    );
+
+  const incoming = friends.filter((f) => f.kind === "incoming");
+  const outgoing = friends.filter((f) => f.kind === "outgoing");
+  const accepted = friends.filter((f) => f.kind === "friend");
+
+  return (
+    <div className="grid gap-6">
+      {incoming.length ? (
+        <section className="grid gap-2">
+          <SectionTitle title="Pedidos" aside={String(incoming.length)} size="md" />
+          {incoming.map((f) => (
+            <Person key={f.user_id} f={f}>
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={busy}
+                onClick={() =>
+                  act(
+                    () => db.rpc("respond_friend_request", { p_from: f.user_id, p_accept: true }),
+                    `Você e ${f.name.split(" ")[0]} agora são amigos`,
+                  )
+                }
+              >
+                Aceitar
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() =>
+                  act(() =>
+                    db.rpc("respond_friend_request", { p_from: f.user_id, p_accept: false }),
+                  )
+                }
+              >
+                Recusar
+              </Button>
+            </Person>
+          ))}
+        </section>
+      ) : null}
+
+      {share ? (
+        <Ranking
+          rows={rows}
+          scope={scope}
+          setScope={(s) => {
+            setRows(null);
+            setScope(s);
+          }}
+          hasFriends={accepted.length > 0}
+        />
+      ) : (
+        <Card>
+          <h3 className="text-xl">Ranking entre amigos</h3>
+          <p className="text-mute">
+            Compare quantos dias cada um treinou na semana, no mês e no total. Seus amigos veem só
+            essa contagem; treinos, cargas, peso e comida continuam só seus.
+          </p>
+          <Button
+            variant="primary"
+            className="justify-self-start"
+            disabled={busy}
+            onClick={() => setSharing(true)}
+          >
+            Participar do ranking
+          </Button>
+        </Card>
+      )}
+
+      <AddFriend
+        busy={busy}
+        onSend={async (raw) => {
+          const u = raw.trim().replace(/^@/, "").toLowerCase();
+          if (!u) return false;
+          setBusy(true);
+          const { data, error } = await db.rpc("send_friend_request", { p_username: u });
+          setBusy(false);
+          if (error) {
+            toast("Não deu agora. Confira a internet e tente de novo");
+            return false;
+          }
+          toast((SENT[data as string] ?? SENT.sent)(u));
+          await load();
+          return data === "sent" || data === "accepted";
+        }}
+      />
+
+      {accepted.length ? (
+        <section className="grid gap-2">
+          <SectionTitle title="Amigos" aside={String(accepted.length)} size="md" />
+          {accepted.map((f) => (
+            <Person key={f.user_id} f={f}>
+              <RemoveButton
+                label={`Desfazer amizade com ${f.name}`}
+                disabled={busy}
+                onConfirm={() => act(() => db.rpc("remove_friend", { p_other: f.user_id }))}
+              />
+            </Person>
+          ))}
+        </section>
+      ) : null}
+
+      {outgoing.length ? (
+        <section className="grid gap-2">
+          <SectionTitle title="Esperando resposta" size="md" />
+          {outgoing.map((f) => (
+            <Person key={f.user_id} f={f}>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => act(() => db.rpc("remove_friend", { p_other: f.user_id }))}
+              >
+                Cancelar
+              </Button>
+            </Person>
+          ))}
+        </section>
+      ) : null}
+
+      {share ? (
+        <button
+          onClick={() => setSharing(false)}
+          disabled={busy}
+          className="press justify-self-start py-2 text-sm font-semibold text-mute"
+        >
+          Sair do ranking
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function Ranking({
+  rows,
+  scope,
+  setScope,
+  hasFriends,
+}: {
+  rows: Row[] | null;
+  scope: Scope;
+  setScope: (s: Scope) => void;
+  hasFriends: boolean;
+}) {
+  const max = Math.max(1, ...(rows ?? []).map((r) => r.days));
+  // Empate divide a posição (duas pessoas com 4 dias ficam ambas em 1º). A lista vem ordenada.
+  const ranked = (rows ?? []).map((r, _, all) => ({
+    ...r,
+    pos: all.findIndex((x) => x.days === r.days) + 1,
+  }));
+  return (
+    <section className="grid gap-3">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-[28px]">Dias treinados</h2>
+      </div>
+      <div
+        className="grid grid-cols-3 rounded-full border border-line-2 bg-tint/8 p-1"
+        role="group"
+        aria-label="Período do ranking"
+      >
+        {SCOPES.map((s) => (
+          <button
+            key={s.id}
+            aria-pressed={scope === s.id}
+            onClick={() => setScope(s.id)}
+            className={cx(
+              "press min-h-10 rounded-full text-[15px] font-bold",
+              scope === s.id ? "bg-tint/12 text-ink" : "text-ink-2",
+            )}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+      {rows == null ? (
+        <div className="h-40 rounded-card bg-card" aria-busy="true" aria-label="Carregando" />
+      ) : (
+        <ol className="grid">
+          {ranked.map(({ pos, ...r }) => {
+            return (
+              <li
+                key={r.user_id}
+                className={cx(
+                  "grid grid-cols-[28px_40px_1fr] items-center gap-3 border-b border-line py-3",
+                )}
+                aria-label={`${pos}º, ${r.is_me ? "você" : r.name}: ${r.days} ${r.days === 1 ? "dia" : "dias"}`}
+              >
+                <span
+                  className={cx(
+                    "display text-[26px]",
+                    pos === 1 && r.days ? "text-acc" : "text-mute",
+                  )}
+                >
+                  {pos}
+                </span>
+                <span
+                  className={cx(
+                    "grid size-10 place-items-center rounded-full text-sm font-bold",
+                    r.is_me ? "bg-acc text-white" : "bg-card-3 text-ink-2",
+                  )}
+                >
+                  {initials(r.name)}
+                </span>
+                <span className="grid gap-1.5">
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 truncate">
+                      <b className="font-semibold">{r.is_me ? "Você" : r.name.split(" ")[0]}</b>{" "}
+                      <small className="text-[13px] text-mute">@{r.username}</small>
+                    </span>
+                    <span className="text-sm whitespace-nowrap tabular-nums">
+                      <b className="font-semibold">{r.days}</b>{" "}
+                      <span className="text-mute">{r.days === 1 ? "dia" : "dias"}</span>
+                    </span>
+                  </span>
+                  <span className="h-1 overflow-hidden rounded-full bg-card-3">
+                    <i
+                      className={cx("block h-full rounded-full", r.is_me ? "bg-acc" : "bg-ink-2")}
+                      style={{ width: `${(r.days / max) * 100}%` }}
+                    />
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      {rows && !hasFriends ? (
+        <p className="text-sm text-mute">
+          Adicione amigos pelo @ para comparar. Só aparece quem também participa do ranking.
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function AddFriend({ busy, onSend }: { busy: boolean; onSend: (u: string) => Promise<boolean> }) {
+  const [u, setU] = useState("");
+  return (
+    <form
+      className="grid gap-2"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (await onSend(u)) setU("");
+      }}
+    >
+      <SectionTitle title="Adicionar amigo" size="md" />
+      <div className="grid grid-cols-[1fr_auto] gap-2">
+        <label className="flex h-12 items-center gap-1 rounded-[14px] border border-line-2 bg-card px-3.5 focus-within:border-acc">
+          <span className="text-mute">@</span>
+          <input
+            value={u}
+            onChange={(e) => setU(e.target.value.replace(/\s/g, "").slice(0, 31))}
+            placeholder="usuario"
+            aria-label="@usuário do amigo"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            className="w-full bg-transparent text-base outline-none placeholder:text-dim focus-visible:outline-none"
+          />
+        </label>
+        <Button type="submit" disabled={busy || !u.trim()}>
+          Enviar pedido
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function Person({ f, children }: { f: Friend; children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-[40px_1fr_auto] items-center gap-3 rounded-2xl border border-line bg-card px-3 py-2.5">
+      <span className="grid size-10 place-items-center rounded-full bg-card-3 text-sm font-bold text-ink-2">
+        {initials(f.name)}
+      </span>
+      <span className="grid min-w-0 leading-tight">
+        <b className="truncate font-semibold">{f.name}</b>
+        <small className="truncate text-[13px] text-mute">@{f.username}</small>
+      </span>
+      <span className="flex items-center gap-1">{children}</span>
+    </div>
+  );
+}
+
+/** Remover em dois toques: o primeiro pede confirmação. */
+function RemoveButton({
+  label,
+  disabled,
+  onConfirm,
+}: {
+  label: string;
+  disabled: boolean;
+  onConfirm: () => void;
+}) {
+  const [armed, setArmed] = useState(false);
+  return armed ? (
+    <Button size="sm" variant="danger" disabled={disabled} onClick={onConfirm} aria-label={label}>
+      Desfazer
+    </Button>
+  ) : (
+    <button
+      onClick={() => setArmed(true)}
+      aria-label={`Opções de ${label.replace("Desfazer amizade com ", "")}`}
+      className="press grid size-11 place-items-center rounded-full text-mute"
+    >
+      <Icon name="more" size={20} />
+    </button>
+  );
+}
