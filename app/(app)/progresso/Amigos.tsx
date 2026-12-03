@@ -11,7 +11,8 @@ import { addDays, programDow } from "@/domain/dates";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Training } from "@/store/useTraining";
 
-type Friend = { user_id: string; name: string; username: string; kind: string };
+/** name vem vazio em pedido enviado e ainda não aceito (o banco não revela o nome antes). */
+type Friend = { user_id: string; name: string | null; username: string; kind: string };
 type Row = { user_id: string; name: string; username: string; days: number; is_me: boolean };
 type Scope = "semana" | "mes" | "geral";
 
@@ -37,8 +38,8 @@ function rangeOf(scope: Scope, today: string) {
   return { p_from: "2000-01-01", p_to: today };
 }
 
-const initials = (name: string) =>
-  name
+const initials = (name: string | null) =>
+  (name ?? "")
     .split(" ")
     .filter(Boolean)
     .map((x) => x[0])
@@ -49,7 +50,7 @@ const initials = (name: string) =>
 export function Amigos({ t }: { t: Training }) {
   const db = supabaseBrowser();
   const me = t.profile.id;
-  const [state, setState] = useState<"loading" | "offline" | "ready">("loading");
+  const [state, setState] = useState<"loading" | "offline" | "error" | "ready">("loading");
   const [share, setShare] = useState(false);
   const [friends, setFriends] = useState<Friend[]>([]);
   const [scope, setScope] = useState<Scope>("semana");
@@ -67,7 +68,7 @@ export function Amigos({ t }: { t: Training }) {
       setFriends(f.data ?? []);
       setState("ready");
     } catch {
-      setState("offline");
+      setState(navigator.onLine ? "error" : "offline");
     }
   }, [db, me]);
 
@@ -110,12 +111,16 @@ export function Amigos({ t }: { t: Training }) {
 
   if (state === "loading")
     return <div className="h-72 rounded-card bg-card" aria-busy="true" aria-label="Carregando" />;
-  if (state === "offline")
+  if (state === "offline" || state === "error")
     return (
       <Card>
-        <h3 className="text-lg">Sem conexão</h3>
+        <h3 className="text-lg">
+          {state === "offline" ? "Sem conexão" : "Não deu para carregar agora"}
+        </h3>
         <p className="text-mute">
-          O ranking e os amigos precisam de internet. Seus treinos continuam salvos no aparelho.
+          {state === "offline"
+            ? "O ranking e os amigos precisam de internet. Seus treinos continuam salvos no aparelho."
+            : "Tente de novo em instantes. Seus treinos continuam salvos no aparelho."}
         </p>
         <Button className="justify-self-start" onClick={() => void load()}>
           Tentar de novo
@@ -141,7 +146,7 @@ export function Amigos({ t }: { t: Training }) {
                 onClick={() =>
                   act(
                     () => db.rpc("respond_friend_request", { p_from: f.user_id, p_accept: true }),
-                    `Você e ${f.name.split(" ")[0]} agora são amigos`,
+                    `Você e ${(f.name ?? f.username).split(" ")[0]} agora são amigos`,
                   )
                 }
               >
@@ -216,7 +221,7 @@ export function Amigos({ t }: { t: Training }) {
           {accepted.map((f) => (
             <Person key={f.user_id} f={f}>
               <RemoveButton
-                label={`Desfazer amizade com ${f.name}`}
+                label={`Desfazer amizade com ${f.name ?? "@" + f.username}`}
                 disabled={busy}
                 onConfirm={() => act(() => db.rpc("remove_friend", { p_other: f.user_id }))}
               />
@@ -395,12 +400,16 @@ function Person({ f, children }: { f: Friend; children: React.ReactNode }) {
   return (
     <div className="grid grid-cols-[40px_1fr_auto] items-center gap-3 rounded-2xl border border-line bg-card px-3 py-2.5">
       <span className="grid size-10 place-items-center rounded-full bg-card-3 text-sm font-bold text-ink-2">
-        {initials(f.name)}
+        {f.name ? initials(f.name) : "@"}
       </span>
-      <span className="grid min-w-0 leading-tight">
-        <b className="truncate font-semibold">{f.name}</b>
-        <small className="truncate text-[13px] text-mute">@{f.username}</small>
-      </span>
+      {f.name ? (
+        <span className="grid min-w-0 leading-tight">
+          <b className="truncate font-semibold">{f.name}</b>
+          <small className="truncate text-[13px] text-mute">@{f.username}</small>
+        </span>
+      ) : (
+        <b className="truncate font-semibold">@{f.username}</b>
+      )}
       <span className="flex items-center gap-1">{children}</span>
     </div>
   );

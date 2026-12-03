@@ -105,11 +105,14 @@ begin
 end $$;
 
 -- Amigos e pedidos, com nome e @ (o perfil dos outros não é legível pela RLS).
--- kind: friend | incoming | outgoing
+-- kind: friend | incoming | outgoing. Em pedido enviado e ainda não aceito o nome vem vazio:
+-- digitar o @ de alguém não revela o nome da pessoa antes dela aceitar.
 create or replace function public.my_friends()
 returns table (user_id uuid, name text, username text, kind text, since timestamptz)
 language sql stable security definer set search_path = '' as $$
-  select p.id, p.name, p.username,
+  select p.id,
+    case when f.status = 'accepted' or f.addressee = auth.uid() then p.name end,
+    p.username,
     case
       when f.status = 'accepted' then 'friend'
       when f.addressee = auth.uid() then 'incoming'

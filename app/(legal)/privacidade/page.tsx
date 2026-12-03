@@ -32,7 +32,15 @@ export default function Privacidade() {
       <h2>Quem vê</h2>
       <p>
         Só você. Cada conta enxerga apenas os próprios dados, regra aplicada no próprio banco de
-        dados. Se no futuro houver ranking entre amigos, aparecer nele será opcional.
+        dados.
+      </p>
+      <p>
+        <b>Ranking entre amigos</b> (opcional, desligado no começo): quando você participa, os
+        amigos que você aceitou e que também participam veem seu nome, seu @usuário e quantos dias
+        você treinou. Cargas, peso, composição corporal e comida nunca são mostrados. Quem você
+        adiciona pelo @ vê seu nome no pedido; você só vê o nome da pessoa depois que ela aceita.
+        Sair do ranking para de mostrar sua contagem na hora, e desfazer uma amizade vale para os
+        dois lados.
       </p>
 
       <h2>Onde ficam</h2>

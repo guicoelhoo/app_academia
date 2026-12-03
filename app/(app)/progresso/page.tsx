@@ -118,7 +118,7 @@ function ProgressoView({ t }: { t: Training }) {
   return (
     <>
       <div className="relative z-[1] grid gap-5">
-        <div className="grid grid-cols-[52px_1fr_52px] items-center pt-[calc(var(--safe-t)+8px)]">
+        <div className="grid grid-cols-[52px_1fr] items-center gap-3 pt-[calc(var(--safe-t)+8px)]">
           <button
             className="press grid size-[52px] place-items-center rounded-full border border-line-2 bg-tint/8"
             onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
@@ -127,7 +127,7 @@ function ProgressoView({ t }: { t: Training }) {
             <Icon name="back" />
           </button>
           <div
-            className="mx-2 grid grid-cols-3 rounded-full border border-line-2 bg-tint/8 p-1"
+            className="grid grid-cols-3 rounded-full border border-line-2 bg-tint/8 p-1"
             role="group"
             aria-label="Tipo de estatística"
           >
@@ -145,7 +145,6 @@ function ProgressoView({ t }: { t: Training }) {
               </button>
             ))}
           </div>
-          <span />
         </div>
 
         {mode === "amigos" ? (

@@ -448,6 +448,9 @@ describe("amigos e ranking", () => {
     const kinds = async (u: User) =>
       ((await u.db.rpc("my_friends")).data ?? []).map((f: { kind: string }) => f.kind);
     expect(await kinds(A)).toEqual(["outgoing"]);
+    // Quem pediu não vê o nome de quem ainda não aceitou; quem recebe vê o nome de quem pediu.
+    expect((await A.db.rpc("my_friends")).data?.[0].name).toBeNull();
+    expect((await B.db.rpc("my_friends")).data?.[0].name).toEqual(expect.any(String));
     expect(await kinds(B)).toEqual(["incoming"]);
   });
 
