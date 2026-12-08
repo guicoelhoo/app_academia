@@ -2,7 +2,7 @@
 // Composição corporal (bioimpedância): última medição, evolução mês a mês, gordura e músculo por
 // região com a diferença esquerda × direita, todos os valores e o histórico.
 import { useRouter } from "next/navigation";
-import { Fragment, useState, type FormEvent } from "react";
+import { Fragment, useRef, useState, type FormEvent } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { GhostWave, LineChart } from "@/components/charts";
 import { SegmentFigure } from "@/components/SegmentFigure";
@@ -22,6 +22,7 @@ import {
 } from "@/domain/bodyScan";
 import { diffDays } from "@/domain/dates";
 import { fmt, fmtLong, nf, parseNumber } from "@/domain/format";
+import { ReportImageError, readUniqueHealthReport } from "@/lib/ocr/uniqueHealth";
 import { useTraining, type Training } from "@/store/useTraining";
 
 export default function Corpo() {
@@ -345,6 +346,8 @@ function History({ scans, onOpen }: { scans: BodyScan[]; onOpen: (s: BodyScan) =
 // ---------------------------------------------------------------- formulário
 const inputCls =
   "h-[48px] w-full rounded-[12px] border border-line-2 bg-card px-3 text-base text-ink tabular-nums outline-none focus:border-acc";
+/** Campo que a leitura da imagem pediu para conferir. */
+const reviewCls = "border-warn bg-warn-soft";
 
 type FormState = Record<string, string>;
 const MAIN: ScanMetric[] = ["weight", "fat", "fatPct", "muscle"];
@@ -362,7 +365,11 @@ const MORE: ScanMetric[] = [
 function toForm(s: BodyScan | null): FormState {
   const f: FormState = { date: s?.date ?? "" };
   if (!s) return f;
-  for (const m of METRICS) if (s[m.key] != null) f[m.key] = nf(Number(s[m.key]), m.digits);
+  // Como foi medido (81,05 continua 81,05) e sem separador de milhar: "1.650" voltaria como
+  // 1,65 ao salvar, porque o ponto é lido como decimal.
+  for (const m of METRICS)
+    if (s[m.key] != null)
+      f[m.key] = String(Math.round(Number(s[m.key]) * 100) / 100).replace(".", ",");
   for (const tissue of ["fat", "muscle"] as const)
     for (const r of REGIONS) {
       const v = s.segments?.[tissue]?.[r];
@@ -387,7 +394,40 @@ function ScanForm({
     date: initial?.date ?? t.today,
   }));
   const [err, setErr] = useState("");
-  const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }));
+  // Leitura da imagem do relatório: progresso (0–1) e campos para conferir.
+  const [reading, setReading] = useState<number | null>(null);
+  const [review, setReview] = useState<Set<string>>(new Set());
+  const [readNote, setReadNote] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const set = (k: string, v: string) => {
+    setF((x) => ({ ...x, [k]: v }));
+    if (review.has(k)) setReview((r) => new Set([...r].filter((x) => x !== k)));
+  };
+
+  async function importImage(file: File) {
+    setErr("");
+    setReadNote("");
+    setReading(0);
+    try {
+      const r = await readUniqueHealthReport(file, t.today, setReading);
+      setF({ ...toForm({ weight: 0, ...r.scan, date: "" } as BodyScan), date: r.date ?? t.today });
+      if (r.scan.weight == null) setF((x) => ({ ...x, weight: "" }));
+      setReview(new Set(r.review));
+      setReadNote(
+        r.review.length
+          ? `Leitura pronta. Confira ${r.review.length === 1 ? "o campo marcado" : `os ${r.review.length} campos marcados`} antes de salvar.`
+          : "Leitura pronta. Confira os números antes de salvar.",
+      );
+    } catch (e) {
+      setErr(
+        e instanceof ReportImageError
+          ? e.message
+          : "Não deu para ler a imagem agora. Confira a internet (na primeira vez o leitor é baixado) ou preencha à mão.",
+      );
+    } finally {
+      setReading(null);
+    }
+  }
   const hint = (k: string) => {
     const p = toForm(prev ?? null)[k];
     return p ? `antes ${p}` : "";
@@ -399,7 +439,7 @@ function ScanForm({
         {unit ? <span className="text-mute"> ({unit})</span> : null}
       </span>
       <input
-        className={inputCls}
+        className={cx(inputCls, review.has(k) && reviewCls)}
         inputMode="decimal"
         value={f[k] ?? ""}
         placeholder={initial ? "" : hint(k)}
@@ -441,11 +481,44 @@ function ScanForm({
 
   return (
     <form className="grid gap-4" onSubmit={save}>
+      {!initial ? (
+        <div className="grid gap-2">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void importImage(file);
+            }}
+          />
+          <Button block disabled={reading != null} onClick={() => fileRef.current?.click()}>
+            <Icon name="cam" size={20} />
+            {reading != null
+              ? `Lendo o relatório… ${Math.round(reading * 100)}%`
+              : "Importar imagem do Unique Health"}
+          </Button>
+          {reading != null ? (
+            <span className="h-1 overflow-hidden rounded-full bg-card-3" aria-hidden="true">
+              <i
+                className="block h-full rounded-full bg-acc transition-[width]"
+                style={{ width: `${reading * 100}%` }}
+              />
+            </span>
+          ) : null}
+          <p className="text-[13px] text-mute" role="status">
+            {readNote ||
+              "Use o relatório completo exportado pelo app (“Human body composition analysis report”). A imagem é lida no próprio celular."}
+          </p>
+        </div>
+      ) : null}
       <label className="grid gap-1 text-[13px] font-semibold text-ink-2">
         Data da medição
         <input
           type="date"
-          className={inputCls}
+          className={cx(inputCls, review.has("date") && reviewCls)}
           value={f.date}
           max={t.today}
           onChange={(e) => set("date", e.target.value)}
@@ -467,7 +540,7 @@ function ScanForm({
             {(["muscle", "fat"] as const).map((tissue) => (
               <input
                 key={tissue}
-                className={inputCls + " text-center"}
+                className={cx(inputCls, "text-center", review.has(`${tissue}.${r}`) && reviewCls)}
                 inputMode="decimal"
                 aria-label={`${tissue === "muscle" ? "Músculo" : "Gordura"}: ${REGION_NAME[r]}`}
                 value={f[`${tissue}.${r}`] ?? ""}
@@ -480,7 +553,7 @@ function ScanForm({
           </Fragment>
         ))}
       </fieldset>
-      <details className="group">
+      <details className="group" open={MORE.some((k) => review.has(k)) || undefined}>
         <summary className="flex cursor-pointer list-none items-center justify-between py-1 text-sm font-bold">
           Mais valores
           <Icon

@@ -7,3 +7,4 @@ PROMPT-CLAUDE-CODE-WEB.md
 AGENTS.md
 supabase/config.jsonc
 supabase/.temp/
+public/ocr/

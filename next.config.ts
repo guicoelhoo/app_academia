@@ -12,9 +12,10 @@ const supabase = (() => {
 
 // CSP sem nonce: as páginas são estáticas (nonce exigiria renderizar tudo a cada pedido).
 // 'unsafe-inline' em script é o que o Next pede nesse modo; 'unsafe-eval' só no dev.
+// 'wasm-unsafe-eval' libera só WebAssembly (o OCR da bioimpedância, em /ocr), não eval de JS.
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' blob: data: ${supabase}`,
   "font-src 'self'",

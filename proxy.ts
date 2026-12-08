@@ -56,6 +56,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     // Fora: arquivos estáticos, ícones, manifest, imagem OG e o cron.
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|opengraph-image|manifest.webmanifest|sw.js|brand/|api/keepalive|.*\\.(?:png|svg|jpg|jpeg|webp|ico|woff2?)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|apple-icon.png|opengraph-image|manifest.webmanifest|sw.js|brand/|ocr/|api/keepalive|.*\\.(?:png|svg|jpg|jpeg|webp|ico|woff2?)$).*)",
   ],
 };

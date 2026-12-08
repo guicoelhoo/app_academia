@@ -57,3 +57,6 @@ next-env.d.ts
 /PROMPT-CLAUDE-CODE-WEB.md
 /tests/e2e/*.png
 *.stackdump
+
+# arquivos do OCR copiados de node_modules (scripts/copy-ocr.mjs)
+/public/ocr/
