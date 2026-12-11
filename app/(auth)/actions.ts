@@ -63,7 +63,9 @@ async function origin() {
 
 export async function requestPasswordReset(_: FormState, form: FormData): Promise<FormState> {
   const done = {
-    ok: "Se esse usuário existir, mandamos um link para o e-mail dele. Confira também o spam.",
+    // O envio tem limite por hora e o Supabase recusa em silêncio aqui: o aviso vale para todos,
+    // sem revelar se a conta existe.
+    ok: "Se esse usuário existir, mandamos um link para o e-mail dele. Confira também o spam e use sempre o e-mail mais recente. Não chegou em alguns minutos? Espere 1 hora e peça de novo.",
   };
   const email = await resolveEmail(String(form.get("login") ?? ""));
   if (!email) return done; // mesma resposta: não revela se a conta existe
@@ -74,6 +76,19 @@ export async function requestPasswordReset(_: FormState, form: FormData): Promis
   return done;
 }
 
+/** Gasta o link do e-mail (só aqui, com o toque da pessoa) e abre a sessão. */
+export async function confirmLink(_: FormState, form: FormData): Promise<FormState> {
+  const token_hash = String(form.get("token_hash") ?? "");
+  const recovery = form.get("type") === "recovery";
+  const supabase = await supabaseServer();
+  const { error } = await supabase.auth.verifyOtp({
+    token_hash,
+    type: recovery ? "recovery" : "email",
+  });
+  if (error) return { error: "link" };
+  redirect(recovery ? "/redefinir-senha" : "/");
+}
+
 export async function updatePassword(_: FormState, form: FormData): Promise<FormState> {
   const password = String(form.get("password") ?? "");
   const confirm = String(form.get("confirm") ?? "");
@@ -81,6 +96,8 @@ export async function updatePassword(_: FormState, form: FormData): Promise<Form
   if (password !== confirm) return { error: "As duas senhas não são iguais." };
   const supabase = await supabaseServer();
   const { error } = await supabase.auth.updateUser({ password });
+  if (error?.code === "same_password")
+    return { error: "Essa já é a sua senha atual. Escolha outra ou entre com ela." };
   if (error) return { error: "Não deu para trocar a senha. Peça um link novo e tente de novo." };
   redirect("/");
 }

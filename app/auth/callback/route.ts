@@ -1,4 +1,5 @@
-// Link do e-mail (recuperar senha): troca o código por uma sessão e segue para `next`.
+// Volta do Google e dos links de e-mail antigos (os novos usam /auth/confirm): troca o código por
+// uma sessão e segue para `next`. O código só serve no navegador que fez o pedido.
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -13,5 +14,6 @@ export async function GET(request: NextRequest) {
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) return NextResponse.redirect(`${origin}${next}`);
   }
-  return NextResponse.redirect(`${origin}/login?erro=link`);
+  const type = next === "/redefinir-senha" ? "&type=recovery" : "";
+  return NextResponse.redirect(`${origin}/auth/confirm?erro=${code ? "navegador" : "link"}${type}`);
 }
