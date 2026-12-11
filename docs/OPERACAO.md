@@ -72,6 +72,9 @@ Para abrir em produção (ao fim da fase 11):
 2. Painel do Supabase → **Authentication → Emails → Templates**: em **Confirm signup** e **Reset
    password**, copie assunto e HTML de `supabase/templates/confirmacao.html` e `recuperar-senha.html`
    (assuntos no `supabase/config.jsonc`).
+   **Ao mudar esses arquivos, cole de novo no painel:** o deploy não atualiza os e-mails. Os links vão
+   para `/auth/confirm`, que funciona em qualquer navegador e só gasta o link no toque em Continuar
+   (o link padrão do Supabase só abre no navegador que fez o pedido).
 3. **Authentication → Sign In / Providers → Email**: ligue **Confirm email**.
 4. **Authentication → Sign In / Providers**: ligue **Allow new users to sign up**.
 5. **URL Configuration**: o Site URL e o redirect `https://<site>/auth/callback` já estão cadastrados.
