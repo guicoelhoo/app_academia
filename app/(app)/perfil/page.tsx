@@ -155,6 +155,12 @@ function PerfilView({ t }: { t: Training }) {
             ))}
           </ul>
         ) : null}
+        <Link
+          href="/proximo-bloco"
+          className="press inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-line-2 bg-card-2 font-bold"
+        >
+          <Icon name="repeat" size={20} /> Próximo bloco
+        </Link>
       </Card>
 
       <BottomSheet open={sheet === "edit"} onClose={close} title="Editar perfil">

@@ -18,6 +18,7 @@ import { bestPr, doneList, durationMin, sessionVolume } from "@/domain/training"
 import { mealsDayOf } from "@/store/logs";
 import { useTraining, type Training } from "@/store/useTraining";
 import { Amigos } from "./Amigos";
+import { BlocosAnteriores } from "./BlocosAnteriores";
 
 const LEN = { "7D": 7, "30D": 30, "90D": 90, "1A": 365 } as const;
 type Period = keyof typeof LEN;
@@ -170,6 +171,7 @@ function ProgressoView({ t }: { t: Training }) {
             <BodyWeight t={t} />
             <Wins t={t} />
             <Checkins t={t} />
+            <BlocosAnteriores />
           </>
         ) : (
           <BodyWeight t={t} />

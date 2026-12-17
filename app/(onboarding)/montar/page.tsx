@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { BuilderPage } from "./Builder";
 
 export const metadata: Metadata = { title: "Montar treino" };
@@ -6,5 +7,9 @@ export const metadata: Metadata = { title: "Montar treino" };
 export const instant = false;
 
 export default function Montar() {
-  return <BuilderPage />;
+  return (
+    <Suspense>
+      <BuilderPage />
+    </Suspense>
+  );
 }

@@ -324,7 +324,14 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
             name={sheetSub?.name ?? sheet.e.name}
             barbell={(sheetSub ?? sheet.e).ico === "barbell"}
             dumbbell={(sheetSub ?? sheet.e).ico === "dumbbell"}
-            initial={plannedLoad(sheet.e, s, logs.sessions, i, tr)}
+            initial={plannedLoad(
+              sheet.e,
+              s,
+              logs.sessions,
+              i,
+              tr,
+              program.startLoads?.[sheet.e.id],
+            )}
           />
         ) : sheet ? (
           <SubstituteSheet
@@ -365,6 +372,7 @@ function plannedLoad(
   sessions: Training["logs"]["sessions"],
   i: number,
   tr: ReturnType<typeof trend>,
+  startLoad: number | undefined,
 ) {
   const sub = substituteOf(s, e.id);
   const typed = setKeys(e)
@@ -372,7 +380,9 @@ function plannedLoad(
     .filter((v): v is number => !!v);
   if (typed.length) return Math.max(...typed);
   return suggestedWeight(
-    sub ? lastSubstituteWeight(sessions, sub.key, i) : lastWeight(sessions, e.id, i),
+    sub
+      ? lastSubstituteWeight(sessions, sub.key, i)
+      : (lastWeight(sessions, e.id, i) ?? startLoad ?? null),
     tr,
   );
 }
@@ -437,7 +447,9 @@ function ExerciseCard({
   const last = sub
     ? lastSubstituteWeight(t.logs.sessions, sub.key, i)
     : lastWeight(t.logs.sessions, e.id, i);
-  const sug = suggestedWeight(last, tr);
+  // Primeira vez no bloco: parte do que foi levantado no bloco anterior.
+  const from = !sub && last == null ? (t.program.startLoads?.[e.id] ?? null) : null;
+  const sug = suggestedWeight(last ?? from, tr);
   const allDone = keys.every((k) => s.checked[k]);
   const name = sub?.name ?? e.name;
   const shortName = name.split(" (")[0];
@@ -477,7 +489,9 @@ function ExerciseCard({
           <Chip>
             {last
               ? `Anterior ${nf(last, 1)} kg${sug != null && sug !== last ? ` · sugerida ${nf(sug, 1)}` : ""}`
-              : "Primeira vez: escolha pelo RPE"}
+              : from
+                ? `Do bloco anterior: comece com ${nf(from, 1)} kg`
+                : "Primeira vez: escolha pelo RPE"}
           </Chip>
         ) : null}
       </div>

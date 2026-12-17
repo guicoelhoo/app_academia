@@ -79,6 +79,8 @@ export function buildSchedule(opts: {
     cursor = addDays(today, 1);
   }
 
+  // Sem principais por fazer, o bloco acabou: um Extra que sobrou (bônus) não o segura.
+  if (!queue.some((i) => isMain(program, i))) queue = [];
   for (const i of queue) {
     const original = dateOfIndex(start, i);
     let d = original > cursor ? original : cursor;

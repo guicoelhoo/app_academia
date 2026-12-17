@@ -129,9 +129,20 @@ export function CheckRow({
 }
 
 /** Bloco recolhível (details/summary) com a seta que gira ao abrir. */
-export function Fold({ title, children }: { title: string; children: ReactNode }) {
+export function Fold({
+  title,
+  children,
+  onOpen,
+}: {
+  title: string;
+  children: ReactNode;
+  onOpen?: () => void;
+}) {
   return (
-    <details className="group rounded-card border border-line bg-card p-5">
+    <details
+      className="group rounded-card border border-line bg-card p-5"
+      onToggle={onOpen ? (e) => e.currentTarget.open && onOpen() : undefined}
+    >
       <summary className="flex cursor-pointer list-none items-center justify-between text-[17px] font-extrabold">
         {title}
         <Icon

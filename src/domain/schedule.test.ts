@@ -99,6 +99,9 @@ describe("agenda em fila", () => {
         .map((i) => [i, i + 2]),
     );
     expect(at(31, did(all))).toMatchObject({ finished: true, today: null, end: d(29) });
+    // Terminou antes da hora: o Extra que sobrou, com data futura, não segura o bloco.
+    const early = Object.fromEntries(Object.keys(all).map((i, n) => [i, n]));
+    expect(at(17, did(early))).toMatchObject({ finished: true, pending: [] });
   });
 });
 
