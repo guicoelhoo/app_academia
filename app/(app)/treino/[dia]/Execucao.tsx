@@ -17,6 +17,7 @@ import {
   BLOCK_DAYS,
   codeAt,
   exerciseList,
+  repsNumber,
   restSeconds,
   setKeys,
   weekOf,
@@ -24,21 +25,21 @@ import {
 } from "@/domain/program/calendar";
 import {
   durationMin,
-  lastWeight,
+  loadHint,
+  prRepsFor,
   prUpdateFor,
   progressOf,
-  suggestedWeight,
   trend,
 } from "@/domain/training";
 import { swapOptions } from "@/domain/schedule";
 import {
   alternativesFor,
-  lastSubstituteWeight,
   loadKey,
   repsFor,
   substituteOf,
   withSubstitute,
 } from "@/domain/substitutes";
+import { isTimed, repsKey } from "@/domain/reps";
 import type { SessionLog } from "@/domain/types";
 import { useTraining, type Training } from "@/store/useTraining";
 import { unlockSound } from "@/lib/beep";
@@ -120,15 +121,23 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
     logs.updateSession(i, { weights: { ...s.weights, [key]: value } });
   }
 
-  function checkPr(exId: string, value: string) {
-    const up = prUpdateFor(program, logs.prs, c, exId, value, today, i);
+  function checkPr(e: PlannedExercise, value: string) {
+    const up = prUpdateFor(program, logs.prs, c, e.id, value, today, i);
     if (!up) return;
+    // As repetições podem ter sido anotadas antes da carga.
+    up.record = prRepsFor({ [up.key]: up.record }, s, e, today)?.record ?? up.record;
     logs.setPr(up.key, up.record);
     setParty({
       id: clock(),
       title: "Novo recorde",
       text: `${program.prs.find((p) => p.key === up.key)?.name}: ${kg(up.record.w)}`,
     });
+  }
+
+  /** Ao anotar as repetições: se a carga virou recorde hoje, o recorde guarda quantas foram. */
+  function checkPrReps(e: PlannedExercise) {
+    const up = prRepsFor(logs.prs, s, e, today);
+    if (up) logs.setPr(up.key, up.record);
   }
 
   const openSheet = (kind: "load" | "swap", e: PlannedExercise) => setSheet({ kind, e });
@@ -269,11 +278,17 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
             ))}
           </Block>
           <Block title="Principais">
+            {editable ? (
+              <p className="text-sm text-mute">
+                Fez as repetições da ficha? Deixe o campo em branco. Anote só quando fizer mais ou
+                menos.
+              </p>
+            ) : null}
             {main.map((e) => (
               <ExerciseCard
                 key={e.id}
                 e={e}
-                {...{ t, i, s, editable, tr, toggle, setWeight, checkPr, openSheet }}
+                {...{ t, i, s, editable, tr, toggle, setWeight, checkPr, checkPrReps, openSheet }}
               />
             ))}
           </Block>
@@ -282,7 +297,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
               <ExerciseCard
                 key={e.id}
                 e={e}
-                {...{ t, i, s, editable, tr, toggle, setWeight, checkPr, openSheet }}
+                {...{ t, i, s, editable, tr, toggle, setWeight, checkPr, checkPrReps, openSheet }}
               />
             ))}
           </Block>
@@ -335,14 +350,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
             name={sheetSub?.name ?? sheet.e.name}
             barbell={(sheetSub ?? sheet.e).ico === "barbell"}
             dumbbell={(sheetSub ?? sheet.e).ico === "dumbbell"}
-            initial={plannedLoad(
-              sheet.e,
-              s,
-              logs.sessions,
-              i,
-              tr,
-              program.startLoads?.[sheet.e.id],
-            )}
+            initial={plannedLoad(program, sheet.e, s, logs.sessions, i, tr)}
           />
         ) : sheet ? (
           <SubstituteSheet
@@ -395,24 +403,18 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
 
 /** Carga de hoje no exercício: a digitada, a sugerida ou a última; null se nunca fez. */
 function plannedLoad(
+  program: Training["program"],
   e: PlannedExercise,
   s: SessionLog,
   sessions: Training["logs"]["sessions"],
   i: number,
   tr: ReturnType<typeof trend>,
-  startLoad: number | undefined,
 ) {
-  const sub = substituteOf(s, e.id);
   const typed = setKeys(e)
     .map((k) => parseNumber(s.weights[loadKey(s, e.id, k)]))
     .filter((v): v is number => !!v);
   if (typed.length) return Math.max(...typed);
-  return suggestedWeight(
-    sub
-      ? lastSubstituteWeight(sessions, sub.key, i)
-      : (lastWeight(sessions, e.id, i) ?? startLoad ?? null),
-    tr,
-  );
+  return loadHint(program, sessions, s, e, i, tr).suggested;
 }
 
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
@@ -456,6 +458,7 @@ function ExerciseCard({
   toggle,
   setWeight,
   checkPr,
+  checkPrReps,
   openSheet,
 }: {
   e: PlannedExercise;
@@ -466,18 +469,20 @@ function ExerciseCard({
   tr: ReturnType<typeof trend>;
   toggle: (key: string, label?: string, sec?: number) => void;
   setWeight: (key: string, value: string) => void;
-  checkPr: (exId: string, value: string) => void;
+  checkPr: (e: PlannedExercise, value: string) => void;
+  checkPrReps: (e: PlannedExercise) => void;
   openSheet: (kind: "load" | "swap", e: PlannedExercise) => void;
 }) {
   const sub = substituteOf(s, e.id);
   const p = sub ? { ...e.p, r: repsFor(e.p.r, sub), xl: undefined } : e.p;
   const keys = setKeys(e);
-  const last = sub
-    ? lastSubstituteWeight(t.logs.sessions, sub.key, i)
-    : lastWeight(t.logs.sessions, e.id, i);
-  // Primeira vez no bloco: parte do que foi levantado no bloco anterior.
-  const from = !sub && last == null ? (t.program.startLoads?.[e.id] ?? null) : null;
-  const sug = suggestedWeight(last ?? from, tr);
+  const {
+    last,
+    from,
+    reps: lastDid,
+    suggested: sug,
+  } = loadHint(t.program, t.logs.sessions, s, e, i, tr);
+  const hasReps = !e.cardio && !isTimed(e.p);
   const allDone = keys.every((k) => s.checked[k]);
   const name = sub?.name ?? e.name;
   const shortName = name.split(" (")[0];
@@ -514,7 +519,7 @@ function ExerciseCard({
         {!e.cardio ? (
           <Chip>
             {last
-              ? `Anterior ${nf(last, 1)} kg${sug != null && sug !== last ? ` · sugerida ${nf(sug, 1)}` : ""}`
+              ? `Anterior ${nf(last, 1)} kg${lastDid != null ? ` × ${Math.round(lastDid)}` : ""}${sug != null && sug !== last ? ` · sugerida ${nf(sug, 1)}` : ""}`
               : from
                 ? `Do bloco anterior: comece com ${nf(from, 1)} kg`
                 : "Primeira vez: escolha pelo RPE"}
@@ -551,7 +556,15 @@ function ExerciseCard({
             const extra = k.includes("-x");
             const label = extra ? "Extra · esquerda" : `Série ${n + 1}`;
             return (
-              <div key={k} className="grid grid-cols-[minmax(0,1fr)_108px] items-center gap-2">
+              <div
+                key={k}
+                className={cx(
+                  "grid items-center gap-2",
+                  hasReps
+                    ? "grid-cols-[minmax(0,1fr)_92px_80px]"
+                    : "grid-cols-[minmax(0,1fr)_108px]",
+                )}
+              >
                 <CheckRow
                   checked={!!s.checked[k]}
                   onToggle={() => toggle(k, shortName, sec)}
@@ -571,11 +584,31 @@ function ExerciseCard({
                         ev.target.value.replace(/[^0-9.,]/g, "").slice(0, 6),
                       )
                     }
-                    onBlur={(ev) => (sub ? undefined : checkPr(e.id, ev.target.value))}
+                    onBlur={(ev) => (sub ? undefined : checkPr(e, ev.target.value))}
                     className="w-full bg-transparent px-1 text-right text-lg font-bold outline-none placeholder:font-semibold placeholder:text-dim disabled:opacity-60"
                   />
                   <span className="text-xs font-semibold text-mute">kg</span>
                 </label>
+                {hasReps ? (
+                  <label className="flex h-[52px] items-center rounded-xl border border-transparent bg-card-2 px-2 focus-within:border-acc">
+                    <input
+                      inputMode="numeric"
+                      aria-label={`Repetições ${extra ? "série extra" : `série ${n + 1}`} ${shortName}`}
+                      value={s.weights[repsKey(s, e.id, k)] ?? ""}
+                      placeholder={String(repsNumber(p))}
+                      disabled={!editable}
+                      onChange={(ev) =>
+                        setWeight(
+                          repsKey(s, e.id, k),
+                          ev.target.value.replace(/\D/g, "").slice(0, 2),
+                        )
+                      }
+                      onBlur={() => checkPrReps(e)}
+                      className="w-full min-w-0 bg-transparent px-1 text-right text-lg font-bold outline-none placeholder:font-semibold placeholder:text-dim disabled:opacity-60"
+                    />
+                    <span className="text-xs font-semibold text-mute">reps</span>
+                  </label>
+                ) : null}
               </div>
             );
           })

@@ -31,8 +31,8 @@ describe("abas da exportação", () => {
     expect(w.rows[0].slice(0, 4)).toEqual([{ date: d(5) }, "Upper B", { date: START }, 1]);
     const c = sheet(x, "Cargas").rows;
     expect(c[0][2]).toBe("Supino reto com halteres");
-    expect(c[0][7]).toBe(27.5);
-    expect(c.some((r) => r[7] === 60)).toBe(true);
+    expect(c[0][8]).toBe(27.5);
+    expect(c.some((r) => r[8] === 60)).toBe(true);
     for (const t of exportSheets({ ...empty, ...x }))
       for (const r of t.rows) expect(r.length, t.name).toBe(t.head.length);
   });

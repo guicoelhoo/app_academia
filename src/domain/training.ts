@@ -2,10 +2,18 @@
 // trend, sessVolume, prevVolume, doneList, durMin, prBest e autoPR do legado. Que treino cai em que
 // dia, trocas e ofensiva ficam em schedule.ts.
 import { parseNumber } from "./format";
-import { codeAt, exerciseList, repsNumber, sessionKeys, setKeys, weekOf } from "./program/calendar";
+import {
+  codeAt,
+  exerciseList,
+  sessionKeys,
+  setKeys,
+  weekOf,
+  type PlannedExercise,
+} from "./program/calendar";
 import type { Program, WorkoutCode } from "./program/schema";
-import { loadKey, substituteOf } from "./substitutes";
-import type { Feel, PrRecord, Sessions } from "./types";
+import { repsDone, repsFactor, topSets, typedReps } from "./reps";
+import { lastSubstituteWeight, loadKey, substituteOf } from "./substitutes";
+import type { Feel, PrRecord, SessionLog, Sessions } from "./types";
 
 const isChecked = (s: Sessions[number], k: string) => !!s?.checked?.[k];
 
@@ -73,6 +81,68 @@ export const trendFactor = (t: Trend) => (t === "down" ? 0.9 : t === "up" ? 1.05
 export const suggestedWeight = (last: number | null, t: Trend) =>
   last ? Math.round(last * trendFactor(t) * 2) / 2 : null;
 
+/** Última vez em que o exercício (ou o substituto de hoje) foi feito, com as repetições anotadas. */
+function lastReps(
+  program: Program,
+  sessions: Sessions,
+  s: SessionLog,
+  e: PlannedExercise,
+  before: number,
+) {
+  const sub = substituteOf(s, e.id);
+  const days = Object.keys(sessions).map(Number);
+  // Mesma ordem em que lastWeight e lastSubstituteWeight procuram a carga.
+  const order = sub
+    ? days
+        .filter((i) => i !== before && sessions[i]?.doneOn)
+        .sort((a, b) => sessions[b]!.doneOn!.localeCompare(sessions[a]!.doneOn!))
+    : days.filter((i) => i < before).sort((a, b) => b - a);
+  for (const i of order) {
+    const c = codeAt(program, i);
+    const past = sessions[i];
+    if (!c || !past) continue;
+    for (const x of exerciseList(program, c, weekOf(i))) {
+      if (sub ? substituteOf(past, x.id)?.key !== sub.key : x.id !== e.id) continue;
+      // Naquele dia foi feito outro exercício no lugar deste: as cargas não são dele.
+      if (!sub && substituteOf(past, x.id)) continue;
+      const top = topSets(past, x);
+      if (top) return { ...top, p: x.p };
+    }
+  }
+  return null;
+}
+
+/**
+ * Carga da última vez e a sugerida para hoje. Duas coisas mexem na sugestão: como a pessoa achou os
+ * últimos treinos e as repetições que conseguiu. Se qualquer uma pede menos carga, ela não sobe, e
+ * as duas juntas não somam.
+ */
+export function loadHint(
+  program: Program,
+  sessions: Sessions,
+  s: SessionLog,
+  e: PlannedExercise,
+  i: number,
+  t: Trend,
+) {
+  const sub = substituteOf(s, e.id);
+  const last = sub ? lastSubstituteWeight(sessions, sub.key, i) : lastWeight(sessions, e.id, i);
+  // Primeira vez no bloco: parte do que foi levantado no bloco anterior.
+  const from = !sub && last == null ? (program.startLoads?.[e.id] ?? null) : null;
+  const past = last == null ? null : lastReps(program, sessions, s, e, i);
+  const same = past && past.w === last ? past : null;
+  const a = trendFactor(t);
+  const b = same ? repsFactor(same.p, same.reps) : 1;
+  const factor = Math.min(a, b) < 1 ? Math.min(a, b) : Math.max(a, b);
+  const base = last ?? from;
+  return {
+    last,
+    from,
+    reps: same?.reps ?? null,
+    suggested: base ? Math.round(base * factor * 2) / 2 : null,
+  };
+}
+
 // ---------- volume ----------
 export function sessionVolume(program: Program, sessions: Sessions, i: number, onlyEx?: string) {
   const s = sessions[i],
@@ -83,7 +153,7 @@ export function sessionVolume(program: Program, sessions: Sessions, i: number, o
     if (e.cardio || (onlyEx && (e.id !== onlyEx || substituteOf(s, e.id)))) continue;
     for (const k of setKeys(e)) {
       const w = parseNumber(s.weights?.[loadKey(s, e.id, k)]);
-      if (s.checked?.[k] && w) v += w * repsNumber(e.p);
+      if (s.checked?.[k] && w) v += w * repsDone(s, e, k);
     }
   }
   return Math.round(v);
@@ -142,4 +212,23 @@ export function prUpdateFor(
   if (best && best.w >= w) return null;
   const wk = Math.max(0, Math.min(3, weekOf(todayIdx)));
   return { key: e.pr, record: { w, r: parseInt(e.w[wk].r, 10) || null, d: today } };
+}
+
+/**
+ * Acerta as repetições de um recorde batido hoje: ele nasce ao digitar a carga, antes de a pessoa
+ * anotar quantas fez. Vale a melhor série com aquela carga. Devolve o registro corrigido ou null.
+ */
+export function prRepsFor(
+  prs: Record<string, PrRecord | undefined>,
+  s: SessionLog,
+  e: PlannedExercise,
+  today: string,
+): { key: string; record: PrRecord } | null {
+  const own = e.pr ? prs[e.pr] : undefined;
+  if (!e.pr || !own || own.d !== today || substituteOf(s, e.id)) return null;
+  const sets = setKeys(e).filter((k) => parseNumber(s.weights[k]) === own.w);
+  if (!sets.some((k) => typedReps(s, e.id, k) != null)) return null;
+  const did = sets.filter((k) => s.checked[k] || typedReps(s, e.id, k) != null);
+  const r = Math.max(...did.map((k) => repsDone(s, e, k)));
+  return r > 0 && r !== own.r ? { key: e.pr, record: { ...own, r } } : null;
 }
