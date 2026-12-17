@@ -405,7 +405,10 @@ function DayCard({ t, d }: { t: Training; d: string }) {
         <h2 className="text-[38px]">
           {doneList(program, logs.sessions).length} treinos registrados
         </h2>
-        <p className="text-mute">Seus números ficam no Progresso para montar o próximo bloco.</p>
+        <p className="text-mute">O próximo bloco começa com as cargas que você alcançou neste.</p>
+        <Button variant="primary" block onClick={() => router.push("/proximo-bloco")}>
+          <Icon name="play" size={20} /> Começar próximo bloco
+        </Button>
       </article>
     );
   }

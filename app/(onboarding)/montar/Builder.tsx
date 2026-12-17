@@ -1,7 +1,7 @@
 "use client";
 // Montar o treino: modelo → dias → fichas (exercícios, séries × reps da semana 1) → início.
 // A progressão das 4 semanas é gerada sozinha; o servidor monta e valida de novo ao salvar.
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { MuscleThumb } from "@/components/MuscleFigure";
@@ -12,11 +12,13 @@ import { LIBRARY, searchLibrary, type Equip } from "@/domain/builder/library";
 import { TEMPLATE, TEMPLATES, planFromTemplate, suggestTemplate } from "@/domain/builder/templates";
 import { addDays, parseISO } from "@/domain/dates";
 import { DOW_P, fmt } from "@/domain/format";
+import { onboardingFor, startOptions } from "@/domain/nextBlock";
 import { estimateMinutes } from "@/domain/program/build";
 import { MUSCLE_GROUPS, type Exercise } from "@/domain/program/schema";
 import { onboardingSchema, type Onboarding } from "@/domain/targets";
 import { useAccount } from "@/lib/session/useAccount";
 import { todayISO } from "@/lib/today";
+import { startNextBlock } from "../../(app)/proximo-bloco/actions";
 import { saveMyProgram } from "./actions";
 
 type Step = "modelo" | "dias" | "fichas" | "inicio";
@@ -25,26 +27,38 @@ const STEPS: Step[] = ["modelo", "dias", "fichas", "inicio"];
 export function BuilderPage() {
   const [account] = useAccount();
   const router = useRouter();
+  // ?proximo=1: quem já tem treino monta outro para o próximo bloco.
+  const nextBlock = useSearchParams().get("proximo") === "1";
+  const current = account.status === "ready" ? account.program : null;
   const onboarding = useMemo(() => {
     if (account.status !== "ready") return null;
+    if (nextBlock && account.program)
+      return onboardingFor(account.profile.onboarding, account.program.data);
     const p = onboardingSchema.safeParse(account.profile.onboarding);
     return p.success ? p.data : null;
-  }, [account]);
+  }, [account, nextBlock]);
 
   useEffect(() => {
     // Só decide com dados do servidor: a cópia do aparelho pode ser de antes do primeiro acesso.
     if (account.status !== "ready" || !account.fresh) return;
-    if (account.program) router.replace("/");
+    if (account.program && !nextBlock) router.replace("/");
     else if (!onboarding) router.replace("/bem-vindo");
-  }, [account, onboarding, router]);
+  }, [account, nextBlock, onboarding, router]);
 
   if (account.status === "error") return <p className="p-6 text-mute">{account.message}</p>;
-  if (account.status !== "ready" || account.program || !onboarding)
+  if (account.status !== "ready" || (account.program && !nextBlock) || !onboarding)
     return <div className="min-h-dvh bg-bg" aria-busy="true" aria-label="Carregando" />;
-  return <Builder onboarding={onboarding} />;
+  return <Builder onboarding={onboarding} replaces={current?.id ?? null} />;
 }
 
-function Builder({ onboarding }: { onboarding: Onboarding }) {
+function Builder({
+  onboarding,
+  replaces,
+}: {
+  onboarding: Onboarding;
+  /** Programa que termina quando este começa; null no primeiro treino da pessoa. */
+  replaces: string | null;
+}) {
   const { body, targets } = onboarding;
   const [step, setStep] = useState<Step>("modelo");
   const [templateId, setTemplateId] = useState(() => suggestTemplate(body));
@@ -52,7 +66,9 @@ function Builder({ onboarding }: { onboarding: Onboarding }) {
   const [plan, setPlan] = useState<Plan>(() =>
     planFromTemplate(templateId, body.days, body.sessionMin, targets),
   );
-  const [start, setStart] = useState(() => mondays(todayISO())[1]);
+  const [start, setStart] = useState(() =>
+    replaces ? startOptions(todayISO())[0] : mondays(todayISO())[1],
+  );
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const si = STEPS.indexOf(step);
@@ -69,10 +85,17 @@ function Builder({ onboarding }: { onboarding: Onboarding }) {
   async function save() {
     setErr("");
     setBusy(true);
-    const r = await saveMyProgram({ plan, startDate: start, today: todayISO() }).catch(() => ({
-      ok: false as const,
-      error: "Sem conexão. Tente de novo.",
-    }));
+    const today = todayISO();
+    const r = await (
+      replaces
+        ? startNextBlock({
+            programId: replaces,
+            startDate: start,
+            today,
+            choice: { kind: "plan", plan },
+          })
+        : saveMyProgram({ plan, startDate: start, today })
+    ).catch(() => ({ ok: false as const, error: "Sem conexão. Tente de novo." }));
     if (!r.ok) {
       setBusy(false);
       return setErr(r.error);
@@ -135,7 +158,11 @@ function Builder({ onboarding }: { onboarding: Onboarding }) {
         {step === "dias" ? (
           <Head
             title="Quantos dias por semana?"
-            lead={`No primeiro acesso você disse ${body.days}.`}
+            lead={
+              replaces
+                ? `Hoje você treina ${body.days} dias.`
+                : `No primeiro acesso você disse ${body.days}.`
+            }
           >
             <div className="grid grid-cols-5 gap-2" role="radiogroup">
               {daysOptions.map((d) => (
@@ -179,10 +206,14 @@ function Builder({ onboarding }: { onboarding: Onboarding }) {
         {step === "inicio" ? (
           <Head
             title="Quando você começa?"
-            lead="O bloco tem 4 semanas e começa sempre numa segunda-feira."
+            lead={
+              replaces
+                ? "Ao salvar, o bloco atual é encerrado e fica guardado no Progresso."
+                : "O bloco tem 4 semanas e começa sempre numa segunda-feira."
+            }
           >
             <div className="grid gap-2.5" role="radiogroup">
-              {mondays(todayISO()).map((m, n) => (
+              {(replaces ? startOptions(todayISO()) : mondays(todayISO())).map((m, n) => (
                 <button
                   key={m}
                   role="radio"
@@ -194,19 +225,24 @@ function Builder({ onboarding }: { onboarding: Onboarding }) {
                   )}
                 >
                   <b className="text-[17px]">
-                    {n === 0 ? "Esta semana" : "Próxima semana"} · segunda, {fmt(m)}
+                    {replaces
+                      ? "Segunda"
+                      : n === 0
+                        ? "Esta semana · segunda"
+                        : "Próxima semana · segunda"}
+                    , {fmt(m)}
                   </b>
                   <small className="text-sm text-mute">
-                    {n === 0
-                      ? m === todayISO()
-                        ? "Começa hoje."
-                        : "Os treinos de dias que já passaram aparecem como perdidos e podem ser recuperados."
-                      : "Até lá o app mostra a contagem e uma lista de preparação."}
+                    {m === todayISO()
+                      ? "Começa hoje."
+                      : n === 0 && !replaces
+                        ? "Os treinos de dias que já passaram entram na fila, a partir de hoje."
+                        : "Até lá o app mostra a contagem e uma lista de preparação."}
                   </small>
                 </button>
               ))}
             </div>
-            <p className="text-[13px] text-mute">
+            <p className={cx("text-[13px] text-mute", replaces && "hidden")}>
               Metas do primeiro acesso: {targets.kcal.toLocaleString("pt-BR")} kcal, {targets.p} g
               de proteína e {targets.water} copos de água por dia.
             </p>
@@ -235,7 +271,13 @@ function Builder({ onboarding }: { onboarding: Onboarding }) {
             disabled={busy || plan.sessions.some((s) => !s.exercises.length)}
             className="press h-14 rounded-2xl bg-acc text-[17px] font-bold text-white disabled:opacity-40"
           >
-            {step === "inicio" ? (busy ? "Salvando…" : "Salvar treino") : "Continuar"}
+            {step === "inicio"
+              ? busy
+                ? "Salvando…"
+                : replaces
+                  ? "Começar bloco"
+                  : "Salvar treino"
+              : "Continuar"}
           </button>
         </div>
       </div>

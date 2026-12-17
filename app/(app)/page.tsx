@@ -74,8 +74,8 @@ function InicioView({ t }: { t: Training }) {
   } else if (schedule.finished && !schedule.trainedToday) {
     eye = "Bloco concluído";
     title = `${doneList(program, logs.sessions).length} treinos feitos`;
-    sub = "Seus números ficam no Progresso para montar o próximo bloco.";
-    cta = { href: "/progresso", icon: "chart", label: "Ver meu progresso" };
+    sub = "O próximo bloco começa com as cargas que você alcançou neste.";
+    cta = { href: "/proximo-bloco", icon: "play", label: "Começar próximo bloco" };
   } else {
     const show = t.activeIdx;
     const c = codeAt(program, show);
