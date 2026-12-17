@@ -189,6 +189,15 @@ export const programSchema = programBaseSchema.extend({
   athlete: athleteProfileSchema.shape.athlete,
   /** Carga de partida por exercício, vinda do bloco anterior (ver nextBlock.ts). */
   startLoads: z.record(z.string(), z.number().positive()).optional(),
+  /** Soma dos blocos anteriores, para as conquistas não zerarem (ver recap.ts). */
+  history: z
+    .object({
+      workouts: z.number().int().min(0),
+      volume: z.number().min(0),
+      weeks: z.number().int().min(0),
+      blocks: z.number().int().min(0),
+    })
+    .optional(),
   templates: z
     .partialRecord(workoutCode, templateSchema)
     .transform((t) => t as Record<WorkoutCode, Template>),

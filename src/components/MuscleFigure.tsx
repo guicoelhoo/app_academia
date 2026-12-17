@@ -69,6 +69,15 @@ export function viewOf(groups: readonly MuscleGroup[]): View {
   return back > groups.length - back ? "back" : "front";
 }
 
+/** Os traços da figura e quais ficam em destaque, para desenhar fora do React (shareCard.ts). */
+export function figurePaths(groups: readonly MuscleGroup[], view: View) {
+  const on = new Set(groups.filter((g) => WHERE[g]?.view === view).flatMap((g) => WHERE[g].parts));
+  return (view === "front" ? FRONT : BACK).map((s) => ({
+    d: s.d,
+    on: !!s.part && on.has(s.part),
+  }));
+}
+
 export function MuscleFigure({
   groups,
   view,

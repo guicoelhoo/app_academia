@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
+import { BlockRecapView } from "@/components/Recap";
 import { SwapList } from "@/components/SwapList";
 import { FlameIcon, Icon, type IconName } from "@/components/ui/Icon";
 import { Button, cx } from "@/components/ui/primitives";
@@ -47,6 +48,7 @@ function InicioView({ t }: { t: Training }) {
   const { program, logs, today, todayIdx: i, profile } = t;
   const [checkin, setCheckin] = useState(false);
   const [swap, setSwap] = useState(false);
+  const [recap, setRecap] = useState(false);
   const canSwap = swapOptions(program, logs.sessions, t.schedule, i >= 0).length > 0;
   const avatar = useAvatarUrl(profile.avatar_path);
   const first = profile.name.split(" ")[0];
@@ -155,6 +157,14 @@ function InicioView({ t }: { t: Training }) {
           <Icon name={cta.icon} size={20} />
           {cta.label}
         </Link>
+        {schedule.finished ? (
+          <button
+            onClick={() => setRecap(true)}
+            className="press relative z-[1] -mt-3 justify-self-center px-3 py-2 text-[15px] font-semibold text-ink-2"
+          >
+            Ver retrospectiva do bloco
+          </button>
+        ) : null}
         {canSwap ? (
           <button
             onClick={() => setSwap(true)}
@@ -210,6 +220,9 @@ function InicioView({ t }: { t: Training }) {
         ) : null}
       </section>
 
+      <BottomSheet open={recap} onClose={() => setRecap(false)} title="Retrospectiva do bloco">
+        {recap ? <BlockRecapView program={program} sessions={logs.sessions} /> : null}
+      </BottomSheet>
       <BottomSheet open={swap} onClose={() => setSwap(false)} title="Fazer outro treino hoje">
         {swap ? <SwapList t={t} onPick={() => setSwap(false)} /> : null}
       </BottomSheet>

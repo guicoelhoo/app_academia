@@ -169,6 +169,9 @@ try {
     await done.click();
     await wait(400);
   }
+  // O resumo abre por cima ao concluir: fecha para seguir o fluxo.
+  await page.locator('dialog[open][aria-label="Treino concluído"]').waitFor({ timeout: 10000 });
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Desfazer" }).waitFor({ timeout: 10000 });
   check(true, "treino finalizado sem internet");
 

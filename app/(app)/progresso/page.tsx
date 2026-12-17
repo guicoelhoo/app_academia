@@ -19,6 +19,7 @@ import { mealsDayOf } from "@/store/logs";
 import { useTraining, type Training } from "@/store/useTraining";
 import { Amigos } from "./Amigos";
 import { BlocosAnteriores } from "./BlocosAnteriores";
+import { Conquistas } from "./Conquistas";
 
 const LEN = { "7D": 7, "30D": 30, "90D": 90, "1A": 365 } as const;
 type Period = keyof typeof LEN;
@@ -169,6 +170,7 @@ function ProgressoView({ t }: { t: Training }) {
           <>
             <Records t={t} />
             <BodyWeight t={t} />
+            <Conquistas t={t} />
             <Wins t={t} />
             <Checkins t={t} />
             <BlocosAnteriores />
