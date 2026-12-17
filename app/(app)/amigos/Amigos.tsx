@@ -1,12 +1,12 @@
 "use client";
-// Progresso → Amigos: ranking de dias treinados (semana, mês, geral), pedidos de amizade pelo
+// Amigos: ranking de dias treinados (semana, mês, geral), pedidos de amizade pelo
 // @usuário e a lista de amigos. Precisa de internet: os dados dos amigos não ficam no aparelho.
 // Tudo passa pelas funções do banco (friend_ranking, my_friends, send_friend_request…), que só
 // mostram a contagem de dias de amigos aceitos que também participam.
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "@/components/Toast";
 import { Icon } from "@/components/ui/Icon";
-import { Button, Card, SectionTitle, cx } from "@/components/ui/primitives";
+import { Button, Card, SectionTitle, Tabs, cx } from "@/components/ui/primitives";
 import { addDays, programDow } from "@/domain/dates";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Training } from "@/store/useTraining";
@@ -16,11 +16,11 @@ type Friend = { user_id: string; name: string | null; username: string; kind: st
 type Row = { user_id: string; name: string; username: string; days: number; is_me: boolean };
 type Scope = "semana" | "mes" | "geral";
 
-const SCOPES: { id: Scope; label: string }[] = [
-  { id: "semana", label: "Semana" },
-  { id: "mes", label: "Mês" },
-  { id: "geral", label: "Geral" },
-];
+const SCOPES = [
+  ["semana", "Semana"],
+  ["mes", "Mês"],
+  ["geral", "Geral"],
+] as const satisfies readonly (readonly [Scope, string])[];
 
 const SENT: Record<string, (u: string) => string> = {
   sent: (u) => `Pedido enviado para @${u}`,
@@ -110,7 +110,7 @@ export function Amigos({ t }: { t: Training }) {
   }
 
   if (state === "loading")
-    return <div className="h-72 rounded-card bg-card" aria-busy="true" aria-label="Carregando" />;
+    return <div className="h-72 rounded-xl bg-card" aria-busy="true" aria-label="Carregando" />;
   if (state === "offline" || state === "error")
     return (
       <Card>
@@ -136,7 +136,7 @@ export function Amigos({ t }: { t: Training }) {
     <div className="grid gap-6">
       {incoming.length ? (
         <section className="grid gap-2">
-          <SectionTitle title="Pedidos" aside={String(incoming.length)} size="md" />
+          <SectionTitle title="Pedidos" aside={String(incoming.length)} />
           {incoming.map((f) => (
             <Person key={f.user_id} f={f}>
               <Button
@@ -217,7 +217,7 @@ export function Amigos({ t }: { t: Training }) {
 
       {accepted.length ? (
         <section className="grid gap-2">
-          <SectionTitle title="Amigos" aside={String(accepted.length)} size="md" />
+          <SectionTitle title="Amigos" aside={String(accepted.length)} />
           {accepted.map((f) => (
             <Person key={f.user_id} f={f}>
               <RemoveButton
@@ -232,7 +232,7 @@ export function Amigos({ t }: { t: Training }) {
 
       {outgoing.length ? (
         <section className="grid gap-2">
-          <SectionTitle title="Esperando resposta" size="md" />
+          <SectionTitle title="Esperando resposta" />
           {outgoing.map((f) => (
             <Person key={f.user_id} f={f}>
               <Button
@@ -280,30 +280,10 @@ function Ranking({
   }));
   return (
     <section className="grid gap-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-[28px]">Dias treinados</h2>
-      </div>
-      <div
-        className="grid grid-cols-3 rounded-full border border-line-2 bg-tint/8 p-1"
-        role="group"
-        aria-label="Período do ranking"
-      >
-        {SCOPES.map((s) => (
-          <button
-            key={s.id}
-            aria-pressed={scope === s.id}
-            onClick={() => setScope(s.id)}
-            className={cx(
-              "press min-h-10 rounded-full text-[15px] font-bold",
-              scope === s.id ? "bg-tint/12 text-ink" : "text-ink-2",
-            )}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
+      <SectionTitle title="Dias treinados" />
+      <Tabs label="Período do ranking" options={SCOPES} value={scope} onChange={setScope} />
       {rows == null ? (
-        <div className="h-40 rounded-card bg-card" aria-busy="true" aria-label="Carregando" />
+        <div className="h-40 rounded-xl bg-card" aria-busy="true" aria-label="Carregando" />
       ) : (
         <ol className="grid">
           {ranked.map(({ pos, ...r }) => {
@@ -318,24 +298,19 @@ function Ranking({
                 <span
                   className={cx(
                     "display text-[26px]",
-                    pos === 1 && r.days ? "text-acc" : "text-mute",
+                    pos === 1 && r.days ? "text-ink" : "text-mute",
                   )}
                 >
                   {pos}
                 </span>
-                <span
-                  className={cx(
-                    "grid size-10 place-items-center rounded-full text-sm font-bold",
-                    r.is_me ? "bg-acc text-white" : "bg-card-3 text-ink-2",
-                  )}
-                >
+                <span className="grid size-10 place-items-center rounded-full bg-card-3 text-sm font-bold">
                   {initials(r.name)}
                 </span>
                 <span className="grid gap-1.5">
                   <span className="flex items-baseline justify-between gap-3">
                     <span className="min-w-0 truncate">
                       <b className="font-semibold">{r.is_me ? "Você" : r.name.split(" ")[0]}</b>{" "}
-                      <small className="text-[13px] text-mute">@{r.username}</small>
+                      <small className="text-xs text-mute">@{r.username}</small>
                     </span>
                     <span className="text-sm whitespace-nowrap tabular-nums">
                       <b className="font-semibold">{r.days}</b>{" "}
@@ -373,9 +348,9 @@ function AddFriend({ busy, onSend }: { busy: boolean; onSend: (u: string) => Pro
         if (await onSend(u)) setU("");
       }}
     >
-      <SectionTitle title="Adicionar amigo" size="md" />
+      <SectionTitle title="Adicionar amigo" />
       <div className="grid grid-cols-[1fr_auto] gap-2">
-        <label className="flex h-12 items-center gap-1 rounded-[14px] border border-line-2 bg-card px-3.5 focus-within:border-acc">
+        <label className="flex h-12 items-center gap-1 rounded-xl border border-transparent bg-card-2 px-3.5 focus-within:border-acc">
           <span className="text-mute">@</span>
           <input
             value={u}
@@ -398,14 +373,14 @@ function AddFriend({ busy, onSend }: { busy: boolean; onSend: (u: string) => Pro
 
 function Person({ f, children }: { f: Friend; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[40px_1fr_auto] items-center gap-3 rounded-2xl border border-line bg-card px-3 py-2.5">
+    <div className="grid grid-cols-[40px_1fr_auto] items-center gap-3 border-t border-line py-2.5">
       <span className="grid size-10 place-items-center rounded-full bg-card-3 text-sm font-bold text-ink-2">
         {f.name ? initials(f.name) : "@"}
       </span>
       {f.name ? (
         <span className="grid min-w-0 leading-tight">
           <b className="truncate font-semibold">{f.name}</b>
-          <small className="truncate text-[13px] text-mute">@{f.username}</small>
+          <small className="truncate text-xs text-mute">@{f.username}</small>
         </span>
       ) : (
         <b className="truncate font-semibold">@{f.username}</b>

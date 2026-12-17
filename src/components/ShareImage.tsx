@@ -39,11 +39,11 @@ export function ShareImage({ data, file, alt }: { data: CardData; file: string; 
           alt={alt}
           width={1080}
           height={1350}
-          className="mx-auto h-auto max-h-[46dvh] w-auto rounded-card border border-line-2"
+          className="mx-auto h-auto max-h-[46dvh] w-auto rounded-xl border border-line-2"
         />
       ) : (
         <div
-          className="mx-auto aspect-[4/5] h-[46dvh] max-w-full rounded-card bg-card-2"
+          className="mx-auto aspect-[4/5] h-[46dvh] max-w-full rounded-xl bg-card-2"
           aria-busy="true"
           aria-label="Preparando a imagem"
         />

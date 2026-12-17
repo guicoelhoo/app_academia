@@ -68,7 +68,7 @@ export function BlocosAnteriores() {
   return (
     <Fold title="Blocos anteriores" onOpen={() => (state === "idle" ? load() : undefined)}>
       {state === "idle" || state === "loading" ? (
-        <div className="h-20 rounded-2xl bg-card-2" aria-busy="true" aria-label="Carregando" />
+        <div className="h-20 rounded-xl bg-card-2" aria-busy="true" aria-label="Carregando" />
       ) : state === "error" ? (
         <>
           <p className="text-mute">Não deu para carregar. Confira a conexão.</p>

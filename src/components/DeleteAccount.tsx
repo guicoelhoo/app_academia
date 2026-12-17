@@ -8,7 +8,7 @@ import { resetLogs } from "@/store/logs";
 import { Button } from "./ui/primitives";
 
 const inputCls =
-  "h-[52px] w-full rounded-[14px] border border-line-2 bg-card px-4 text-base text-ink outline-none focus:border-acc";
+  "h-[52px] w-full rounded-xl border border-transparent bg-card-2 px-4 text-base text-ink outline-none focus:border-acc";
 
 export function DeleteAccount({ onCancel }: { onCancel: () => void }) {
   const [state, action, pending] = useActionState(async (prev: FormState, fd: FormData) => {

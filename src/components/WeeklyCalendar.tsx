@@ -64,14 +64,14 @@ export function WeeklyCalendar({
               aria-pressed={isSel}
               aria-label={`${dw} ${parseISO(iso).getDate()}${info.label ? ", " + info.label : ""}${info.done ? ", concluído" : ""}`}
               className={cx(
-                "press grid justify-items-center gap-2 rounded-2xl pt-2 pb-2.5",
-                isSel ? "text-ink" : isToday ? "text-ink-2" : "text-dim",
+                "press grid justify-items-center gap-2 rounded-xl pt-2 pb-2.5",
+                isSel || isToday ? "text-ink" : "text-mute",
               )}
             >
-              <span className="text-sm font-semibold lowercase">{dw}</span>
+              <span className="text-xs lowercase">{dw}</span>
               <span
                 className={cx(
-                  "grid size-[42px] place-items-center rounded-full text-[22px] font-extrabold tracking-tight max-[380px]:size-9 max-[380px]:text-[19px]",
+                  "grid size-10 place-items-center rounded-full text-lg font-semibold",
                   isSel ? "bg-ink text-bg" : isToday && "shadow-[inset_0_0_0_1.5px_var(--dim)]",
                 )}
               >

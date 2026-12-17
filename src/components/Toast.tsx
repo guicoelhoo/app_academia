@@ -20,7 +20,7 @@ export function Toaster() {
       role="status"
       aria-live="polite"
       className={cx(
-        "fixed top-[calc(var(--safe-t)+12px)] left-1/2 z-[90] max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-2xl bg-ink px-4 py-3 text-[15px] font-bold text-bg shadow-[var(--shadow-float)] transition-[transform,opacity] duration-300",
+        "fixed top-[calc(var(--safe-t)+12px)] left-1/2 z-[90] max-w-[calc(100vw-32px)] -translate-x-1/2 rounded-xl bg-ink px-4 py-3 text-sm font-bold text-bg shadow-[var(--shadow-float)] transition-[transform,opacity] duration-300",
         msg ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-[140%] opacity-0",
       )}
     >

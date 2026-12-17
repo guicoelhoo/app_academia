@@ -1,15 +1,15 @@
 "use client";
-// Progresso: Treino | Nutrição, filtros, 7D/30D/90D/1A, gráfico principal e grid 2×2, mais
-// recordes, peso, vitórias e check-ins. Porte de Progresso(), bwCard, winsCard e checkinsHist.
-import { useRouter } from "next/navigation";
+// Progresso em quatro abas: Treino (gráfico, força, séries, recordes), Corpo (peso e medições),
+// Nutrição e Histórico (conquistas, vitórias, check-ins e blocos anteriores). Porte de Progresso(), bwCard, winsCard e checkinsHist.
 import { Fragment, useState, type ReactNode } from "react";
+import { AppHeader } from "@/components/AppHeader";
 import { BottomSheet } from "@/components/BottomSheet";
 import { GhostWave, LineChart, MacroDonut, type Pt } from "@/components/charts";
 import { MuscleFigure } from "@/components/MuscleFigure";
 import { Bars, GhostBars, StatCard } from "@/components/StatCard";
 import { toast } from "@/components/Toast";
 import { Icon } from "@/components/ui/Icon";
-import { Button, Card, SectionTitle, cx } from "@/components/ui/primitives";
+import { Button, Card, InfoRow, SectionTitle, Tabs, cx } from "@/components/ui/primitives";
 import { addDays, diffDays, parseISO } from "@/domain/dates";
 import { fmt, fmtLong, kg, nf, parseNumber } from "@/domain/format";
 import { exerciseIndex, exerciseList, setKeys, weekOf } from "@/domain/program/calendar";
@@ -18,13 +18,26 @@ import { mealsTotals } from "@/domain/nutrition";
 import { bestPr, doneList, durationMin, sessionVolume } from "@/domain/training";
 import { mealsDayOf } from "@/store/logs";
 import { useTraining, type Training } from "@/store/useTraining";
-import { Amigos } from "./Amigos";
 import { BlocosAnteriores } from "./BlocosAnteriores";
 import { Conquistas } from "./Conquistas";
 import { Forca, SeriesPorMusculo } from "./Evolucao";
 
 const LEN = { "7D": 7, "30D": 30, "90D": 90, "1A": 365 } as const;
 type Period = keyof typeof LEN;
+const PERIODS = [
+  ["7D", "7 dias"],
+  ["30D", "30 dias"],
+  ["90D", "90 dias"],
+  ["1A", "1 ano"],
+] as const satisfies readonly (readonly [Period, string])[];
+
+type Mode = "treino" | "corpo" | "nutricao" | "historico";
+const MODES = [
+  ["treino", "Treino"],
+  ["corpo", "Corpo"],
+  ["nutricao", "Nutrição"],
+  ["historico", "Histórico"],
+] as const satisfies readonly (readonly [Mode, string])[];
 
 export default function Progresso() {
   const t = useTraining();
@@ -32,10 +45,10 @@ export default function Progresso() {
     return (
       <div className="grid gap-5 pt-4" aria-busy="true" aria-label="Carregando">
         <div className="h-14 rounded-full bg-card" />
-        <div className="h-56 rounded-card bg-card" />
+        <div className="h-56 rounded-xl bg-card" />
         <div className="grid grid-cols-2 gap-3">
-          <div className="h-56 rounded-[26px] bg-card" />
-          <div className="h-56 rounded-[26px] bg-card" />
+          <div className="h-56 rounded-xl bg-card" />
+          <div className="h-56 rounded-xl bg-card" />
         </div>
       </div>
     );
@@ -43,11 +56,11 @@ export default function Progresso() {
 }
 
 function ProgressoView({ t }: { t: Training }) {
-  const router = useRouter();
   // Só roda no navegador (a tela aparece depois que a conta carrega): pode ler a URL direto.
-  const [mode, setMode] = useState<"treino" | "nutri" | "amigos">(() =>
-    new URLSearchParams(window.location.search).get("aba") === "amigos" ? "amigos" : "treino",
-  );
+  const [mode, setMode] = useState<Mode>(() => {
+    const aba = new URLSearchParams(window.location.search).get("aba");
+    return MODES.find(([m]) => m === aba)?.[0] ?? "treino";
+  });
   const [tpl, setTpl] = useState<WorkoutCode | "all">(() => {
     const f = new URLSearchParams(window.location.search).get("ficha");
     return f && f in t.program.templates ? (f as WorkoutCode) : "all";
@@ -69,30 +82,15 @@ function ProgressoView({ t }: { t: Training }) {
   const sameYear = parseISO(st).getFullYear() === parseISO(end).getFullYear();
 
   const controls = (
-    <>
-      <div
-        className="grid grid-cols-4 gap-1 rounded-full border border-line p-1"
-        role="group"
-        aria-label="Período"
-      >
-        {(Object.keys(LEN) as Period[]).map((k) => (
-          <button
-            key={k}
-            aria-pressed={per === k}
-            onClick={() => {
-              setPer(k);
-              setOff(0);
-            }}
-            className={cx(
-              "press h-10 rounded-full text-[15px] font-bold tabular-nums",
-              per === k ? "bg-card-3 text-ink" : "text-ink-2",
-            )}
-          >
-            {k}
-          </button>
-        ))}
-      </div>
-    </>
+    <Tabs
+      label="Período"
+      options={PERIODS}
+      value={per}
+      onChange={(k) => {
+        setPer(k);
+        setOff(0);
+      }}
+    />
   );
   const range = (
     <div className="grid grid-cols-[44px_1fr_44px] items-center text-center font-semibold text-ink-2">
@@ -120,40 +118,11 @@ function ProgressoView({ t }: { t: Training }) {
   );
 
   return (
-    <>
-      <div className="relative z-[1] grid gap-5">
-        <div className="grid grid-cols-[52px_1fr] items-center gap-3 pt-[calc(var(--safe-t)+8px)]">
-          <button
-            className="press grid size-[52px] place-items-center rounded-full border border-line-2 bg-tint/8"
-            onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
-            aria-label="Voltar"
-          >
-            <Icon name="back" />
-          </button>
-          <div
-            className="grid grid-cols-3 rounded-full border border-line-2 bg-tint/8 p-1"
-            role="group"
-            aria-label="Tipo de estatística"
-          >
-            {(["treino", "nutri", "amigos"] as const).map((m) => (
-              <button
-                key={m}
-                aria-pressed={mode === m}
-                onClick={() => setMode(m)}
-                className={cx(
-                  "press min-h-11 rounded-full px-1 text-[15px] font-bold",
-                  mode === m ? "bg-tint/12 text-ink" : "text-ink-2",
-                )}
-              >
-                {m === "treino" ? "Treino" : m === "nutri" ? "Nutrição" : "Amigos"}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {mode === "amigos" ? (
-          <Amigos t={t} />
-        ) : mode === "treino" ? (
+    <div className="grid gap-6">
+      <AppHeader title="Progresso" />
+      <Tabs label="Tipo de estatística" options={MODES} value={mode} onChange={setMode} />
+      {mode === "treino" ? (
+        <>
           <TreinoStats
             t={t}
             win={win}
@@ -164,26 +133,30 @@ function ProgressoView({ t }: { t: Training }) {
             controls={controls}
             range={range}
           />
-        ) : (
-          <NutriStats t={t} win={win} controls={controls} range={range} />
-        )}
-
-        {mode === "amigos" ? null : mode === "treino" ? (
-          <>
-            <SeriesPorMusculo t={t} />
-            <Forca t={t} />
-            <Records t={t} />
-            <BodyWeight t={t} />
-            <Conquistas t={t} />
-            <Wins t={t} />
-            <Checkins t={t} />
-            <BlocosAnteriores />
-          </>
-        ) : (
+          <Forca t={t} />
+          <SeriesPorMusculo t={t} />
+          <Records t={t} />
+        </>
+      ) : mode === "corpo" ? (
+        <>
           <BodyWeight t={t} />
-        )}
-      </div>
-    </>
+          <InfoRow label="Composição corporal" value="ver medições" href="/corpo" />
+        </>
+      ) : mode === "nutricao" ? (
+        <NutriStats t={t} win={win} controls={controls} range={range} />
+      ) : (
+        <>
+          <InfoRow
+            label="Ofensiva"
+            value={`${t.streak} ${t.streak === 1 ? "treino" : "treinos"} em dia`}
+          />
+          <Conquistas t={t} />
+          <Wins t={t} />
+          <Checkins t={t} />
+          <BlocosAnteriores />
+        </>
+      )}
+    </div>
   );
 }
 
@@ -212,7 +185,7 @@ function MainChart({
         <>
           <GhostWave W={340} H={220} stroke={2} />
           <div className="absolute inset-0 grid place-content-center gap-1 text-center">
-            <b className="display text-[40px] text-acc">{nf(pts[0].y)}</b>
+            <b className="display text-[40px]">{nf(pts[0].y)}</b>
             <span className="text-mute">1 registro no período: a curva aparece a partir do 2º</span>
           </div>
         </>
@@ -234,7 +207,7 @@ function BigNumber({ label, value, unit }: { label: string; value: string; unit:
   return (
     <div>
       <span className="font-semibold text-ink-2">{label}</span>
-      <div className="display text-[44px] tabular-nums">
+      <div className="display text-[56px] tabular-nums">
         {value} <small className="text-base font-semibold text-ink-2">{unit}</small>
       </div>
     </div>
@@ -242,7 +215,7 @@ function BigNumber({ label, value, unit }: { label: string; value: string; unit:
 }
 
 const selectCls =
-  "min-h-[52px] w-full appearance-none truncate rounded-full border border-line-2 bg-tint/3 py-0 pr-9 pl-3.5 text-sm font-bold text-ink";
+  "min-h-[52px] w-full appearance-none truncate rounded-xl bg-card-2 py-0 pr-9 pl-3.5 text-sm font-bold text-ink";
 
 function Select({ children }: { children: ReactNode }) {
   return (
@@ -376,7 +349,7 @@ function TreinoStats({
       />
       {controls}
       {range}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-5">
         <StatCard title="Frequência" value={days.size} unit={days.size === 1 ? "dia" : "dias"}>
           {L <= 30 ? (
             <div className="grid h-full grid-cols-7 content-end gap-1">
@@ -505,7 +478,7 @@ function NutriStats({
       <BigNumber label="Média de calorias" value={ms.length ? nf(avg("kcal")) : "—"} unit="kcal" />
       {controls}
       {range}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-5">
         <StatCard
           title="Proteína"
           value={ms.length ? avg("p") : undefined}
@@ -524,7 +497,7 @@ function NutriStats({
                 { value: G, color: "#7C2D12" },
               ]}
             />
-            <div className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-1.5 gap-y-1 text-[13px] font-semibold text-ink-2">
+            <div className="grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-1.5 gap-y-1 text-xs font-semibold text-ink-2">
               {(
                 [
                   ["Proteína", P, "#FF5722"],
@@ -552,7 +525,7 @@ function NutriStats({
         <StatCard title="Peso" foot={`Último peso · ${fmt(last.d)}`}>
           <div className="grid h-full content-between">
             <div className="display text-[48px]">
-              {nf(last.kg, 1)} <small className="text-[15px] text-ink-2">kg</small>
+              {nf(last.kg, 1)} <small className="text-sm text-ink-2">kg</small>
             </div>
             {bwIn.length > 1 ? (
               <div className="relative h-[50px]">
@@ -587,7 +560,7 @@ function Records({ t }: { t: Training }) {
   const { program, logs } = t;
   return (
     <Card>
-      <SectionTitle title="Recordes" aside="maior carga" size="md" />
+      <SectionTitle title="Recordes" aside="maior carga" />
       <div className="grid grid-cols-2 gap-2.5">
         {program.prs.map((p) => {
           const b = bestPr(program, logs.prs, p.key);
@@ -595,9 +568,9 @@ function Records({ t }: { t: Training }) {
             <button
               key={p.key}
               onClick={() => setEdit(p.key)}
-              className="press grid gap-1 rounded-2xl bg-card-2 p-3.5 text-left"
+              className="press grid gap-1 border-t border-line pt-3 pb-1 text-left"
             >
-              <span className="text-[13px] font-bold text-ink-2">{p.name}</span>
+              <span className="text-xs font-bold text-ink-2">{p.name}</span>
               {b ? (
                 <>
                   <b className="display text-[30px]">
@@ -617,7 +590,7 @@ function Records({ t }: { t: Training }) {
           );
         })}
       </div>
-      <p className="text-[13px] text-mute">
+      <p className="text-xs text-mute">
         Cargas maiores registradas no treino entram aqui sozinhas. Nada de teste de máxima sem
         alguém de olho.
       </p>
@@ -633,7 +606,7 @@ function Records({ t }: { t: Training }) {
 }
 
 const inputCls =
-  "h-[52px] w-full rounded-[14px] border border-line-2 bg-card px-4 text-base text-ink outline-none focus:border-acc";
+  "h-[52px] w-full rounded-xl border border-transparent bg-card-2 px-4 text-base text-ink outline-none focus:border-acc";
 
 function PrForm({ t, k, onDone }: { t: Training; k: string; onDone: () => void }) {
   const [w, setW] = useState("");
@@ -728,7 +701,7 @@ function BodyWeight({ t }: { t: Training }) {
           Registrar
         </Button>
       </form>
-      <p className="text-[13px] text-mute">
+      <p className="text-xs text-mute">
         De manhã, em jejum. Olhe a média da semana. Meta: cair 0,3 a 0,5 kg por semana.
       </p>
     </Card>
@@ -740,7 +713,7 @@ function Wins({ t }: { t: Training }) {
   const wins = [...t.logs.wins].reverse().slice(0, 8);
   return (
     <Card>
-      <SectionTitle title="Vitórias" aside={t.logs.wins.length} size="md" />
+      <SectionTitle title="Vitórias" aside={t.logs.wins.length} />
       <form
         className="flex items-center gap-2.5"
         onSubmit={(e) => {
@@ -767,10 +740,7 @@ function Wins({ t }: { t: Training }) {
       {wins.length ? (
         <ul className="grid gap-2">
           {wins.map((w) => (
-            <li
-              key={w.id}
-              className="grid gap-0.5 rounded-[14px] bg-card-2 px-3.5 py-3 text-[15px]"
-            >
+            <li key={w.id} className="grid gap-0.5 border-t border-line py-3">
               <span>{w.text}</span>
               <small className="text-xs text-mute">{fmt(w.date)}</small>
             </li>
@@ -789,7 +759,7 @@ function Checkins({ t }: { t: Training }) {
     .sort((a, b) => b - a);
   return (
     <Card>
-      <SectionTitle title="Check-ins semanais" aside="todo domingo" size="md" />
+      <SectionTitle title="Check-ins semanais" aside="todo domingo" />
       {ks.length ? (
         ks.map((w) => {
           const c = t.logs.checkins[w];

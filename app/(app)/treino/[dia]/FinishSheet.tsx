@@ -42,8 +42,8 @@ export function FinishSheet({ t, i, onDone }: { t: Training; i: number; onDone: 
             aria-pressed={s.feel === v}
             onClick={() => logs.updateSession(i, { feel: v })}
             className={cx(
-              "press min-h-[52px] rounded-2xl border font-extrabold",
-              s.feel === v ? "border-acc bg-acc text-white" : "border-line-2 bg-card",
+              "press min-h-[52px] rounded-xl border font-extrabold",
+              s.feel === v ? "border-acc bg-acc text-on-acc" : "border-transparent bg-card-2",
             )}
           >
             {label}
@@ -63,7 +63,7 @@ export function FinishSheet({ t, i, onDone }: { t: Training; i: number; onDone: 
           maxLength={2000}
           onChange={(e) => logs.updateSession(i, { notes: e.target.value })}
           placeholder="Carga que travou, aparelho ocupado, como dormiu…"
-          className="min-h-[90px] w-full resize-y rounded-[14px] border border-line-2 bg-card px-3.5 py-3 text-base text-ink outline-none focus:border-acc"
+          className="min-h-[90px] w-full resize-y rounded-xl border border-transparent bg-card-2 px-3.5 py-3 text-base text-ink outline-none focus:border-acc"
         />
       </label>
       {alerts.map((a, n) => (

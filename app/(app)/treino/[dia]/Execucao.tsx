@@ -11,7 +11,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Button, CheckRow, Chip, cx } from "@/components/ui/primitives";
 import { executionAlerts } from "@/domain/alerts";
 import { programDow } from "@/domain/dates";
-import { DOW_P, fmt, kg, nf, parseNumber, repsLabel } from "@/domain/format";
+import { DOW_P, fmt, kg, nf, parseNumber } from "@/domain/format";
 import {
   BLOCK_DAYS,
   codeAt,
@@ -150,8 +150,8 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
     const dur = durationMin(s);
     foot = (
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Chip accent>
-          <Icon name="check" size={16} strokeWidth={3} />
+        <Chip>
+          <Icon name="check" size={18} className="text-acc" />
           Concluído em {fmt(s.doneOn)}
           {s.feel ? ` · ${FEEL_LABEL[s.feel]}` : ""}
           {dur ? ` · ${dur} min` : ""}
@@ -171,7 +171,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
   } else if (editable) {
     foot = (
       <Button variant="primary" size="lg" block onClick={() => setFinishing(true)}>
-        <Icon name="bolt" size={20} /> Finalizar treino
+        Finalizar treino
       </Button>
     );
   } else if (canSwap) {
@@ -182,7 +182,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
     foot = (
       <div className="grid gap-2">
         <Button variant="primary" size="lg" block onClick={makeup}>
-          <Icon name="play" size={20} /> Fazer este treino hoje
+          Fazer este treino hoje
         </Button>
         {wk > t.week ? (
           <p className="text-center text-sm text-warn">
@@ -215,14 +215,14 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
           <button
             onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
             aria-label="Voltar"
-            className="press grid size-11 place-items-center rounded-full border border-line-2 bg-tint/8"
+            className="press -ml-2.5 grid size-11 place-items-center"
           >
             <Icon name="back" />
           </button>
           <div className="min-w-0">
-            <h2 className="truncate text-[26px]">{tpl.title}</h2>
-            <small className="text-[13px] font-semibold text-mute">
-              {DOW_P[programDow(when)]}, {fmt(when)} · Semana {wk + 1} · {W.theme}
+            <h2 className="truncate text-lg">{tpl.title}</h2>
+            <small className="block truncate text-sm text-mute">
+              {DOW_P[programDow(when)]}, {fmt(when)}, semana {wk + 1}
             </small>
           </div>
           <Elapsed s={s} fallback={tpl.minutes[wk]} />
@@ -241,7 +241,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
             <p
               key={n}
               className={cx(
-                "rounded-2xl px-4 py-3 text-sm leading-relaxed",
+                "rounded-xl px-4 py-3 text-sm leading-relaxed",
                 a.tone === "warn" ? "bg-warn-soft text-warn" : "bg-acc-soft text-acc-ink",
               )}
             >
@@ -249,7 +249,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
             </p>
           ))}
           <details className="group" open={wk === 0 && i < 3}>
-            <summary className="cursor-pointer list-none text-sm font-bold text-acc-2">
+            <summary className="cursor-pointer list-none text-sm text-ink-2 underline decoration-dim underline-offset-4">
               O que é RPE? RPE 7 = sobraram 3 repetições
             </summary>
             <p className="mt-1.5 text-sm text-mute">{program.rpeExplain}</p>
@@ -298,7 +298,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
           </Block>
 
           {s.doneOn && (s.feel || s.notes) ? (
-            <section className="grid gap-1.5 rounded-card border border-line bg-card p-4">
+            <section className="grid gap-1.5 border-t border-line pt-4">
               <b>
                 {s.feel ? FEEL_LABEL[s.feel] : ""}
                 {s.pain ? " · marcou dor" : ""}
@@ -407,7 +407,7 @@ function plannedLoad(
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="grid gap-2">
-      <h3 className="display text-[20px] text-mute">{title}</h3>
+      <h3 className="text-lg">{title}</h3>
       {children}
     </section>
   );
@@ -428,7 +428,7 @@ function Elapsed({ s, fallback }: { s: SessionLog; fallback: number }) {
   }, [running]);
   const secs = running && now ? Math.max(0, Math.floor((now - s.startedAt!) / 1000)) : 0;
   return (
-    <span className="inline-flex items-center gap-1.5 text-[15px] font-extrabold text-ink-2 tabular-nums">
+    <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-ink-2 tabular-nums">
       <Icon name="timer" size={18} />
       {running ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : `~${fallback}′`}
     </span>
@@ -479,28 +479,26 @@ function ExerciseCard({
   return (
     <article
       className={cx(
-        "grid gap-3 rounded-card border bg-card p-4",
-        allDone ? "border-line-2" : "border-line",
+        "grid gap-3 border-t border-line py-5 transition-opacity",
+        allDone && "opacity-60",
       )}
     >
       <div className="grid grid-cols-[48px_1fr] items-center gap-3">
         <MuscleThumb group={e.g} />
         <div>
-          <h3 className="text-[17px] leading-tight">{name}</h3>
-          <span className="text-[13px] font-semibold text-mute">
+          <h4 className="text-lg leading-tight">{name}</h4>
+          <span className="text-xs font-semibold text-mute">
             {e.g} · descanso {e.rest}
           </span>
           {sub ? (
-            <small className="block text-[13px] text-acc-2">
-              No lugar de {e.name.split(" (")[0]}
-            </small>
+            <small className="block text-xs text-acc-2">No lugar de {e.name.split(" (")[0]}</small>
           ) : null}
         </div>
       </div>
-      <div className="flex flex-wrap gap-1.5">
-        <Chip>
-          {p.s} × {p.r} @ RPE {nf(p.rpe, 1)}
-        </Chip>
+      <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-mute [&_span]:text-base [&_span]:font-normal">
+        <b className="font-bold text-ink">
+          {p.s} × {p.r}, RPE {nf(p.rpe, 1)}
+        </b>
         {p.xl ? <Chip>+{p.xl} extra esquerda</Chip> : null}
         {!e.cardio ? (
           <Chip>
@@ -547,10 +545,9 @@ function ExerciseCard({
                   checked={!!s.checked[k]}
                   onToggle={() => toggle(k, shortName, sec)}
                   label={label}
-                  sub={`${repsLabel(p.r)} · RPE ${nf(p.rpe, 1)}`}
                   disabled={!editable}
                 />
-                <label className="flex h-[52px] items-center rounded-[14px] border border-line bg-card-2 px-2.5 focus-within:border-acc">
+                <label className="flex h-[52px] items-center rounded-xl border border-transparent bg-card-2 px-2.5 focus-within:border-acc">
                   <input
                     inputMode="decimal"
                     aria-label={`Carga ${extra ? "série extra" : `série ${n + 1}`} ${shortName}`}
@@ -564,9 +561,9 @@ function ExerciseCard({
                       )
                     }
                     onBlur={(ev) => (sub ? undefined : checkPr(e.id, ev.target.value))}
-                    className="w-full bg-transparent px-1 text-right text-[17px] font-bold outline-none placeholder:font-semibold placeholder:text-dim disabled:opacity-60"
+                    className="w-full bg-transparent px-1 text-right text-lg font-bold outline-none placeholder:font-semibold placeholder:text-dim disabled:opacity-60"
                   />
-                  <span className="text-[13px] font-semibold text-mute">kg</span>
+                  <span className="text-xs font-semibold text-mute">kg</span>
                 </label>
               </div>
             );

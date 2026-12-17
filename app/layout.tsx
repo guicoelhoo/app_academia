@@ -1,19 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { Barlow_Condensed, Inter } from "next/font/google";
+import { Barlow, Barlow_Condensed } from "next/font/google";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
-const inter = Inter({
-  variable: "--font-inter",
+// Servidas pelo próprio app (CSP e offline). Texto em Barlow; nome do treino e números grandes
+// (.display) na versão condensada da mesma família.
+const text = Barlow({
+  variable: "--font-barlow-text",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800", "900"],
+  weight: ["400", "500", "600"],
 });
-
-// Títulos (h1, h2, .display): condensada em caixa alta. Servida pelo próprio app (CSP e offline).
 const barlow = Barlow_Condensed({
   variable: "--font-barlow",
   subsets: ["latin"],
-  weight: ["600", "700"],
+  weight: ["600"],
 });
 
 export const metadata: Metadata = {
@@ -36,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     // data-theme é aplicado pelo script antes da hidratação, por isso o aviso fica suprimido.
     <html
       lang="pt-BR"
-      className={`${inter.variable} ${barlow.variable} h-full antialiased`}
+      className={`${text.variable} ${barlow.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>

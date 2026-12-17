@@ -36,7 +36,7 @@ export function LoadSheet({
     <div className="grid gap-5">
       <label className="grid gap-1.5 text-sm font-semibold text-ink-2">
         Carga da série{barbell ? ", com a barra" : dumbbell ? ", em cada halter" : ""}
-        <span className="flex h-[60px] items-center rounded-2xl border border-line-2 bg-card px-4 focus-within:border-acc">
+        <span className="flex h-[60px] items-center rounded-xl border border-transparent bg-card-2 px-4 focus-within:border-acc">
           <input
             inputMode="decimal"
             value={raw}
@@ -65,8 +65,8 @@ export function LoadSheet({
               <span
                 key={n}
                 className={cx(
-                  "grid w-9 flex-none place-items-center rounded-md text-[13px] font-bold tabular-nums",
-                  p >= 10 ? "bg-acc text-white" : "bg-ink text-bg",
+                  "grid w-9 flex-none place-items-center rounded-md text-xs font-bold tabular-nums",
+                  p >= 10 ? "bg-acc text-on-acc" : "bg-ink text-bg",
                 )}
                 style={{ height: HEIGHT[p] }}
               >
@@ -123,7 +123,7 @@ export function LoadSheet({
                     {kgText(s.kg)} kg × {s.reps}
                   </b>
                   {barbell && s.kg > bar ? (
-                    <small className="text-[13px] text-mute">
+                    <small className="text-xs text-mute">
                       {platesFor(s.kg, bar, prefs.plates).perSide.map(kgText).join(" + ")} de cada
                       lado
                     </small>
@@ -140,7 +140,7 @@ export function LoadSheet({
               : "Digite a carga para ver as séries."}
           </p>
         )}
-        <p className="text-[13px] text-mute">
+        <p className="text-xs text-mute">
           Descanse 1 min entre elas. Não contam como séries do treino.
         </p>
       </section>
@@ -161,7 +161,7 @@ function Choice({
 }) {
   return (
     <div className="grid gap-1.5" role="group" aria-label={label}>
-      <span className="text-[13px] font-semibold text-ink-2">{label}</span>
+      <span className="text-xs font-semibold text-ink-2">{label}</span>
       <div className="flex flex-wrap gap-1.5">
         {options.map((o) => (
           <button

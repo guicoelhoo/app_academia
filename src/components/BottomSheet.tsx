@@ -42,7 +42,7 @@ export function BottomSheet({
         if (e.target === ref.current) onClose(); // clique no fundo
       }}
       aria-label={title}
-      className="sheet fixed inset-x-0 top-auto bottom-0 m-0 mx-auto max-h-[88dvh] w-full max-w-[520px] overflow-y-auto rounded-t-[26px] border border-b-0 border-line-2 bg-sheet p-0 text-ink backdrop:bg-black/55"
+      className="sheet fixed inset-x-0 top-auto bottom-0 m-0 mx-auto max-h-[88dvh] w-full max-w-[520px] overflow-y-auto rounded-t-xl border border-b-0 border-line-2 bg-sheet p-0 text-ink backdrop:bg-black/55"
     >
       <div className="grid gap-3.5 px-[18px] pt-2.5 pb-[calc(22px+var(--safe-b))]">
         <span
@@ -50,7 +50,7 @@ export function BottomSheet({
           aria-hidden="true"
         />
         <div className="flex items-center justify-between gap-3">
-          <h3 className="text-[21px]">{title}</h3>
+          <h3 className="text-lg">{title}</h3>
           <button
             onClick={onClose}
             aria-label="Fechar"

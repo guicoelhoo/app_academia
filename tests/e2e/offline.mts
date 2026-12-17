@@ -101,12 +101,12 @@ try {
   check(true, "Início abre sem internet");
   for (const [label, title] of [
     ["Treinos", "Treinos"],
-    ["Progresso", null],
+    ["Amigos", "Amigos"],
+    ["Progresso", "Progresso"],
     ["Nutrição", "Nutrição"],
-    ["Perfil", "Perfil"],
     ["Início", null],
   ] as const) {
-    await page.click(`nav a[aria-label="${label}"]`);
+    await page.getByRole("navigation").getByRole("link", { name: label }).click();
     await page.waitForURL(
       (u) =>
         u.pathname ===
@@ -119,22 +119,12 @@ try {
   }
 
   // 3. Sem internet: abrir o treino, marcar série e anotar carga. Em dia de descanso o Início não
-  //    tem "Começar treino": usa "Fazer outro treino hoje" (o teste não depende do dia da semana).
+  //    tem "Começar treino": usa "Treinar hoje", com o próximo da fila (o teste não depende do dia da semana).
   const start = page.getByRole("link", {
     name: /Começar treino|Continuar treino|Ver resumo do treino/,
   });
-  const swap = page.getByRole("button", { name: "Fazer outro treino hoje" });
-  await start.or(swap).first().waitFor({ timeout: 15000 });
-  if (await start.isVisible()) await start.click();
-  else {
-    await swap.click();
-    await page
-      .getByRole("dialog")
-      .getByRole("button")
-      .filter({ hasText: /Previsto|faltando/ })
-      .first()
-      .click();
-  }
+  const rest = page.getByRole("button", { name: "Treinar hoje" });
+  await start.or(rest).first().click({ timeout: 15000 });
   await page.waitForURL(/\/treino\/\d+/, { timeout: 15000 });
   // Rodadas anteriores podem ter concluído o treino: desfaz para repetir o fluxo.
   const undo = page.getByRole("button", { name: "Desfazer" });
@@ -264,7 +254,8 @@ try {
   // 8. Sair da conta sem internet com algo pendente: não sai e não apaga nada
   await context.setOffline(true);
   await addCup();
-  await page.click('nav a[aria-label="Perfil"]');
+  await page.getByRole("navigation").getByRole("link", { name: "Início" }).click();
+  await page.getByRole("link", { name: "Abrir perfil" }).click({ timeout: 15000 });
   await page.waitForURL((u) => u.pathname === "/perfil", { timeout: 15000 });
   await page.click('button[aria-label="Configurações"]');
   await page.getByRole("button", { name: "Sair da conta" }).click();

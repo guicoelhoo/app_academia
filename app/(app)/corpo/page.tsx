@@ -1,8 +1,8 @@
 "use client";
 // Composição corporal (bioimpedância): última medição, evolução mês a mês, gordura e músculo por
 // região com a diferença esquerda × direita, todos os valores e o histórico.
-import { useRouter } from "next/navigation";
 import { Fragment, useRef, useState, type FormEvent } from "react";
+import { AppHeader } from "@/components/AppHeader";
 import { BottomSheet } from "@/components/BottomSheet";
 import { GhostWave, LineChart } from "@/components/charts";
 import { SegmentFigure } from "@/components/SegmentFigure";
@@ -31,8 +31,8 @@ export default function Corpo() {
     return (
       <div className="grid gap-5 pt-4" aria-busy="true" aria-label="Carregando">
         <div className="h-14 rounded-full bg-card" />
-        <div className="h-40 rounded-card bg-card" />
-        <div className="h-56 rounded-card bg-card" />
+        <div className="h-40 rounded-xl bg-card" />
+        <div className="h-56 rounded-xl bg-card" />
       </div>
     );
   return <CorpoView t={t} />;
@@ -46,7 +46,6 @@ const CHART: { key: ScanMetric; label: string }[] = [
 ];
 
 function CorpoView({ t }: { t: Training }) {
-  const router = useRouter();
   const scans = sortScans(Object.values(t.logs.scans));
   const last = scans.at(-1);
   const prev = scans.at(-2);
@@ -54,23 +53,19 @@ function CorpoView({ t }: { t: Training }) {
 
   return (
     <div className="grid gap-5">
-      <div className="grid grid-cols-[52px_1fr_52px] items-center pt-[calc(var(--safe-t)+8px)]">
-        <button
-          className="press grid size-[52px] place-items-center rounded-full border border-line-2"
-          onClick={() => (window.history.length > 1 ? router.back() : router.push("/perfil"))}
-          aria-label="Voltar"
-        >
-          <Icon name="back" />
-        </button>
-        <h1 className="text-center text-[26px]">Composição corporal</h1>
-        <button
-          className="press grid size-[52px] place-items-center rounded-full border border-line-2"
-          onClick={() => setEditing("new")}
-          aria-label="Nova medição"
-        >
-          <Icon name="plus" />
-        </button>
-      </div>
+      <AppHeader
+        title="Composição corporal"
+        back="/perfil"
+        action={
+          <button
+            className="press grid size-11 place-items-center"
+            onClick={() => setEditing("new")}
+            aria-label="Nova medição"
+          >
+            <Icon name="plus" size={26} />
+          </button>
+        }
+      />
 
       {last ? (
         <>
@@ -93,7 +88,7 @@ function CorpoView({ t }: { t: Training }) {
         </Card>
       )}
 
-      <p className="text-[13px] text-mute">
+      <p className="text-xs text-mute">
         Meça sempre nas mesmas condições: de manhã, em jejum, depois do banheiro. A bioimpedância
         varia com a hidratação, então vale mais a tendência do que uma medição isolada.
       </p>
@@ -142,25 +137,25 @@ function Latest({ last, prev }: { last: BodyScan; prev?: BodyScan }) {
       <dl className="grid grid-cols-3 gap-3">
         {items.map((x) => (
           <div key={x.label} className="grid content-start gap-0.5">
-            <dt className="text-[13px] font-semibold text-mute">{x.label}</dt>
+            <dt className="text-xs font-semibold text-mute">{x.label}</dt>
             <dd className="display text-[34px] tabular-nums">
               {x.value != null ? nf(x.value, 1) : "—"}
               <small className="ml-1 text-sm font-semibold text-ink-2">{x.unit}</small>
             </dd>
             {x.pct != null ? (
-              <dd className="text-[13px] font-semibold text-ink-2 tabular-nums">
+              <dd className="text-xs font-semibold text-ink-2 tabular-nums">
                 {nf(x.pct, 1)}% do peso
               </dd>
             ) : null}
             {x.delta != null ? (
-              <dd className="text-[13px] font-semibold text-ink-2 tabular-nums">
+              <dd className="text-xs font-semibold text-ink-2 tabular-nums">
                 {signed(x.delta)} kg
               </dd>
             ) : null}
           </div>
         ))}
       </dl>
-      <p className="text-[13px] text-mute">
+      <p className="text-xs text-mute">
         {prev
           ? `vs ${fmt(prev.date)}, ${diffDays(prev.date, last.date)} dias antes`
           : "A comparação aparece a partir da 2ª medição"}
@@ -178,7 +173,7 @@ function Trend({ scans }: { scans: BodyScan[] }) {
   const unit = METRICS.find((m) => m.key === key)!.unit;
   return (
     <section className="grid gap-3">
-      <SectionTitle title="Evolução" size="md" aside={`${scans.length} medições`} />
+      <SectionTitle title="Evolução" aside={`${scans.length} medições`} />
       <div className="grid grid-cols-4 gap-1 rounded-full border border-line p-1" role="group">
         {CHART.map((c) => (
           <button
@@ -186,7 +181,7 @@ function Trend({ scans }: { scans: BodyScan[] }) {
             aria-pressed={key === c.key}
             onClick={() => setKey(c.key)}
             className={cx(
-              "press h-10 rounded-full text-[15px] font-bold",
+              "press h-10 rounded-full text-sm font-bold",
               key === c.key ? "bg-card-3 text-ink" : "text-ink-2",
             )}
           >
@@ -250,10 +245,7 @@ function Segments({ last }: { last: BodyScan }) {
       {asym.length ? (
         <ul className="grid gap-2">
           {asym.map((a) => (
-            <li
-              key={a.pair}
-              className="rounded-[14px] bg-card-2 px-3.5 py-3 text-[15px] tabular-nums"
-            >
+            <li key={a.pair} className="rounded-xl bg-card-2 px-3.5 py-3 text-sm tabular-nums">
               {a.bigger ? (
                 <>
                   <b>
@@ -294,7 +286,7 @@ function AllValues({ last, prev }: { last: BodyScan; prev?: BodyScan }) {
     <Card>
       <SectionTitle
         title="Todos os valores"
-        size="md"
+
         aside={prev ? `vs ${fmt(prev.date)}` : undefined}
       />
       <dl className="grid">
@@ -303,13 +295,13 @@ function AllValues({ last, prev }: { last: BodyScan; prev?: BodyScan }) {
             key={m.key + m.unit}
             className="grid grid-cols-[1fr_auto_64px] items-baseline gap-3 border-b border-line py-2.5 last:border-0"
           >
-            <dt className="text-[15px] text-ink-2">{m.label}</dt>
-            <dd className="text-[15px] font-bold tabular-nums">
+            <dt className="text-sm text-ink-2">{m.label}</dt>
+            <dd className="text-sm font-bold tabular-nums">
               {nf(Number(last[m.key]), m.digits)}
               {m.unit ? ` ${m.unit}` : ""}
               {m.key === "fat" && last.fatPct != null ? ` · ${nf(last.fatPct, 1)}%` : ""}
             </dd>
-            <dd className="text-right text-[13px] font-semibold text-mute tabular-nums">
+            <dd className="text-right text-xs font-semibold text-mute tabular-nums">
               {d[m.key] != null ? signed(d[m.key]!, m.digits) : ""}
             </dd>
           </div>
@@ -322,13 +314,13 @@ function AllValues({ last, prev }: { last: BodyScan; prev?: BodyScan }) {
 function History({ scans, onOpen }: { scans: BodyScan[]; onOpen: (s: BodyScan) => void }) {
   return (
     <section className="grid gap-3">
-      <SectionTitle title="Histórico" size="md" />
+      <SectionTitle title="Histórico" />
       <ul className="grid gap-2">
         {[...scans].reverse().map((s) => (
           <li key={s.date}>
             <button
               onClick={() => onOpen(s)}
-              className="press grid w-full grid-cols-[1fr_auto_auto] items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 text-left"
+              className="press grid w-full grid-cols-[1fr_auto_auto] items-center gap-3 border-t border-line py-3 text-left"
             >
               <span className="font-semibold">{fmtLong(s.date)}</span>
               <span className="text-sm text-ink-2 tabular-nums">
@@ -345,7 +337,7 @@ function History({ scans, onOpen }: { scans: BodyScan[]; onOpen: (s: BodyScan) =
 
 // ---------------------------------------------------------------- formulário
 const inputCls =
-  "h-[48px] w-full rounded-[12px] border border-line-2 bg-card px-3 text-base text-ink tabular-nums outline-none focus:border-acc";
+  "h-[48px] w-full rounded-xl border border-transparent bg-card-2 px-3 text-base text-ink tabular-nums outline-none focus:border-acc";
 /** Campo que a leitura da imagem pediu para conferir. */
 const reviewCls = "border-warn bg-warn-soft";
 
@@ -433,7 +425,7 @@ function ScanForm({
     return p ? `antes ${p}` : "";
   };
   const field = (k: string, label: string, unit?: string) => (
-    <label key={k} className="grid gap-1 text-[13px] font-semibold text-ink-2">
+    <label key={k} className="grid gap-1 text-xs font-semibold text-ink-2">
       <span>
         {label}
         {unit ? <span className="text-mute"> ({unit})</span> : null}
@@ -508,13 +500,13 @@ function ScanForm({
               />
             </span>
           ) : null}
-          <p className="text-[13px] text-mute" role="status">
+          <p className="text-xs text-mute" role="status">
             {readNote ||
               "Use o relatório completo exportado pelo app (“Human body composition analysis report”). A imagem é lida no próprio celular."}
           </p>
         </div>
       ) : null}
-      <label className="grid gap-1 text-[13px] font-semibold text-ink-2">
+      <label className="grid gap-1 text-xs font-semibold text-ink-2">
         Data da medição
         <input
           type="date"
@@ -532,8 +524,8 @@ function ScanForm({
       <fieldset className="grid grid-cols-[1fr_88px_88px] items-center gap-2">
         <legend className="mb-2 text-sm font-bold">Por região (kg)</legend>
         <span />
-        <span className="text-center text-[13px] font-semibold text-mute">Músculo</span>
-        <span className="text-center text-[13px] font-semibold text-mute">Gordura</span>
+        <span className="text-center text-xs font-semibold text-mute">Músculo</span>
+        <span className="text-center text-xs font-semibold text-mute">Gordura</span>
         {REGIONS.map((r) => (
           <Fragment key={r}>
             <span className="text-sm font-semibold text-ink-2">{REGION_NAME[r]}</span>

@@ -15,7 +15,7 @@ export function EmptyState({
     <section className="grid min-h-[70dvh] content-center justify-items-start gap-5">
       <Image src="/brand/brasa-symbol.svg" alt="" width={56} height={56} />
       <div className="grid gap-2">
-        <h1 className="text-[34px] leading-[1.05] font-extrabold tracking-tight">{title}</h1>
+        <h1 className="text-[30px] font-extrabold">{title}</h1>
         <p className="max-w-[34ch] text-mute">{body}</p>
       </div>
       {children}

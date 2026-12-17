@@ -45,7 +45,7 @@ export function Celebrate({ party, setParty }: { party: Party; setParty: (p: Par
               />
             ))}
           </div>
-          <div className="relative grid grid-cols-[44px_1fr] items-center gap-3 rounded-[20px] bg-acc px-4 py-3.5 text-white shadow-[var(--shadow-float)]">
+          <div className="relative grid grid-cols-[44px_1fr] items-center gap-3 rounded-xl bg-acc px-4 py-3.5 text-on-acc shadow-[var(--shadow-float)]">
             <span className="grid size-11 place-items-center rounded-full bg-white">
               <FlameIcon size={28} />
             </span>

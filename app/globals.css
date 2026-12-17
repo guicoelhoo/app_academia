@@ -8,15 +8,16 @@
 :root {
   --bg: #000000;
   --bg-rgb: 0 0 0;
-  --card: #121212;
-  --card-2: #1a1a1a;
-  --card-3: #262626;
-  --line: rgb(255 255 255 / 0.06);
-  --line-2: rgb(255 255 255 / 0.1);
-  --ink: #fafafa;
-  --ink-2: #d4d4d4;
-  --mute: #8f8f8f;
-  --dim: #525252;
+  --card: #141312;
+  --card-2: #1d1c1a;
+  --card-3: #2a2826;
+  --line: rgb(255 250 240 / 0.11);
+  --line-2: rgb(255 250 240 / 0.18);
+  --ink: #f4f2ef;
+  --ink-2: #c9c5bf;
+  --mute: #98948e;
+  --dim: #57534e;
+  --on-acc: #140602; /* texto sobre o laranja: preto passa em contraste (7:1), branco não */
   --acc: #ff5722;
   --acc-2: #ff7a4d;
   --acc-soft: rgb(255 87 34 / 0.16);
@@ -24,40 +25,31 @@
   --acc-ink: #ffd9cc;
   --acc-ink-2: #ffb199;
   --tint: #ffffff; /* camadas translúcidas: branco no escuro, preto no claro */
-  --sheet: #141414;
-  --raised: #1f1f1f;
-  --glass: rgb(38 38 38 / 0.8);
-  --nav-on: #121212;
+  --sheet: #141312;
+  --raised: #21201e;
   --warn: #fde68a;
   --warn-soft: rgb(234 179 8 / 0.13);
   --danger: #f87171;
-  --fig: #333333;
+  --fig: #33312e;
   --ghost: #404040;
-  --food-1: #5a2e1c;
-  --food-2: #3b3a22;
-  --food-3: #24343a;
-  --food-ink: #fbe3d6;
   --shadow-float: 0 10px 40px rgb(0 0 0 / 0.55);
-  --hero: linear-gradient(170deg, #1a1a1a, #101010 70%);
-  --radius: 20px;
-  --radius-poster: 30px;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   color-scheme: dark;
 }
 
 html[data-theme="light"] {
-  --bg: #f4f4f5;
-  --bg-rgb: 244 244 245;
+  --bg: #f7f5f2;
+  --bg-rgb: 247 245 242;
   --card: #ffffff;
-  --card-2: #f4f4f5;
-  --card-3: #e4e4e7;
-  --line: rgb(0 0 0 / 0.07);
-  --line-2: rgb(0 0 0 / 0.12);
-  --ink: #18181b;
-  --ink-2: #3f3f46;
-  --mute: #6b6b74;
-  --dim: #a1a1aa;
+  --card-2: #ebe8e3; /* campos e botões: precisa aparecer tanto no fundo quanto na folha branca */
+  --card-3: #dcd8d1;
+  --line: rgb(30 20 10 / 0.1);
+  --line-2: rgb(30 20 10 / 0.17);
+  --ink: #1b1917;
+  --ink-2: #423e39;
+  --mute: #65605a;
+  --dim: #a39d95;
   --acc-2: #c2410c; /* laranja escuro: o #FF5722 não passa em contraste como texto no branco */
   --acc-soft: rgb(255 87 34 / 0.12);
   --acc-ink: #9a3412;
@@ -65,19 +57,12 @@ html[data-theme="light"] {
   --tint: #000000;
   --sheet: #ffffff;
   --raised: #ffffff;
-  --glass: rgb(255 255 255 / 0.86);
-  --nav-on: #f4f4f5;
   --warn: #92400e;
   --warn-soft: rgb(234 179 8 / 0.16);
   --danger: #dc2626;
-  --fig: #d4d4d8;
-  --ghost: #d4d4d8;
-  --food-1: #fde2d6;
-  --food-2: #f1efcf;
-  --food-3: #d9ecef;
-  --food-ink: #5a2e1c;
+  --fig: #d2cdc5;
+  --ghost: #d2cdc5;
   --shadow-float: 0 10px 30px rgb(0 0 0 / 0.12);
-  --hero: linear-gradient(170deg, #ffffff, #fafafa 70%);
   color-scheme: light;
 }
 
@@ -100,19 +85,29 @@ html[data-theme="light"] {
   --color-tint: var(--tint);
   --color-sheet: var(--sheet);
   --color-raised: var(--raised);
-  --color-glass: var(--glass);
-  --color-nav-on: var(--nav-on);
+  --color-on-acc: var(--on-acc);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --color-danger: var(--danger);
-  --color-food-1: var(--food-1);
-  --color-food-2: var(--food-2);
-  --color-food-3: var(--food-3);
-  --color-food-ink: var(--food-ink);
-  --radius-card: var(--radius);
-  --radius-poster: var(--radius-poster);
-  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-display: var(--font-barlow), "Arial Narrow", var(--font-inter), system-ui, sans-serif;
+  /* Um canto só para tudo que tem fundo (botão, campo, folha); redondo só em foto e bolinha. */
+  --radius-md: 6px;
+  --radius-xl: 12px;
+  --radius-2xl: 12px;
+  --radius-card: 12px;
+  /* Cinco tamanhos de texto: 13, 15, 16, 18 e 30. Números grandes usam .display. */
+  --text-xs: 13px;
+  --text-sm: 15px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 18px;
+  --text-2xl: 18px;
+  /* Três pesos: 400, 500 e 600 (a Barlow é servida só nesses). */
+  --font-weight-semibold: 500;
+  --font-weight-bold: 600;
+  --font-weight-extrabold: 600;
+  --font-weight-black: 600;
+  --font-sans: var(--font-barlow-text), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-barlow), "Arial Narrow", var(--font-barlow-text), sans-serif;
 }
 
 /* Sem o "elástico" do iOS na página inteira: ao puxar além do fim, a tela não abre um vão vazio
@@ -134,29 +129,35 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Títulos de tela e de seção: condensados em caixa alta (só no CSS; o texto fica como é escrito). */
-h1,
-h2,
+/* A condensada é só para o "placar": nome do treino e números grandes. O resto é Barlow normal. */
 .display {
   font-family: var(--font-display);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.005em;
-  line-height: 0.98;
+  font-weight: 600;
+  line-height: 0.95;
 }
-/* Unidade ao lado do número grande ("kg", "dias") fica na fonte do texto, em minúscula. */
-h1 small,
-h2 small,
+/* Unidade ao lado do número grande ("kg", "dias") fica na fonte do texto. */
 .display small {
   font-family: var(--font-sans);
-  text-transform: none;
-  letter-spacing: normal;
+  font-weight: 400;
 }
+h1,
+h2,
 h3,
 h4 {
-  font-weight: 700;
-  letter-spacing: -0.015em;
+  font-weight: 600;
   line-height: 1.15;
+}
+
+/* A linha de cima separa seções: logo abaixo do título ou das abas ela sobraria. */
+header + .section,
+[role="group"] + .section,
+div > .section:first-child {
+  border-top-width: 0;
+}
+header + .section:not(.flex),
+[role="group"] + .section:not(.flex),
+div > .section:first-child:not(.flex) {
+  padding-top: 0;
 }
 
 /* Toque: encolhe um pouco ao apertar. */

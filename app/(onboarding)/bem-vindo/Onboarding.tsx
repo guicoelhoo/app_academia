@@ -171,7 +171,7 @@ function Flow({
             title="Antes de começar"
             lead="O Brasa guarda seus treinos e dados de saúde só para você."
           >
-            <label className="flex items-start gap-3 text-[15px] text-ink-2">
+            <label className="flex items-start gap-3 text-sm text-ink-2">
               <input
                 type="checkbox"
                 checked={terms}
@@ -213,10 +213,10 @@ function Flow({
                 autoCorrect="off"
                 spellCheck={false}
                 maxLength={30}
-                className="h-[56px] w-full rounded-[14px] border border-line-2 bg-card px-4 text-lg text-ink outline-none focus:border-acc"
+                className="h-[56px] w-full rounded-xl border border-transparent bg-card-2 px-4 text-lg text-ink outline-none focus:border-acc"
               />
             </label>
-            <small className="text-[13px] text-mute">
+            <small className="text-xs text-mute">
               3 a 30 letras minúsculas, números, ponto ou _.
             </small>
           </Q>
@@ -368,7 +368,7 @@ function Flow({
                 onChange={(steps) => setTargets({ ...targets, steps })}
               />
             </div>
-            <small className="text-[13px] text-mute">
+            <small className="text-xs text-mute">
               Estimativa pela fórmula de Mifflin-St Jeor e pelos seus dias de treino. Não substitui
               um profissional.
             </small>
@@ -378,7 +378,7 @@ function Flow({
 
       <div className="grid gap-3">
         {err ? (
-          <p role="alert" className="rounded-2xl bg-warn-soft px-4 py-3 text-sm text-warn">
+          <p role="alert" className="rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">
             {err}
           </p>
         ) : null}
@@ -387,7 +387,7 @@ function Flow({
             <button
               onClick={() => (setErr(""), setI(i - 1))}
               disabled={busy}
-              className="press h-14 rounded-2xl border border-line-2 bg-card-2 text-[17px] font-bold"
+              className="press h-14 rounded-xl border border-transparent bg-card-2 text-lg font-bold"
             >
               Voltar
             </button>
@@ -395,7 +395,7 @@ function Flow({
           <button
             onClick={next}
             disabled={!ready[step] || busy}
-            className="press h-14 rounded-2xl bg-acc text-[17px] font-bold text-white disabled:opacity-40"
+            className="press h-14 rounded-xl bg-acc text-lg font-bold text-on-acc disabled:opacity-40"
           >
             {step === "targets" ? (busy ? "Salvando…" : "Começar") : "Continuar"}
           </button>
@@ -409,7 +409,7 @@ function Q({ title, lead, children }: { title: string; lead?: string; children: 
   return (
     <div className="grid gap-5">
       <div className="grid gap-2">
-        <h1 className="text-[40px]">{title}</h1>
+        <h1 className="text-[30px]">{title}</h1>
         {lead ? <p className="text-mute">{lead}</p> : null}
       </div>
       {children}
@@ -440,9 +440,9 @@ function Options<T extends string | number>({
           aria-checked={value === v}
           onClick={() => onPick(v)}
           className={cx(
-            "press min-h-14 rounded-2xl border px-4 text-left text-[17px] font-bold",
+            "press min-h-14 rounded-xl border px-4 text-left text-lg font-bold",
             cols === 3 && "text-center",
-            value === v ? "border-acc bg-acc text-white" : "border-line-2 bg-card",
+            value === v ? "border-acc bg-acc text-on-acc" : "border-transparent bg-card-2",
           )}
         >
           {label}
@@ -530,10 +530,10 @@ function TargetRow({
   const b =
     "press grid size-10 place-items-center rounded-full border border-line-2 text-lg font-bold";
   return (
-    <div className="grid grid-cols-[1fr_auto] items-center gap-3 rounded-2xl border border-line bg-card px-4 py-2.5">
+    <div className="grid grid-cols-[1fr_auto] items-center gap-3 border-t border-line py-2.5">
       <span>
         <b className="font-bold">{label}</b>
-        <small className="block text-[13px] text-mute">{unit}</small>
+        <small className="block text-xs text-mute">{unit}</small>
       </span>
       <span className="flex items-center gap-2">
         <button

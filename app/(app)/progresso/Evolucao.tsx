@@ -2,6 +2,7 @@
 // Progresso → Força estimada e séries por músculo na semana do bloco.
 import { useMemo, useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
+import { Bar } from "@/components/MetricRow";
 import { LineChart } from "@/components/charts";
 import { Icon } from "@/components/ui/Icon";
 import { Card, SectionTitle, cx } from "@/components/ui/primitives";
@@ -20,7 +21,7 @@ export function Forca({ t }: { t: Training }) {
   const shown = list.find((x) => x.id === open);
   return (
     <Card>
-      <SectionTitle title="Força estimada" aside="1 repetição" size="md" />
+      <SectionTitle title="Força estimada" aside="1 repetição" />
       {list.length ? (
         <ul className="grid">
           {(all ? list : list.slice(0, 5)).map((x) => (
@@ -29,19 +30,19 @@ export function Forca({ t }: { t: Training }) {
                 onClick={() => setOpen(x.id)}
                 className="press grid w-full grid-cols-[1fr_72px_auto_16px] items-center gap-3 py-3 text-left"
               >
-                <span className="text-[15px] leading-tight font-semibold">{x.name}</span>
+                <span className="text-sm leading-tight font-semibold">{x.name}</span>
                 <span className="relative h-8">
                   {x.points.length > 1 ? <Chart x={x} small /> : null}
                 </span>
                 <span className="grid justify-items-end leading-tight tabular-nums">
                   <b className="display text-[24px]">
-                    {nf(x.now)} <small className="text-[13px] text-mute">kg</small>
+                    {nf(x.now)} <small className="text-xs text-mute">kg</small>
                   </b>
                   {x.change != null ? (
                     <small
                       className={cx(
-                        "text-[13px] font-semibold",
-                        x.change > 0 ? "text-acc-2" : "text-mute",
+                        "text-xs font-semibold",
+                        x.change > 0 ? "text-ink" : "text-mute",
                       )}
                     >
                       {pct(x.change)}
@@ -60,7 +61,7 @@ export function Forca({ t }: { t: Training }) {
         <button
           onClick={() => setAll(!all)}
           aria-expanded={all}
-          className="press min-h-11 justify-self-start text-sm font-semibold text-acc-2"
+          className="press min-h-11 justify-self-start text-sm font-semibold text-ink-2"
         >
           {all ? "Mostrar menos" : `Ver todos os ${list.length}`}
         </button>
@@ -75,7 +76,7 @@ export function Forca({ t }: { t: Training }) {
             ) : null}
             <table className="w-full text-sm tabular-nums">
               <thead>
-                <tr className="text-left text-[13px] text-mute">
+                <tr className="text-left text-xs text-mute">
                   <th className="py-1 font-semibold">Dia</th>
                   <th className="py-1 font-semibold">Série</th>
                   <th className="py-1 text-right font-semibold">Estimativa</th>
@@ -93,7 +94,7 @@ export function Forca({ t }: { t: Training }) {
                 ))}
               </tbody>
             </table>
-            <p className="text-[13px] text-mute">
+            <p className="text-xs text-mute">
               É uma conta com a carga, as repetições e o RPE da ficha: quanto você levantaria uma
               única vez. Serve para ver a tendência. Não é para testar na academia. A semana leve
               fica de fora.
@@ -126,7 +127,7 @@ export function SeriesPorMusculo({ t }: { t: Training }) {
   );
   return (
     <Card>
-      <SectionTitle title="Séries por músculo" aside={`semana ${week + 1}`} size="md" />
+      <SectionTitle title="Séries por músculo" aside={`semana ${week + 1}`} />
       <ul className="grid gap-3">
         {list.map((x) => (
           <li
@@ -134,22 +135,17 @@ export function SeriesPorMusculo({ t }: { t: Training }) {
             className="grid gap-1.5"
             aria-label={`${x.group}: ${x.done} de ${x.planned} séries`}
           >
-            <span className="flex items-baseline justify-between gap-3 text-[15px]">
+            <span className="flex items-baseline justify-between gap-3 text-sm">
               <b className="font-semibold">{x.group}</b>
               <span className="text-sm text-mute tabular-nums">
                 <b className="font-semibold text-ink">{x.done}</b> de {x.planned}
               </span>
             </span>
-            <span className="h-1 overflow-hidden rounded-full bg-card-3">
-              <i
-                className="block h-full rounded-full bg-acc"
-                style={{ width: `${Math.min(1, x.done / x.planned) * 100}%` }}
-              />
-            </span>
+            <Bar value={x.done} max={x.planned} />
           </li>
         ))}
       </ul>
-      <p className="text-[13px] text-mute">
+      <p className="text-xs text-mute">
         A meta é a da sua ficha nesta semana do bloco
         {week === 3 ? ", que é mais leve de propósito." : "."}
       </p>

@@ -33,7 +33,7 @@ export function AuthCard({
         />
       </Link>
       <div className="grid gap-2">
-        <h1 className="text-[40px] leading-[0.95]">{title}</h1>
+        <h1 className="text-[30px]">{title}</h1>
         {lead ? <p className="text-mute">{lead}</p> : null}
       </div>
       {children}
@@ -50,7 +50,7 @@ export function Field({
       {label}
       <input
         {...input}
-        className="h-[52px] w-full rounded-[14px] border border-line-2 bg-card px-4 text-base text-ink outline-none focus:border-acc"
+        className="h-[52px] w-full rounded-xl border border-transparent bg-card-2 px-4 text-base text-ink outline-none focus:border-acc"
       />
     </label>
   );
@@ -59,13 +59,13 @@ export function Field({
 export function FormMessage({ error, ok }: { error?: string; ok?: string }) {
   if (error)
     return (
-      <p role="alert" className="rounded-2xl bg-warn-soft px-4 py-3 text-sm text-warn">
+      <p role="alert" className="rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">
         {error}
       </p>
     );
   if (ok)
     return (
-      <p role="status" className="rounded-2xl bg-acc-soft px-4 py-3 text-sm text-acc-ink">
+      <p role="status" className="rounded-xl bg-acc-soft px-4 py-3 text-sm text-acc-ink">
         {ok}
       </p>
     );
@@ -77,7 +77,7 @@ export function SubmitButton({ children, pending }: { children: ReactNode; pendi
     <button
       type="submit"
       disabled={pending}
-      className="h-14 rounded-2xl bg-acc text-[17px] font-bold text-white transition active:scale-[.98] disabled:opacity-60"
+      className="h-14 rounded-xl bg-acc text-lg font-bold text-on-acc transition active:scale-[.98] disabled:opacity-60"
     >
       {pending ? "Aguarde…" : children}
     </button>

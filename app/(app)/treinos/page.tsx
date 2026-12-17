@@ -1,6 +1,5 @@
 "use client";
 // Treinos: visão do dia com todas as interações. Porte de Treinos(), heroCard() e ringsFor().
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
@@ -11,8 +10,17 @@ import { RecoveryMap } from "@/components/RecoveryMap";
 import { QuickActions, StepsForm } from "@/components/QuickActions";
 import { WeeklyCalendar } from "@/components/WeeklyCalendar";
 import { WorkoutCard } from "@/components/WorkoutCard";
-import { FlameIcon, Icon } from "@/components/ui/Icon";
-import { Button, Card, CheckRow, Chip, Fold, SectionTitle, cx } from "@/components/ui/primitives";
+import { Icon } from "@/components/ui/Icon";
+import {
+  Button,
+  Card,
+  CheckRow,
+  Chip,
+  Fold,
+  Scoreboard,
+  SectionTitle,
+  cx,
+} from "@/components/ui/primitives";
 import { addDays, parseISO, programDow, sundayOf } from "@/domain/dates";
 import { DOW, DOW_P, fmt, fmtLong, nf, short } from "@/domain/format";
 import { codeAt, exerciseList, groupsOf, weekOf } from "@/domain/program/calendar";
@@ -33,9 +41,9 @@ export default function Treinos() {
   if (!t)
     return (
       <div className="grid gap-6 pt-4" aria-busy="true" aria-label="Carregando">
-        <div className="h-16 rounded-2xl bg-card" />
-        <div className="h-24 rounded-2xl bg-card" />
-        <div className="h-72 rounded-card bg-card" />
+        <div className="h-16 rounded-xl bg-card" />
+        <div className="h-24 rounded-xl bg-card" />
+        <div className="h-72 rounded-xl bg-card" />
       </div>
     );
   return <TreinosView t={t} />;
@@ -69,20 +77,8 @@ function TreinosView({ t }: { t: Training }) {
   }
 
   return (
-    <div className="grid gap-6">
-      <AppHeader
-        title={title}
-        streak={t.streak}
-        action={
-          <Link
-            href="/perfil"
-            aria-label="Perfil e configurações"
-            className="press grid size-11 place-items-center rounded-full"
-          >
-            <Icon name="menu" />
-          </Link>
-        }
-      />
+    <div className="grid gap-8">
+      <AppHeader title={title} action={<QuickActions t={t} />} />
       <WeeklyCalendar
         sunday={sunday}
         today={today}
@@ -102,14 +98,14 @@ function TreinosView({ t }: { t: Training }) {
           };
         }}
       />
-      <DayMetrics t={t} d={sel} onSteps={() => setStepsOpen(true)} />
       <DayCard t={t} d={sel} />
+      <DayMetrics t={t} d={sel} onSteps={() => setStepsOpen(true)} />
 
       {sel === today && inBlock ? <Recovery t={t} /> : null}
 
       <section className="grid gap-3">
         <SectionTitle title="Bloco de 4 semanas" aside={`${fmt(t.start)} – ${fmt(schedule.end)}`} />
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-4 gap-3">
           {program.weeks.map((w, n) => {
             const p = weekMainProgress(program, logs.sessions, n);
             // Semana que está sendo vista: card inteiro em laranja.
@@ -118,37 +114,26 @@ function TreinosView({ t }: { t: Training }) {
               <button
                 key={n}
                 onClick={() => openWeek(n)}
-                className={cx(
-                  "press grid gap-0.5 rounded-2xl border px-2.5 py-3 text-left",
-                  now ? "border-acc bg-acc text-white" : "border-line bg-card",
-                )}
+                className={cx("press grid gap-1 text-left", !now && "text-mute")}
                 aria-label={`Semana ${n + 1}, ${w.theme}: ${p.done} de ${p.total} treinos${now ? " (em exibição)" : ""}`}
                 aria-pressed={now}
               >
-                <b className="display text-[22px]">S{n + 1}</b>
-                <small className={cx("text-xs font-semibold", now ? "text-white/85" : "text-mute")}>
-                  {w.theme}
-                </small>
-                <small className={cx("text-xs font-semibold", now ? "text-white/85" : "text-mute")}>
-                  {p.done}/{p.total}
-                </small>
-                <span
-                  className={cx(
-                    "mt-1 h-1.5 overflow-hidden rounded-full",
-                    now ? "bg-white/30" : "bg-card-3",
-                  )}
-                >
+                <span className="mb-1.5 block h-1.5 overflow-hidden rounded-full bg-card-3">
                   <i
-                    className={cx("block h-full rounded-full", now ? "bg-white" : "bg-acc")}
+                    className="block h-full rounded-full bg-acc"
                     style={{ width: `${(p.done / p.total) * 100}%` }}
                   />
                 </span>
+                <b className={cx("text-sm", now ? "font-bold" : "font-normal")}>Semana {n + 1}</b>
+                <small className="text-xs text-mute">
+                  {p.done} de {p.total}
+                </small>
               </button>
             );
           })}
         </div>
         <p className="text-sm text-mute">
-          {program.weeks[vw].rpe} · {program.weeks[vw].note}
+          {program.weeks[vw].theme}, {program.weeks[vw].rpe}. {program.weeks[vw].note}
         </p>
       </section>
 
@@ -157,8 +142,8 @@ function TreinosView({ t }: { t: Training }) {
           title="Treinos da semana"
           aside={`semana ${vw + 1}${vw === cw && inBlock ? " · atual" : ""}`}
         />
-        <div className="grid grid-cols-2 gap-3">
-          {/* Um card por dia de treino (o mesmo treino pode cair em dois dias, ex.: ABC 2×). */}
+        <div className="grid">
+          {/* Uma linha por dia de treino (o mesmo treino pode cair em dois dias, ex.: ABC 2×). */}
           {program.weekPattern.map((code, slot) => {
             if (!code) return null;
             const tpl = program.templates[code];
@@ -171,17 +156,22 @@ function TreinosView({ t }: { t: Training }) {
             return (
               <WorkoutCard
                 key={slot}
-                title={day ? `${day[0].toUpperCase() + day.slice(1)} · ${tpl.name}` : tpl.name}
-                subtitle={`${when ? fmt(when) : "ficou de fora"} · ${n} exercícios${tpl.bonus ? " · bônus" : ""}`}
+                title={tpl.name}
+                subtitle={`${when ? `${day}, ${fmt(when)}` : "ficou de fora"} · ${n} exercícios${tpl.bonus ? " · bônus" : ""}`}
                 highlighted={idx === t.activeIdx}
                 badge={
                   done ? (
-                    <Chip accent>
-                      <Icon name="check" size={14} strokeWidth={2.6} /> Feito
+                    <Chip>
+                      <Icon name="check" size={18} className="text-acc" /> Feito
                     </Chip>
                   ) : null
                 }
-                figure={<MusclePair groups={[...tpl.main, ...tpl.acc].map((e) => e.g)} />}
+                figure={
+                  <MusclePair
+                    groups={groupsOf(program, code).slice(0, 4)}
+                    className="h-14 flex-none"
+                  />
+                }
                 onOpen={() => router.push(`/treino/${idx}`)}
                 onMenu={() => setMenu(idx)}
               />
@@ -190,34 +180,34 @@ function TreinosView({ t }: { t: Training }) {
         </div>
       </section>
 
-      <Fold title="Mobilidade nas folgas">
-        <p className="text-mute">{program.recovery.offDay}</p>
-        {program.recovery.flows.map((f) => (
-          <div key={f.name} className="grid gap-1.5">
-            <b>
-              {f.name} · {f.min} min
-            </b>
-            <ul className="grid gap-1.5 text-[15px]">
-              {f.items.map((x) => (
-                <li
-                  key={x}
-                  className="relative pl-4 before:absolute before:top-[0.6em] before:left-0 before:size-1.5 before:rounded-full before:bg-dim"
-                >
-                  {x}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </Fold>
-      <Fold title="Por que a semana 4 é mais leve">
-        <p className="text-mute">{program.recovery.deload}</p>
-      </Fold>
-      <Fold title="O que é RPE">
-        <p className="text-mute">{program.rpeExplain}</p>
-      </Fold>
-
-      <QuickActions t={t} />
+      <div>
+        <Fold title="Mobilidade nas folgas">
+          <p className="text-mute">{program.recovery.offDay}</p>
+          {program.recovery.flows.map((f) => (
+            <div key={f.name} className="grid gap-1.5">
+              <b>
+                {f.name} · {f.min} min
+              </b>
+              <ul className="grid gap-1.5 text-sm">
+                {f.items.map((x) => (
+                  <li
+                    key={x}
+                    className="relative pl-4 before:absolute before:top-[0.6em] before:left-0 before:size-1.5 before:rounded-full before:bg-dim"
+                  >
+                    {x}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </Fold>
+        <Fold title="Por que a semana 4 é mais leve">
+          <p className="text-mute">{program.recovery.deload}</p>
+        </Fold>
+        <Fold title="O que é RPE">
+          <p className="text-mute">{program.rpeExplain}</p>
+        </Fold>
+      </div>
 
       <BottomSheet open={stepsOpen} onClose={() => setStepsOpen(false)} title="Passos do dia">
         {stepsOpen ? (
@@ -265,8 +255,7 @@ function FichaMenu({
           router.push(`/treino/${nx}`);
         }}
       >
-        <Icon name="play" size={20} /> Ver ficha · {DOW_P[programDow(t.dateOf(nx))]},{" "}
-        {fmt(t.dateOf(nx))}
+        Ver ficha · {DOW_P[programDow(t.dateOf(nx))]}, {fmt(t.dateOf(nx))}
       </Button>
       <Button
         block
@@ -296,7 +285,6 @@ function DayMetrics({ t, d, onSteps }: { t: Training; d: string; onSteps: () => 
   return (
     <MetricList label="Métricas do dia">
       <MetricRow
-        icon={<FlameIcon size={18} />}
         label="Calorias"
         value={m.kcal}
         max={TG.kcal}
@@ -305,7 +293,6 @@ function DayMetrics({ t, d, onSteps }: { t: Training; d: string; onSteps: () => 
         onClick={() => router.push("/nutricao")}
       />
       <MetricRow
-        icon="barbell"
         label="Volume"
         value={pv ? vol : (sp?.setsDone ?? 0)}
         max={pv || sp?.setsTotal || 1}
@@ -323,7 +310,6 @@ function DayMetrics({ t, d, onSteps }: { t: Training; d: string; onSteps: () => 
         }
       />
       <MetricRow
-        icon="repeat"
         label="Séries"
         value={sp?.setsDone ?? 0}
         max={sp?.setsTotal ?? 1}
@@ -337,7 +323,6 @@ function DayMetrics({ t, d, onSteps }: { t: Training; d: string; onSteps: () => 
         }
       />
       <MetricRow
-        icon="steps"
         label="Passos"
         value={steps}
         max={goal}
@@ -363,16 +348,13 @@ function DayCard({ t, d }: { t: Training; d: string }) {
   const { program, logs, today } = t;
   const i = t.idxOf(d);
   const isToday = d === today;
-  const shell =
-    "relative grid gap-3.5 overflow-hidden rounded-3xl border border-line-2 bg-card p-5";
+  const shell = "grid gap-4";
 
   if (i < 0) {
     return (
       <article className={shell}>
-        <span className="text-[13px] font-bold text-ink-2">
-          {isToday ? "Hoje" : fmtLong(d)} · antes do bloco
-        </span>
-        <h2 className="text-[38px]">
+        <span className="text-mute">{isToday ? "Hoje" : fmtLong(d)} · antes do bloco</span>
+        <h2 className="text-[30px] text-balance">
           O bloco começa {DOW_P[programDow(t.start)]}, {fmt(t.start)}
         </h2>
         <p className="text-mute">
@@ -392,7 +374,7 @@ function DayCard({ t, d }: { t: Training; d: string }) {
           </div>
         ) : null}
         <Button block onClick={() => router.push("/treino/0")}>
-          <Icon name="play" size={20} /> Ver o primeiro treino
+          Ver o primeiro treino
         </Button>
       </article>
     );
@@ -402,13 +384,13 @@ function DayCard({ t, d }: { t: Training; d: string }) {
   if (!c && t.schedule.finished && d >= today) {
     return (
       <article className={shell}>
-        <span className="text-[13px] font-bold text-ink-2">Bloco concluído</span>
-        <h2 className="text-[38px]">
+        <span className="text-mute">Bloco concluído</span>
+        <h2 className="text-[30px]">
           {doneList(program, logs.sessions).length} treinos registrados
         </h2>
         <p className="text-mute">O próximo bloco começa com as cargas que você alcançou neste.</p>
         <Button variant="primary" block onClick={() => router.push("/proximo-bloco")}>
-          <Icon name="play" size={20} /> Começar próximo bloco
+          Começar próximo bloco
         </Button>
       </article>
     );
@@ -433,15 +415,8 @@ function DayCard({ t, d }: { t: Training; d: string }) {
     };
     return (
       <article className={shell}>
-        <div className="flex items-center justify-between">
-          <span className="text-[13px] font-bold text-ink-2">
-            {isToday ? `Hoje · semana ${t.week + 1}` : fmtLong(d)}
-          </span>
-          <span className="grid size-12 place-items-center rounded-2xl bg-tint/6 text-ink-2">
-            <Icon name="moon" />
-          </span>
-        </div>
-        <h2 className="text-[38px]">{missed ? "Sem treino neste dia" : "Dia de descanso"}</h2>
+        <span className="text-mute">{isToday ? `Hoje, semana ${t.week + 1}` : fmtLong(d)}</span>
+        <h2 className="text-[30px]">{missed ? "Sem treino neste dia" : "Dia de descanso"}</h2>
         <p className="text-mute">
           {missed
             ? "O treino que estava previsto seguiu na fila, para o próximo dia de treino."
@@ -449,7 +424,7 @@ function DayCard({ t, d }: { t: Training; d: string }) {
         </p>
         {late != null ? (
           <>
-            <p className="rounded-2xl bg-warn-soft px-4 py-3 text-sm text-warn">
+            <p className="text-ink-2">
               {t.schedule.overdue.length === 1
                 ? "Um treino ficou para trás"
                 : `${t.schedule.overdue.length} treinos ficaram para trás`}
@@ -465,8 +440,7 @@ function DayCard({ t, d }: { t: Training; d: string }) {
                 router.push(`/treino/${late}`);
               }}
             >
-              <Icon name="play" size={20} /> Fazer {program.templates[codeAt(program, late)!].name}{" "}
-              hoje
+              Fazer {program.templates[codeAt(program, late)!].name} hoje
             </Button>
           </>
         ) : null}
@@ -499,8 +473,8 @@ function DayCard({ t, d }: { t: Training; d: string }) {
   const editable = show === t.activeIdx && !s?.doneOn;
   const label = isToday ? "Treino de hoje" : `Treino de ${DOW_P[programDow(d)]}`;
   const status = s?.doneOn ? (
-    <Chip accent>
-      <Icon name="check" size={16} strokeWidth={3} /> Concluído
+    <Chip>
+      <Icon name="check" size={18} className="text-acc" /> Concluído
     </Chip>
   ) : tpl.bonus ? (
     <Chip>Bônus</Chip>
@@ -509,25 +483,20 @@ function DayCard({ t, d }: { t: Training; d: string }) {
   return (
     <article className={shell}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[13px] font-bold text-ink-2">
-          {label} · Semana {wk + 1} · {program.weeks[wk].theme}
+        <span className="text-mute">
+          {label}, semana {wk + 1}
         </span>
         {status}
       </div>
-      <h2 className="text-[48px] leading-[0.92]">{tpl.name}</h2>
-      <p className="font-semibold text-ink-2">{groupsOf(program, c).slice(0, 4).join(" · ")}</p>
-      <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-semibold text-mute">
-        <span className="inline-flex items-center gap-1.5">
-          <Icon name="dumb" size={16} />
-          {n} exercícios
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <Icon name="timer" size={16} />~{tpl.minutes[wk]} min
-        </span>
-        <span className="inline-flex items-center gap-1.5">
-          <Icon name="bolt" size={16} />
-          {program.weeks[wk].rpe}
-        </span>
+      <div className="flex items-end justify-between gap-3">
+        <div className="grid min-w-0 gap-1.5">
+          <Scoreboard>{tpl.name}</Scoreboard>
+          <p className="text-ink-2">{groupsOf(program, c).slice(0, 4).join(", ")}</p>
+          <p className="text-mute">
+            {n} exercícios, ~{tpl.minutes[wk]} min, {program.weeks[wk].rpe}
+          </p>
+        </div>
+        <MusclePair groups={groupsOf(program, c).slice(0, 4)} className="h-[120px] flex-none" />
       </div>
       {pr.done ? (
         <div className="h-1.5 overflow-hidden rounded-full bg-card-3">
@@ -539,7 +508,6 @@ function DayCard({ t, d }: { t: Training; d: string }) {
       ) : null}
       <div className="grid grid-cols-[1fr_auto] gap-2.5">
         <Button variant="primary" onClick={() => router.push(`/treino/${show}`)}>
-          <Icon name="play" size={20} />
           {s?.doneOn
             ? "Ver treino"
             : editable
@@ -565,10 +533,10 @@ function DayCard({ t, d }: { t: Training; d: string }) {
             >
               <MuscleThumb group={e.g} size="sm" />
               <span>
-                <b className="text-[15px] leading-tight font-bold">{e.name.split(" (")[0]}</b>
-                <small className="block text-[13px] text-mute">{e.g}</small>
+                <b className="text-sm leading-tight font-bold">{e.name.split(" (")[0]}</b>
+                <small className="block text-xs text-mute">{e.g}</small>
               </span>
-              <span className="text-[13px] font-bold whitespace-nowrap text-ink-2">
+              <span className="text-xs font-bold whitespace-nowrap text-ink-2">
                 {e.p.s}×{String(e.p.r).split(" ")[0]}
               </span>
             </li>
@@ -585,7 +553,7 @@ function Recovery({ t }: { t: Training }) {
   const sore = day.soreness;
   return (
     <Card>
-      <SectionTitle title="Recuperação" aside="hoje" size="md" />
+      <SectionTitle title="Recuperação" aside="hoje" />
       <RecoveryMap t={t} />
       <CheckRow
         checked={!!day.slept_well}
