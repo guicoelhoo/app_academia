@@ -66,7 +66,7 @@ export async function startNextBlock(raw: NextBlockInput): Promise<NextBlockResu
   const [sess, weights, profile] = await Promise.all([
     admin
       .from("workout_sessions")
-      .select("day_index, weights, done_on")
+      .select("day_index, checked, weights, done_on")
       .eq("user_id", uid)
       .eq("program_id", programId)
       .is("deleted_at", null),
@@ -87,7 +87,7 @@ export async function startNextBlock(raw: NextBlockInput): Promise<NextBlockResu
   const sessions: Sessions = Object.fromEntries(
     sess.data.map((r) => [
       r.day_index,
-      { checked: {}, weights: r.weights ?? {}, doneOn: r.done_on },
+      { checked: r.checked ?? {}, weights: r.weights ?? {}, doneOn: r.done_on },
     ]),
   );
   let data: Program;

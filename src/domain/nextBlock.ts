@@ -5,6 +5,7 @@ import { addDays, programDow } from "./dates";
 import { parseNumber } from "./format";
 import { exerciseList, repsNumber, setKeys, weekOf, codeAt } from "./program/calendar";
 import type { Exercise, Program, WeekPrescription, WorkoutCode } from "./program/schema";
+import { totalsOf } from "./recap";
 import { repsFor } from "./substitutes";
 import { GOALS, onboardingSchema, type Onboarding } from "./targets";
 import type { Sessions } from "./types";
@@ -125,6 +126,7 @@ export function nextProgram(opts: {
       ...(weight ? { startWeight: weight.kg, startWeightDate: weight.date } : {}),
     },
     startLoads: startLoads(prev, sessions, next),
+    history: totalsOf(prev, sessions),
   };
 }
 

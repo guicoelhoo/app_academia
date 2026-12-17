@@ -182,6 +182,30 @@ dialog.sheet[open] {
 dialog.sheet[open]::backdrop {
   animation: fade-in 0.25s ease;
 }
+/* Recorde (Celebrate): a faixa cresce e as brasas sobem e apagam. */
+.celebrate {
+  animation: pop-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.spark {
+  opacity: 0;
+  animation: spark-up 1.6s ease-out;
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+@keyframes spark-up {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--drift), -120px) scale(0.3);
+  }
+}
 @keyframes sheet-up {
   from {
     transform: translateY(100%);

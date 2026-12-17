@@ -5,7 +5,8 @@ import { useEffect, useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { MuscleThumb } from "@/components/MuscleFigure";
 import { RestTimer, type Rest } from "@/components/RestTimer";
-import { toast } from "@/components/Toast";
+import { Celebrate, type Party } from "@/components/Celebrate";
+import { WorkoutRecapView } from "@/components/Recap";
 import { Icon } from "@/components/ui/Icon";
 import { Button, CheckRow, Chip, cx } from "@/components/ui/primitives";
 import { executionAlerts } from "@/domain/alerts";
@@ -87,6 +88,8 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
 
   const [rest, setRest] = useState<Rest>(null);
   const [finishing, setFinishing] = useState(false);
+  const [recap, setRecap] = useState(false);
+  const [party, setParty] = useState<Party>(null);
   // Exercício com a folha de carga ou de troca aberta.
   const [sheet, setSheet] = useState<{ kind: "load" | "swap"; e: PlannedExercise } | null>(null);
   const [prefs] = useState(getWorkoutPrefs);
@@ -120,9 +123,11 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
     const up = prUpdateFor(program, logs.prs, c, exId, value, today, i);
     if (!up) return;
     logs.setPr(up.key, up.record);
-    toast(
-      `Recorde de carga em ${program.prs.find((p) => p.key === up.key)?.name}: ${kg(up.record.w)}`,
-    );
+    setParty({
+      id: clock(),
+      title: "Novo recorde",
+      text: `${program.prs.find((p) => p.key === up.key)?.name}: ${kg(up.record.w)}`,
+    });
   }
 
   const openSheet = (kind: "load" | "swap", e: PlannedExercise) => setSheet({ kind, e });
@@ -144,18 +149,23 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
   if (s.doneOn) {
     const dur = durationMin(s);
     foot = (
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Chip accent>
           <Icon name="check" size={16} strokeWidth={3} />
           Concluído em {fmt(s.doneOn)}
           {s.feel ? ` · ${FEEL_LABEL[s.feel]}` : ""}
           {dur ? ` · ${dur} min` : ""}
         </Chip>
-        {i === t.activeIdx || s.doneOn === today ? (
-          <Button size="sm" onClick={undo}>
-            Desfazer
+        <span className="flex flex-none gap-2">
+          {i === t.activeIdx || s.doneOn === today ? (
+            <Button size="sm" variant="ghost" onClick={undo}>
+              Desfazer
+            </Button>
+          ) : null}
+          <Button size="sm" onClick={() => setRecap(true)}>
+            Resumo
           </Button>
-        ) : null}
+        </span>
       </div>
     );
   } else if (editable) {
@@ -348,6 +358,12 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
           />
         ) : null}
       </BottomSheet>
+      <Celebrate party={party} setParty={setParty} />
+      <BottomSheet open={recap} onClose={() => setRecap(false)} title="Treino concluído">
+        {recap ? (
+          <WorkoutRecapView program={program} sessions={logs.sessions} prs={logs.prs} i={i} />
+        ) : null}
+      </BottomSheet>
       <BottomSheet open={finishing} onClose={() => setFinishing(false)} title="Finalizar treino">
         {finishing ? (
           <FinishSheet
@@ -356,7 +372,8 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
             onDone={() => {
               setFinishing(false);
               setRest(null);
-              toast("Treino concluído. Registrado.");
+              setParty(null);
+              setRecap(true);
             }}
           />
         ) : null}
