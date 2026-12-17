@@ -4,6 +4,7 @@
 import { parseNumber } from "./format";
 import { codeAt, exerciseList, repsNumber, sessionKeys, setKeys, weekOf } from "./program/calendar";
 import type { Program, WorkoutCode } from "./program/schema";
+import { loadKey, substituteOf } from "./substitutes";
 import type { Feel, PrRecord, Sessions } from "./types";
 
 const isChecked = (s: Sessions[number], k: string) => !!s?.checked?.[k];
@@ -79,9 +80,9 @@ export function sessionVolume(program: Program, sessions: Sessions, i: number, o
   if (!s || !c) return 0;
   let v = 0;
   for (const e of exerciseList(program, c, weekOf(i))) {
-    if (e.cardio || (onlyEx && e.id !== onlyEx)) continue;
+    if (e.cardio || (onlyEx && (e.id !== onlyEx || substituteOf(s, e.id)))) continue;
     for (const k of setKeys(e)) {
-      const w = parseNumber(s.weights?.[k]);
+      const w = parseNumber(s.weights?.[loadKey(s, e.id, k)]);
       if (s.checked?.[k] && w) v += w * repsNumber(e.p);
     }
   }

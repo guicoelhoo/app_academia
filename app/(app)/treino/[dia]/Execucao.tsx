@@ -10,7 +10,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Button, CheckRow, Chip, cx } from "@/components/ui/primitives";
 import { executionAlerts } from "@/domain/alerts";
 import { programDow } from "@/domain/dates";
-import { DOW_P, fmt, kg, nf, repsLabel } from "@/domain/format";
+import { DOW_P, fmt, kg, nf, parseNumber, repsLabel } from "@/domain/format";
 import {
   BLOCK_DAYS,
   codeAt,
@@ -29,9 +29,22 @@ import {
   trend,
 } from "@/domain/training";
 import { swapOptions } from "@/domain/schedule";
+import {
+  alternativesFor,
+  lastSubstituteWeight,
+  loadKey,
+  repsFor,
+  substituteOf,
+  withSubstitute,
+} from "@/domain/substitutes";
 import type { SessionLog } from "@/domain/types";
 import { useTraining, type Training } from "@/store/useTraining";
+import { unlockSound } from "@/lib/beep";
+import { useWakeLock } from "@/lib/useWakeLock";
+import { getWorkoutPrefs } from "@/lib/workoutPrefs";
 import { FinishSheet } from "./FinishSheet";
+import { LoadSheet } from "./LoadSheet";
+import { SubstituteSheet } from "./SubstituteSheet";
 
 /** Hora atual, só chamada em respostas a toques (nunca durante a renderização). */
 const clock = () => Date.now();
@@ -74,6 +87,10 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
 
   const [rest, setRest] = useState<Rest>(null);
   const [finishing, setFinishing] = useState(false);
+  // Exercício com a folha de carga ou de troca aberta.
+  const [sheet, setSheet] = useState<{ kind: "load" | "swap"; e: PlannedExercise } | null>(null);
+  const [prefs] = useState(getWorkoutPrefs);
+  useWakeLock(editable && prefs.awake);
 
   // A execução cobre a tela; a página de trás não rola (no iOS ela puxava a tela junto).
   useEffect(() => {
@@ -91,6 +108,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
     if (on) checked[key] = true;
     else delete checked[key];
     logs.updateSession(i, { checked, startedAt: s.startedAt ?? (on ? clock() : null) });
+    if (on && restSec && prefs.sound) unlockSound();
     if (on && restSec) setRest({ endsAt: clock() + restSec * 1000, label: restLabel ?? "" });
   }
 
@@ -107,6 +125,8 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
     );
   }
 
+  const openSheet = (kind: "load" | "swap", e: PlannedExercise) => setSheet({ kind, e });
+
   function undo() {
     logs.updateSession(i, { doneOn: null, skipAck: false, finishedAt: null });
   }
@@ -116,6 +136,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
   }
 
   const exs = exerciseList(program, c, wk);
+  const sheetSub = sheet ? substituteOf(s, sheet.e.id) : null;
   const main = exs.filter((e) => e.main),
     acc = exs.filter((e) => !e.main);
 
@@ -241,7 +262,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
               <ExerciseCard
                 key={e.id}
                 e={e}
-                {...{ t, i, s, editable, tr, toggle, setWeight, checkPr }}
+                {...{ t, i, s, editable, tr, toggle, setWeight, checkPr, openSheet }}
               />
             ))}
           </Block>
@@ -250,7 +271,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
               <ExerciseCard
                 key={e.id}
                 e={e}
-                {...{ t, i, s, editable, tr, toggle, setWeight, checkPr }}
+                {...{ t, i, s, editable, tr, toggle, setWeight, checkPr, openSheet }}
               />
             ))}
           </Block>
@@ -288,6 +309,38 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
         onDismiss={() => setRest(null)}
       />
 
+      <BottomSheet
+        open={sheet != null}
+        onClose={() => setSheet(null)}
+        title={
+          sheet?.kind === "swap"
+            ? "Trocar exercício"
+            : (sheetSub?.name ?? sheet?.e.name.split(" (")[0] ?? "")
+        }
+      >
+        {sheet?.kind === "load" ? (
+          <LoadSheet
+            id={sheetSub?.key ?? sheet.e.id}
+            name={sheetSub?.name ?? sheet.e.name}
+            barbell={(sheetSub ?? sheet.e).ico === "barbell"}
+            dumbbell={(sheetSub ?? sheet.e).ico === "dumbbell"}
+            initial={plannedLoad(sheet.e, s, logs.sessions, i, tr)}
+          />
+        ) : sheet ? (
+          <SubstituteSheet
+            original={sheet.e.name.split(" (")[0]}
+            current={sheetSub}
+            options={alternativesFor(
+              sheet.e,
+              exs.map((x) => x.name),
+            )}
+            onPick={(key) => {
+              logs.updateSession(i, { weights: withSubstitute(s.weights, sheet.e.id, key) });
+              setSheet(null);
+            }}
+          />
+        ) : null}
+      </BottomSheet>
       <BottomSheet open={finishing} onClose={() => setFinishing(false)} title="Finalizar treino">
         {finishing ? (
           <FinishSheet
@@ -302,6 +355,25 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
         ) : null}
       </BottomSheet>
     </section>
+  );
+}
+
+/** Carga de hoje no exercício: a digitada, a sugerida ou a última; null se nunca fez. */
+function plannedLoad(
+  e: PlannedExercise,
+  s: SessionLog,
+  sessions: Training["logs"]["sessions"],
+  i: number,
+  tr: ReturnType<typeof trend>,
+) {
+  const sub = substituteOf(s, e.id);
+  const typed = setKeys(e)
+    .map((k) => parseNumber(s.weights[loadKey(s, e.id, k)]))
+    .filter((v): v is number => !!v);
+  if (typed.length) return Math.max(...typed);
+  return suggestedWeight(
+    sub ? lastSubstituteWeight(sessions, sub.key, i) : lastWeight(sessions, e.id, i),
+    tr,
   );
 }
 
@@ -346,6 +418,7 @@ function ExerciseCard({
   toggle,
   setWeight,
   checkPr,
+  openSheet,
 }: {
   e: PlannedExercise;
   t: Training;
@@ -356,14 +429,23 @@ function ExerciseCard({
   toggle: (key: string, label?: string, sec?: number) => void;
   setWeight: (key: string, value: string) => void;
   checkPr: (exId: string, value: string) => void;
+  openSheet: (kind: "load" | "swap", e: PlannedExercise) => void;
 }) {
-  const p = e.p;
+  const sub = substituteOf(s, e.id);
+  const p = sub ? { ...e.p, r: repsFor(e.p.r, sub), xl: undefined } : e.p;
   const keys = setKeys(e);
-  const last = lastWeight(t.logs.sessions, e.id, i);
+  const last = sub
+    ? lastSubstituteWeight(t.logs.sessions, sub.key, i)
+    : lastWeight(t.logs.sessions, e.id, i);
   const sug = suggestedWeight(last, tr);
   const allDone = keys.every((k) => s.checked[k]);
-  const shortName = e.name.split(" (")[0];
+  const name = sub?.name ?? e.name;
+  const shortName = name.split(" (")[0];
   const sec = restSeconds(e.rest);
+  const ico = (sub ?? e).ico;
+  // Com série marcada, trocar misturaria cargas de dois exercícios.
+  const started = keys.some((k) => s.checked[k]);
+  const canLoad = !e.cardio && ico !== "body" && (e.main || ico === "barbell");
 
   return (
     <article
@@ -375,10 +457,15 @@ function ExerciseCard({
       <div className="grid grid-cols-[48px_1fr] items-center gap-3">
         <MuscleThumb group={e.g} />
         <div>
-          <h3 className="text-[17px] leading-tight">{e.name}</h3>
+          <h3 className="text-[17px] leading-tight">{name}</h3>
           <span className="text-[13px] font-semibold text-mute">
             {e.g} · descanso {e.rest}
           </span>
+          {sub ? (
+            <small className="block text-[13px] text-acc-2">
+              No lugar de {e.name.split(" (")[0]}
+            </small>
+          ) : null}
         </div>
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -394,7 +481,22 @@ function ExerciseCard({
           </Chip>
         ) : null}
       </div>
-      {e.cue ? <p className="text-sm text-mute">{e.cue}</p> : null}
+      {e.cue && !sub ? <p className="text-sm text-mute">{e.cue}</p> : null}
+      {editable && (canLoad || !started) ? (
+        <div className="flex flex-wrap gap-2">
+          {canLoad ? (
+            <Button size="sm" onClick={() => openSheet("load", e)}>
+              <Icon name="barbell" size={18} />
+              {ico === "barbell" ? "Anilhas e aquecimento" : "Aquecimento"}
+            </Button>
+          ) : null}
+          {!started ? (
+            <Button size="sm" onClick={() => openSheet("swap", e)}>
+              <Icon name="repeat" size={18} /> Trocar
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
       <div className="grid gap-2">
         {e.cardio ? (
           <CheckRow
@@ -421,13 +523,16 @@ function ExerciseCard({
                   <input
                     inputMode="decimal"
                     aria-label={`Carga ${extra ? "série extra" : `série ${n + 1}`} ${shortName}`}
-                    value={s.weights[k] ?? ""}
+                    value={s.weights[loadKey(s, e.id, k)] ?? ""}
                     placeholder={sug != null ? nf(sug, 1) : "0"}
                     disabled={!editable}
                     onChange={(ev) =>
-                      setWeight(k, ev.target.value.replace(/[^0-9.,]/g, "").slice(0, 6))
+                      setWeight(
+                        loadKey(s, e.id, k),
+                        ev.target.value.replace(/[^0-9.,]/g, "").slice(0, 6),
+                      )
                     }
-                    onBlur={(ev) => checkPr(e.id, ev.target.value)}
+                    onBlur={(ev) => (sub ? undefined : checkPr(e.id, ev.target.value))}
                     className="w-full bg-transparent px-1 text-right text-[17px] font-bold outline-none placeholder:font-semibold placeholder:text-dim disabled:opacity-60"
                   />
                   <span className="text-[13px] font-semibold text-mute">kg</span>

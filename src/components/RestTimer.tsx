@@ -1,7 +1,10 @@
 "use client";
 // Cronômetro de descanso. Conta a partir do horário de término (não de um contador), então
-// continua certo depois de bloquear a tela ou trocar de app. No fim vibra, se o aparelho permitir.
+// continua certo depois de bloquear a tela ou trocar de app. No fim toca um som (o
+// iPhone não deixa app web vibrar) e vibra onde dá.
 import { useEffect, useRef, useState } from "react";
+import { beep } from "@/lib/beep";
+import { getWorkoutPrefs } from "@/lib/workoutPrefs";
 import { cx } from "./ui/primitives";
 
 export type Rest = { endsAt: number; label: string } | null;
@@ -37,6 +40,8 @@ export function RestTimer({
   useEffect(() => {
     if (!done || !rest || vibrated.current === rest.endsAt) return;
     vibrated.current = rest.endsAt;
+    // Voltou ao app bem depois do fim: só o aviso na tela, sem som atrasado.
+    if (getWorkoutPrefs().sound && Date.now() - rest.endsAt < 3000) beep();
     try {
       navigator.vibrate?.([180, 80, 180]);
     } catch {}

@@ -86,12 +86,15 @@ export function CheckRow({
   label,
   sub,
   disabled,
+  plain,
 }: {
   checked: boolean;
   onToggle: () => void;
   label: ReactNode;
   sub?: ReactNode;
   disabled?: boolean;
+  /** Opção ligada/desligada: marcada não risca o texto, como numa tarefa feita. */
+  plain?: boolean;
 }) {
   return (
     <button
@@ -111,7 +114,10 @@ export function CheckRow({
         {checked ? <Icon name="check" size={18} strokeWidth={3} className="text-white" /> : null}
       </span>
       <span
-        className={cx("grid leading-tight", checked && "text-mute line-through decoration-mute/60")}
+        className={cx(
+          "grid leading-tight",
+          checked && !plain && "text-mute line-through decoration-mute/60",
+        )}
       >
         <span className="text-[15px] font-semibold">{label}</span>
         {sub ? (
