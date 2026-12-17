@@ -4,7 +4,8 @@
 import { useRouter } from "next/navigation";
 import { Fragment, useState, type ReactNode } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
-import { BodyMap, GhostWave, LineChart, MacroDonut, type Pt } from "@/components/charts";
+import { GhostWave, LineChart, MacroDonut, type Pt } from "@/components/charts";
+import { MuscleFigure } from "@/components/MuscleFigure";
 import { Bars, GhostBars, StatCard } from "@/components/StatCard";
 import { toast } from "@/components/Toast";
 import { Icon } from "@/components/ui/Icon";
@@ -20,6 +21,7 @@ import { useTraining, type Training } from "@/store/useTraining";
 import { Amigos } from "./Amigos";
 import { BlocosAnteriores } from "./BlocosAnteriores";
 import { Conquistas } from "./Conquistas";
+import { Forca, SeriesPorMusculo } from "./Evolucao";
 
 const LEN = { "7D": 7, "30D": 30, "90D": 90, "1A": 365 } as const;
 type Period = keyof typeof LEN;
@@ -168,6 +170,8 @@ function ProgressoView({ t }: { t: Training }) {
 
         {mode === "amigos" ? null : mode === "treino" ? (
           <>
+            <SeriesPorMusculo t={t} />
+            <Forca t={t} />
             <Records t={t} />
             <BodyWeight t={t} />
             <Conquistas t={t} />
@@ -437,9 +441,9 @@ function TreinoStats({
           title="Músculos"
           foot={topM.length ? topM.map(([k, v]) => `${k} ${v}`).join(" · ") : "Sem registros"}
         >
-          <div className="grid h-full grid-cols-2 items-end gap-1">
-            <BodyMap load={load} />
-            <BodyMap back load={load} />
+          <div className="flex h-[118px] justify-center gap-3" aria-hidden="true">
+            <MuscleFigure groups={[]} view="front" load={load} />
+            <MuscleFigure groups={[]} view="back" load={load} />
           </div>
         </StatCard>
       </div>
