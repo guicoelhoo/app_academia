@@ -1,5 +1,4 @@
-// Desenha no aparelho a imagem de compartilhar (1080 × 1350, formato de post) e abre a folha de
-// compartilhar do celular. Sempre no tema escuro da marca. Só recebe o que vai aparecer: nunca
+// Desenha no aparelho a imagem de compartilhar (1080 × 1350, formato de post). Sempre no tema escuro da marca. Só recebe o que vai aparecer: nunca
 // passar peso corporal, medidas ou notas, porque a imagem é feita para outras pessoas verem.
 import { figurePaths } from "@/components/MuscleFigure";
 import type { MuscleGroup } from "@/domain/program/schema";
@@ -118,27 +117,4 @@ export async function drawCard(d: CardData): Promise<Blob> {
   return new Promise((ok, fail) =>
     canvas.toBlob((b) => (b ? ok(b) : fail(new Error("imagem vazia"))), "image/png"),
   );
-}
-
-/**
- * Compartilha a imagem; onde o navegador não deixa, baixa o arquivo. Chamar direto do toque, com a
- * imagem já pronta: o iPhone recusa se houver espera no meio.
- */
-export async function shareCard(blob: Blob, name: string): Promise<"shared" | "saved" | "cancel"> {
-  const file = new File([blob], name, { type: "image/png" });
-  if (navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-      return "shared";
-    } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") return "cancel";
-    }
-  }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 10_000);
-  return "saved";
 }

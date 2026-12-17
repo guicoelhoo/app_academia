@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { BottomSheet } from "@/components/BottomSheet";
+import { ExportData } from "@/components/ExportData";
 import { toast } from "@/components/Toast";
 import { Icon } from "@/components/ui/Icon";
 import { Button, Card, CheckRow, Fold, cx } from "@/components/ui/primitives";
@@ -405,6 +406,7 @@ function Settings({
       ))}
       <Appearance />
       <WorkoutSettings />
+      <ExportData t={t} />
       <Fold title="O que é RPE">
         <p className="text-mute">{t.program.rpeExplain}</p>
       </Fold>
