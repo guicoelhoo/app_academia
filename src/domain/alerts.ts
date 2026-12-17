@@ -28,7 +28,7 @@ export function executionAlerts(opts: {
   if (t === "up")
     out.push({
       tone: "info",
-      text: "Os 3 últimos treinos foram marcados como Fácil. A carga sugerida em cada série está cerca de 5% maior; o RPE pedido continua valendo.",
+      text: "Os 3 últimos treinos foram marcados como Fácil. A carga sugerida em cada série está cerca de 5% maior, menos onde faltaram repetições da última vez; o RPE pedido continua valendo.",
     });
   if (sorenessToday != null && sorenessToday >= 8)
     out.push({

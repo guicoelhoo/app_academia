@@ -2,20 +2,22 @@
 // São estimativas a partir do que foi registrado (carga, repetições e RPE pedidos), para ver
 // tendência e planejar o dia. Não são medição nem orientação médica.
 import { parseNumber } from "./format";
+import { isTimed, repsDone, typedReps } from "./reps";
 import { codeAt, exerciseList, repsNumber, setKeys, weekOf } from "./program/calendar";
 import type { MuscleGroup, Program, WeekPrescription } from "./program/schema";
+import { substituteOf } from "./substitutes";
 import { doneList } from "./training";
 import type { Sessions } from "./types";
 
 // ---------- força estimada (1RM) ----------
 /**
  * Carga máxima estimada para 1 repetição: Epley com as repetições que sobraram (10 − RPE).
- * Acima de 12 repetições a fórmula erra muito; nesse caso não estima.
+ * Acima de 12 repetições a fórmula erra muito; nesse caso não estima. `done` são as repetições
+ * feitas: a folga continua a pedida, porque a pessoa para quando chega no esforço da ficha.
  */
-export function estimatedMax(w: number, p: WeekPrescription): number | null {
-  const reps = repsNumber(p);
-  if (!(w > 0) || !reps || reps > 12 || /\d\s*(s|min)\b/.test(p.r)) return null;
-  const toFailure = reps + (10 - p.rpe);
+export function estimatedMax(w: number, p: WeekPrescription, done = repsNumber(p)): number | null {
+  if (!(w > 0) || !(done > 0) || repsNumber(p) > 12 || isTimed(p)) return null;
+  const toFailure = Math.min(done, 12) + (10 - p.rpe);
   return toFailure <= 1 ? w : w * (1 + toFailure / 30);
 }
 
@@ -39,10 +41,20 @@ export function strength(program: Program, sessions: Sessions): Strength[] {
   for (const { i, code, d, s } of doneList(program, sessions)) {
     if (weekOf(i) === 3) continue;
     for (const e of exerciseList(program, code, weekOf(i))) {
-      if (!e.main || e.cardio) continue;
-      const w = Math.max(0, ...setKeys(e).map((k) => parseNumber(s.weights[k]) ?? 0));
-      const max = estimatedMax(w, e.p);
-      if (max == null) continue;
+      if (!e.main || e.cardio || substituteOf(s, e.id)) continue;
+      // Cada série com as repetições dela; vale a melhor do dia.
+      const best = setKeys(e)
+        .map((k) => {
+          const w = parseNumber(s.weights[k]) ?? 0;
+          const typed = typedReps(s, e.id, k);
+          return {
+            w,
+            r: typed == null ? e.p.r : String(typed),
+            max: estimatedMax(w, e.p, repsDone(s, e, k)) ?? 0,
+          };
+        })
+        .reduce((a, b) => (b.max > a.max ? b : a));
+      if (!best.max) continue;
       const x = out.get(e.id) ?? {
         id: e.id,
         name: e.name.split(" (")[0],
@@ -51,7 +63,7 @@ export function strength(program: Program, sessions: Sessions): Strength[] {
         now: 0,
         change: null,
       };
-      x.points.push({ date: d, max, w, r: e.p.r });
+      x.points.push({ date: d, ...best });
       out.set(e.id, x);
     }
   }

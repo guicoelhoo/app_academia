@@ -6,6 +6,7 @@ import { parseNumber } from "./format";
 import { mealsTotals } from "./nutrition";
 import { exerciseList, setKeys, weekOf } from "./program/calendar";
 import type { Program } from "./program/schema";
+import { isTimed, typedReps } from "./reps";
 import { loadKey, repsFor, substituteOf } from "./substitutes";
 import { doneList, durationMin, progressOf, sessionVolume } from "./training";
 import type { MealsDay, PrRecord, Sessions } from "./types";
@@ -69,6 +70,7 @@ export function exportSheets(x: ExportInput): Sheet[] {
             e.g,
             k.includes("-x") ? "extra" : n + 1,
             sub ? repsFor(e.p.r, sub) : e.p.r,
+            isTimed(e.p) ? null : typedReps(s, e.id, k),
             e.p.rpe,
             e.cardio ? null : kg,
             s.checked[k] ? "sim" : "não",
@@ -119,12 +121,13 @@ export function exportSheets(x: ExportInput): Sheet[] {
         "Músculo",
         "Série",
         "Repetições previstas",
+        "Repetições anotadas",
         "RPE",
         "Carga (kg)",
         "Feita",
       ],
       rows: sets,
-      widths: [12, 18, 44, 13, 8, 21, 7, 12, 8],
+      widths: [12, 18, 44, 13, 8, 21, 20, 7, 12, 8],
     },
     {
       name: "Peso",

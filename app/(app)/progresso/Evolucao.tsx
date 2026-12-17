@@ -95,9 +95,9 @@ export function Forca({ t }: { t: Training }) {
               </tbody>
             </table>
             <p className="text-xs text-mute">
-              É uma conta com a carga, as repetições e o RPE da ficha: quanto você levantaria uma
-              única vez. Serve para ver a tendência. Não é para testar na academia. A semana leve
-              fica de fora.
+              É uma conta com a carga, as repetições que você anotou (ou as da ficha) e o RPE:
+              quanto você levantaria uma única vez. Serve para ver a tendência. Não é para testar na
+              academia. A semana leve fica de fora.
             </p>
           </div>
         ) : null}

@@ -138,6 +138,7 @@ try {
   await set1.click();
   const load = page.locator('input[aria-label^="Carga série 1"]').first();
   await load.fill("42,5");
+  await page.locator('input[aria-label^="Repetições série 1"]').first().fill("6");
   await wait(1500);
   const pending = await outboxKeys(page);
   check(
@@ -171,6 +172,10 @@ try {
   check(
     (await page.locator('input[aria-label^="Carga série 1"]').first().inputValue()) === "42,5",
     "carga continua lá depois de reabrir offline",
+  );
+  check(
+    (await page.locator('input[aria-label^="Repetições série 1"]').first().inputValue()) === "6",
+    "repetições anotadas continuam lá depois de reabrir offline",
   );
   check(
     await page.getByRole("button", { name: "Desfazer" }).isVisible(),

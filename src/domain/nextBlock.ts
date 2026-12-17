@@ -6,7 +6,8 @@ import { parseNumber } from "./format";
 import { exerciseList, repsNumber, setKeys, weekOf, codeAt } from "./program/calendar";
 import type { Exercise, Program, WeekPrescription, WorkoutCode } from "./program/schema";
 import { totalsOf } from "./recap";
-import { repsFor } from "./substitutes";
+import { topSets } from "./reps";
+import { repsFor, substituteOf } from "./substitutes";
 import { GOALS, onboardingSchema, type Onboarding } from "./targets";
 import type { Sessions } from "./types";
 
@@ -40,11 +41,16 @@ function strongest(program: Program, sessions: Sessions) {
     const s = sessions[i];
     if (!c || !s?.doneOn) continue;
     for (const e of exerciseList(program, c, weekOf(i))) {
-      put(e.name, nums(setKeys(e).map((k) => s.weights[k])), e.p);
+      // Com repetições anotadas, a conversão parte das que foram feitas.
+      const reps = topSets(s, e)?.reps;
+      const p = reps != null ? { ...e.p, r: String(Math.max(1, Math.floor(reps))) } : e.p;
+      const sub = substituteOf(s, e.id);
+      put(e.name, nums(setKeys(e).map((k) => s.weights[k])), sub ? e.p : p);
       // Feito com um substituto: a carga é dele, não do original.
       for (const [k, v] of Object.entries(s.weights)) {
-        const sub = k.match(/^@(.+)#(.+)-x?\d+$/);
-        if (sub && sub[2] === e.id && LIB[sub[1]]) put(LIB[sub[1]].name, nums([v]), e.p);
+        const m = k.match(/^@(.+)#(.+)-x?\d+$/);
+        if (m && m[2] === e.id && LIB[m[1]])
+          put(LIB[m[1]].name, nums([v]), sub?.key === m[1] ? p : e.p);
       }
     }
   }
