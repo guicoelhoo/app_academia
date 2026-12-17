@@ -42,6 +42,8 @@ const security = [
 ];
 
 const nextConfig: NextConfig = {
+  // Versão no aviso de erros: diz em qual publicação a tela quebrou.
+  env: { NEXT_PUBLIC_VERSION: process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "local" },
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,

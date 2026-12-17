@@ -5,6 +5,7 @@
 import { create } from "zustand";
 import type { BodyScan } from "@/domain/bodyScan";
 import type { Feel, Makeup, PrRecord, SessionLog, Sessions } from "@/domain/types";
+import { reportError } from "@/lib/reportError";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { dropDevice, readDevice, writeDevice } from "@/offline/device";
 
@@ -173,7 +174,11 @@ async function flush(set: (s: Partial<LogState>) => void): Promise<boolean> {
       failed = true;
       break; // tenta de novo mais tarde, na mesma ordem
     }
-    if (error) console.warn("Gravação recusada pelo banco e descartada:", job.table, error.message);
+    if (error) {
+      console.warn("Gravação recusada pelo banco e descartada:", job.table, error.message);
+      // Só a tabela e o código: a mensagem do banco pode repetir o valor digitado.
+      reportError("gravacao", `${job.table} recusou (${status} ${error.code ?? ""})`);
+    }
     if (pending.get(key) === job) pending.delete(key);
   }
   saveOutbox();

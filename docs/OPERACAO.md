@@ -141,6 +141,21 @@ npx supabase link --project-ref voennmanemokeylunexk
 npx supabase db push --remote            # aplica o que estiver em supabase/migrations (o padrão do CLI é o banco local)
 ```
 
+## Backup e aviso de erros
+
+O plano grátis do Supabase não faz backup. Quem faz é o repositório **privado** `brasa-backup`, porque
+este aqui é público e os arquivos das Actions seriam públicos também. O conteúdo dele está em
+`ops/brasa-backup` (o README explica segredos, como baixar e como recuperar); ao mudar aqui, copie para lá.
+
+- **Backup:** todo domingo, banco (com as contas) e fotos. Cada cópia é aberta num banco limpo antes de
+  ser guardada. Falhou, o GitHub manda e-mail.
+- **Erros:** telas que quebram, promessas sem tratamento, erros do servidor e gravações recusadas pelo
+  banco vão para `app_errors` (função `report_error`), sem dizer de quem. Todo dia, erro novo vira
+  issue no `brasa-backup`. Só no build de produção.
+- **Testar a recuperação no banco local** (apaga o banco local): `backup.sh`, `npx supabase db reset`,
+  `restaurar.sh`, com `DB_URL=postgresql://postgres@host.docker.internal:54322/postgres`,
+  `DB_PASSWORD=postgres`, `PGSSLMODE=disable` e as chaves locais. Feito em 17/12/2026: voltou idêntico.
+
 ## Supabase Free pausado
 
 Projetos gratuitos pausam depois de cerca de 1 semana sem uso. Para reativar: painel do Supabase →

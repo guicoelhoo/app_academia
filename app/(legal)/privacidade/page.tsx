@@ -57,6 +57,15 @@ export default function Privacidade() {
         protegem os dados com conexão cifrada. Uma cópia fica no seu aparelho para o app funcionar
         sem internet; ela é apagada quando você sai da conta.
       </p>
+      <p>
+        <b>Cópias de segurança</b>: uma vez por semana, uma cópia do banco e das fotos é guardada em
+        área privada no GitHub, para recuperar os dados se algo der errado. O banco fica até 90 dias
+        e as fotos, até 28; depois a cópia é apagada sozinha.
+      </p>
+      <p>
+        <b>Erros do app</b>: quando uma tela quebra, guardamos a mensagem do erro, a tela e o modelo
+        do navegador por até 90 dias. Não vai seu nome nem o que você anotou.
+      </p>
 
       <h2>Seus direitos</h2>
       <ul>
@@ -66,7 +75,8 @@ export default function Privacidade() {
         </li>
         <li>
           Excluir a conta e tudo o que é dela, a qualquer momento, em Perfil → Configurações →
-          Excluir minha conta. A exclusão é imediata e não dá para desfazer.
+          Excluir minha conta. A exclusão é imediata e não dá para desfazer. Nas cópias de
+          segurança, os dados somem em até 90 dias.
         </li>
         <li>Retirar o consentimento: basta excluir a conta.</li>
       </ul>

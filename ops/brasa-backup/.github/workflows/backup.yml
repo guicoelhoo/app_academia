@@ -1,0 +1,37 @@
+name: Backup semanal
+
+on:
+  schedule:
+    - cron: "17 7 * * 0" # domingo, 4h17 em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: backup
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash backup.sh copia
+        env:
+          DB_URL: ${{ secrets.DB_URL }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          SUPABASE_URL: https://voennmanemokeylunexk.supabase.co
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: banco
+          path: copia/banco
+          retention-days: 90
+          if-no-files-found: error
+      # As fotos ocupam mais: ficam as 4 últimas semanas, para caber no espaço grátis.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fotos
+          path: copia/fotos
+          retention-days: 28
+          if-no-files-found: error

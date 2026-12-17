@@ -620,3 +620,41 @@ describe("publicações entre amigos", () => {
     expect((await B.db.from("posts").insert(rows[20])).error).not.toBeNull();
   });
 });
+
+describe("aviso de erros", () => {
+  const anon = createClient(url, publishable, { auth: { persistSession: false } });
+  const marca = `teste ${tag}`;
+  const send = (db: SupabaseClient, message: string) =>
+    db.rpc("report_error", { p_source: "teste", p_message: message, p_path: "/x" });
+  const rows = async () =>
+    (await admin.from("app_errors").select("*").like("message", `${marca}%`)).data ?? [];
+  afterAll(async () => {
+    await admin.from("app_errors").delete().eq("source", "teste");
+  });
+
+  it("qualquer um avisa, até sem login; o repetido só soma", async () => {
+    expect((await send(anon, marca)).error).toBeNull();
+    expect((await send(A.db, marca)).error).toBeNull();
+    const all = await rows();
+    expect(all).toHaveLength(1);
+    expect(all[0].times).toBe(2);
+  });
+
+  it("ninguém lê, escreve nem apaga direto na tabela", async () => {
+    for (const db of [anon, A.db]) {
+      expect((await db.from("app_errors").select("*")).error).not.toBeNull();
+      expect(
+        (await db.from("app_errors").insert({ fingerprint: "x", source: "x", message: "x" })).error,
+      ).not.toBeNull();
+      expect((await db.from("app_errors").delete().eq("source", "teste")).error).not.toBeNull();
+    }
+  });
+
+  it("corta texto grande e para em 50 erros diferentes por dia", async () => {
+    expect((await send(anon, `${marca} ${"a".repeat(5000)}`)).error).toBeNull();
+    expect((await rows()).every((r) => r.message.length <= 300)).toBe(true);
+    for (let n = 0; n < 55; n++) await send(anon, `${marca} n${n}`);
+    const { count } = await admin.from("app_errors").select("*", { count: "exact", head: true });
+    expect(count).toBeLessThanOrEqual(50);
+  });
+});
