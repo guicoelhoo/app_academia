@@ -82,6 +82,7 @@ export function MuscleFigure({
   groups,
   view,
   zoom,
+  load,
   className,
 }: {
   groups: readonly MuscleGroup[];
@@ -89,16 +90,27 @@ export function MuscleFigure({
   view?: View;
   /** Mostra só a metade do corpo onde está o músculo (tronco ou pernas), maior. */
   zoom?: boolean;
+  /** Intensidade por grupo, de 0 a 1 (no lugar de aceso ou apagado). */
+  load?: Partial<Record<MuscleGroup, number>>;
   className?: string;
 }) {
   const v = view ?? viewOf(groups);
   const on = new Set(groups.filter((g) => WHERE[g]?.view === v).flatMap((g) => WHERE[g].parts));
+  const heat = new Map<Part, number>();
+  for (const [g, n] of Object.entries(load ?? {}) as [MuscleGroup, number][])
+    if (g !== "Cardio" && WHERE[g]?.view === v)
+      for (const part of WHERE[g].parts) heat.set(part, Math.max(heat.get(part) ?? 0, n));
+  const fill = (part: Part | null) => {
+    const n = part ? heat.get(part) : undefined;
+    if (n) return `color-mix(in srgb, var(--acc) ${Math.round(30 + n * 70)}%, var(--fig))`;
+    return part && on.has(part) ? "var(--acc)" : "var(--fig)";
+  };
   const legs = [...on].some((p) => LOWER.includes(p));
   const box = !zoom ? "0 0 48 100" : legs ? "6 44 36 52" : "3 12 42 38";
   return (
     <svg viewBox={box} aria-hidden="true" className={cx("h-full w-auto", className)} data-view={v}>
       {(v === "front" ? FRONT : BACK).map((s, n) => (
-        <path key={n} d={s.d} fill={s.part && on.has(s.part) ? "var(--acc)" : "var(--fig)"} />
+        <path key={n} d={s.d} fill={fill(s.part)} />
       ))}
     </svg>
   );

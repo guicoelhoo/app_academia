@@ -7,6 +7,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { BottomSheet } from "@/components/BottomSheet";
 import { MetricList, MetricRow } from "@/components/MetricRow";
 import { MusclePair, MuscleThumb } from "@/components/MuscleFigure";
+import { RecoveryMap } from "@/components/RecoveryMap";
 import { QuickActions, StepsForm } from "@/components/QuickActions";
 import { WeeklyCalendar } from "@/components/WeeklyCalendar";
 import { WorkoutCard } from "@/components/WorkoutCard";
@@ -585,6 +586,7 @@ function Recovery({ t }: { t: Training }) {
   return (
     <Card>
       <SectionTitle title="Recuperação" aside="hoje" size="md" />
+      <RecoveryMap t={t} />
       <CheckRow
         checked={!!day.slept_well}
         onToggle={() => logs.setDaily(today, { slept_well: !day.slept_well })}

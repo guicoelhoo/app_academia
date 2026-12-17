@@ -137,51 +137,6 @@ export function GhostWave({
   );
 }
 
-/** Mapa do corpo, frente ou costas; `load` vai de 0 a 1 por grupo muscular. */
-export function BodyMap({ back, load }: { back?: boolean; load: Record<string, number> }) {
-  const f = (g: string) => {
-    const v = load[g] || 0;
-    return v ? `rgba(255,87,34,${0.25 + v * 0.75})` : "var(--fig)";
-  };
-  const base = "var(--card-3)";
-  return (
-    <svg viewBox="0 0 100 152" aria-hidden="true" className="h-[118px] w-full">
-      <circle cx="50" cy="12" r="8" fill={base} />
-      <path d="M36 26h28l-2 10H38z" fill={f("Ombros")} />
-      {back ? (
-        <>
-          <path d="M37 34h26l-3 26H40z" fill={f("Costas")} />
-          <path d="M41 60h18v10H41z" fill={f("Lombar")} />
-          <path d="M27 30l9-4 2 10-5 22h-7z" fill={f("Tríceps")} />
-          <path d="M73 30l-9-4-2 10 5 22h7z" fill={f("Tríceps")} />
-          <path d="M26 58h7l-2 26h-6z" fill={base} />
-          <path d="M74 58h-7l2 26h6z" fill={base} />
-          <path d="M39 71h22v14H39z" fill={f("Glúteo")} />
-          <path d="M39 86h10l-1 28h-9z" fill={f("Posterior")} />
-          <path d="M61 86H51l1 28h9z" fill={f("Posterior")} />
-          <path d="M40 116h8l-1 34h-6z" fill={f("Panturrilha")} />
-          <path d="M60 116h-8l1 34h6z" fill={f("Panturrilha")} />
-        </>
-      ) : (
-        <>
-          <path d="M38 34h24v14H38z" fill={f("Peito")} />
-          <path d="M40 49h20v24H40z" fill={f("Abdômen")} />
-          <path d="M27 30l9-4 2 10-5 22h-7z" fill={f("Ombros")} opacity=".9" />
-          <path d="M73 30l-9-4-2 10 5 22h7z" fill={f("Ombros")} opacity=".9" />
-          <path d="M26 58h7l-2 26h-6z" fill={base} />
-          <path d="M74 58h-7l2 26h6z" fill={base} />
-          <path d="M27 40h8l-2 17h-7z" fill={f("Bíceps")} />
-          <path d="M73 40h-8l2 17h7z" fill={f("Bíceps")} />
-          <path d="M39 74h10l-1 40h-9z" fill={f("Quadríceps")} />
-          <path d="M61 74H51l1 40h9z" fill={f("Quadríceps")} />
-          <path d="M40 116h8l-1 34h-6z" fill={base} />
-          <path d="M60 116h-8l1 34h6z" fill={base} />
-        </>
-      )}
-    </svg>
-  );
-}
-
 /** Rosca de macros (proteína, carboidrato, gordura em kcal). */
 export function MacroDonut({
   parts,
