@@ -9,6 +9,7 @@ import { toast } from "@/components/Toast";
 import { Icon } from "@/components/ui/Icon";
 import { Button, CheckRow, Chip, cx } from "@/components/ui/primitives";
 import { executionAlerts } from "@/domain/alerts";
+import { programDow } from "@/domain/dates";
 import { DOW_P, fmt, kg, nf, repsLabel } from "@/domain/format";
 import {
   BLOCK_DAYS,
@@ -22,12 +23,12 @@ import {
 import {
   durationMin,
   lastWeight,
-  swapOptions,
   prUpdateFor,
   progressOf,
   suggestedWeight,
   trend,
 } from "@/domain/training";
+import { swapOptions } from "@/domain/schedule";
 import type { SessionLog } from "@/domain/types";
 import { useTraining, type Training } from "@/store/useTraining";
 import { FinishSheet } from "./FinishSheet";
@@ -48,7 +49,8 @@ export function Execucao({ dia }: { dia: number }) {
 
 function ExecucaoView({ t, i }: { t: Training; i: number }) {
   const router = useRouter();
-  const { program, logs, today, todayIdx } = t;
+  const { program, logs, today } = t;
+  const when = t.dateOf(i);
   const c = codeAt(program, i)!;
   const tpl = program.templates[c];
   const wk = weekOf(i);
@@ -62,13 +64,12 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
         program,
         sessions: logs.sessions,
         i,
-        startDate: t.start,
         sorenessToday: logs.daily[today]?.soreness,
       })
     : [];
   const canSwap =
     !s.doneOn &&
-    swapOptions(program, logs.sessions, todayIdx, today, logs.makeup, "block").includes(i);
+    swapOptions(program, logs.sessions, t.schedule, t.todayIdx >= 0, "block").includes(i);
   const activeCode = codeAt(program, t.activeIdx);
 
   const [rest, setRest] = useState<Rest>(null);
@@ -98,7 +99,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
   }
 
   function checkPr(exId: string, value: string) {
-    const up = prUpdateFor(program, logs.prs, c, exId, value, today, todayIdx);
+    const up = prUpdateFor(program, logs.prs, c, exId, value, today, i);
     if (!up) return;
     logs.setPr(up.key, up.record);
     toast(
@@ -111,7 +112,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
   }
 
   function makeup() {
-    logs.setMakeup(i === todayIdx ? null : { date: today, idx: i });
+    logs.setMakeup({ date: today, idx: i });
   }
 
   const exs = exerciseList(program, c, wk);
@@ -150,12 +151,16 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
     foot = (
       <div className="grid gap-2">
         <Button variant="primary" size="lg" block onClick={makeup}>
-          <Icon name="play" size={20} />{" "}
-          {i === todayIdx ? "Voltar ao treino do dia" : "Fazer este treino hoje"}
+          <Icon name="play" size={20} /> Fazer este treino hoje
         </Button>
-        {instead && i !== todayIdx ? (
+        {wk > t.week ? (
+          <p className="text-center text-sm text-warn">
+            A semana {t.week + 1} ainda não terminou. Se fizer este agora, o que falta dela continua
+            na fila.
+          </p>
+        ) : instead ? (
           <p className="text-center text-sm text-mute">
-            No lugar de {instead}, que fica para recuperar num dia de descanso.
+            No lugar de {instead}, que passa para o próximo dia de treino.
           </p>
         ) : null}
       </div>
@@ -163,7 +168,8 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
   } else {
     foot = (
       <p className="text-center font-semibold text-mute">
-        {i > todayIdx ? `Disponível ${DOW_P[i % 7]}, ${fmt(t.dateOf(i))}` : "Treino não realizado"}
+        {t.schedule.trainedToday ? "Você já treinou hoje. Este fica para " : "Disponível "}
+        {DOW_P[programDow(when)]}, {fmt(when)}
       </p>
     );
   }
@@ -185,7 +191,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
           <div className="min-w-0">
             <h2 className="truncate text-[26px]">{tpl.title}</h2>
             <small className="text-[13px] font-semibold text-mute">
-              {DOW_P[i % 7]}, {fmt(t.dateOf(i))} · Semana {wk + 1} · {W.theme}
+              {DOW_P[programDow(when)]}, {fmt(when)} · Semana {wk + 1} · {W.theme}
             </small>
           </div>
           <Elapsed s={s} fallback={tpl.minutes[wk]} />

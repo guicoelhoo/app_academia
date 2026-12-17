@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { codeAt } from "@/domain/program/calendar";
 import { fmt, nf, parseNumber } from "@/domain/format";
-import { makeupOptions, swapOptions } from "@/domain/training";
+import { swapOptions } from "@/domain/schedule";
 import type { Training } from "@/store/useTraining";
 import { BottomSheet } from "./BottomSheet";
 import { Fab } from "./Fab";
@@ -70,10 +70,10 @@ function Action({
 
 function Menu({ t, go, close }: { t: Training; go: (m: Mode) => void; close: () => void }) {
   const router = useRouter();
-  const { program, logs, today, todayIdx } = t;
+  const { program, logs, today } = t;
   const c = codeAt(program, t.activeIdx);
   const s = logs.sessions[t.activeIdx];
-  const missed = makeupOptions(program, logs.sessions, todayIdx, today, logs.makeup);
+  const [late] = t.schedule.overdue;
   const water = logs.daily[today]?.water_cups ?? 0;
   const steps = logs.daily[today]?.steps ?? 0;
 
@@ -90,19 +90,19 @@ function Menu({ t, go, close }: { t: Training; go: (m: Mode) => void; close: () 
           }}
         />
       ) : null}
-      {!c && missed.length ? (
+      {!c && late != null ? (
         <Action
           icon="play"
-          title={`Recuperar ${program.templates[codeAt(program, missed[0])!].name}`}
-          sub={`Ficou faltando em ${fmt(t.dateOf(missed[0]))}`}
+          title={`Fazer ${program.templates[codeAt(program, late)!].name} hoje`}
+          sub={`Próximo da fila, previsto para ${fmt(t.dateOf(late))}`}
           onClick={() => {
-            logs.setMakeup({ date: today, idx: missed[0] });
+            logs.setMakeup({ date: today, idx: late });
             close();
-            router.push(`/treino/${missed[0]}`);
+            router.push(`/treino/${late}`);
           }}
         />
       ) : null}
-      {swapOptions(program, logs.sessions, todayIdx, today, logs.makeup).length ? (
+      {swapOptions(program, logs.sessions, t.schedule, t.todayIdx >= 0).length ? (
         <Action
           icon="dumb"
           title="Outro treino hoje"

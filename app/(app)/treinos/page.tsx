@@ -14,12 +14,11 @@ import { FlameIcon, Icon } from "@/components/ui/Icon";
 import { Button, Card, CheckRow, Chip, Fold, SectionTitle, cx } from "@/components/ui/primitives";
 import { addDays, parseISO, programDow, sundayOf } from "@/domain/dates";
 import { DOW, DOW_P, fmt, fmtLong, nf, short } from "@/domain/format";
-import { BLOCK_DAYS, codeAt, exerciseList, groupsOf, weekOf } from "@/domain/program/calendar";
+import { codeAt, exerciseList, groupsOf, weekOf } from "@/domain/program/calendar";
 import type { WorkoutCode } from "@/domain/program/schema";
 import { mealsTotals } from "@/domain/nutrition";
 import {
   doneList,
-  makeupOptions,
   previousVolume,
   progressOf,
   sessionVolume,
@@ -50,14 +49,20 @@ function TreinosView({ t }: { t: Training }) {
   const [menu, setMenu] = useState<number | null>(null);
   const router = useRouter();
 
-  const ti = t.todayIdx;
-  const cw = ti < 0 ? 0 : Math.min(3, weekOf(ti));
-  // Semana que está sendo vista: a do dia selecionado (dentro do bloco) ou a de hoje.
-  const si = t.idxOf(sel);
-  const vw = si >= 0 && si < BLOCK_DAYS ? weekOf(si) : cw;
+  const { schedule } = t;
+  const inBlock = t.todayIdx >= 0 && !schedule.finished;
+  const cw = t.week;
+  // Semana que está sendo vista: a escolhida nos cards, a do treino do dia selecionado ou a atual.
+  const [picked, setPicked] = useState<number | null>(null);
+  const selSlot = schedule.slotOn(sel);
+  const vw = picked ?? (selSlot != null ? weekOf(selSlot) : cw);
   const title = sel === today ? "Treinos" : `${DOW[parseISO(sel).getDay()]}, ${fmt(sel)}`;
 
-  function jumpTo(iso: string) {
+  /** Abre uma semana do bloco: a atual volta para hoje; outra vai ao primeiro treino dela. */
+  function openWeek(n: number) {
+    const slot = [...Array(7).keys()].map((x) => n * 7 + x).find((x) => schedule.dateOf(x));
+    const iso = n === cw && inBlock ? today : slot != null ? t.dateOf(slot) : today;
+    setPicked(n);
     setSel(iso);
     setSunday(sundayOf(iso));
   }
@@ -81,14 +86,17 @@ function TreinosView({ t }: { t: Training }) {
         sunday={sunday}
         today={today}
         selected={sel}
-        onSelect={setSel}
+        onSelect={(iso) => {
+          setPicked(null);
+          setSel(iso);
+        }}
         onShiftWeek={(d) => setSunday(addDays(sunday, d * 7))}
         dayInfo={(iso) => {
-          const i = t.idxOf(iso),
-            c = codeAt(program, i);
+          const i = schedule.slotOn(iso);
+          const c = i != null ? codeAt(program, i) : null;
           return {
             scheduled: !!c,
-            done: !!(c && logs.sessions[i]?.doneOn),
+            done: !!(i != null && logs.sessions[i]?.doneOn),
             label: c ? program.templates[c].name : undefined,
           };
         }}
@@ -96,13 +104,10 @@ function TreinosView({ t }: { t: Training }) {
       <DayMetrics t={t} d={sel} onSteps={() => setStepsOpen(true)} />
       <DayCard t={t} d={sel} />
 
-      {sel === today && ti >= 0 && ti < BLOCK_DAYS ? <Recovery t={t} /> : null}
+      {sel === today && inBlock ? <Recovery t={t} /> : null}
 
       <section className="grid gap-3">
-        <SectionTitle
-          title="Bloco de 4 semanas"
-          aside={`${fmt(t.start)} – ${fmt(t.dateOf(BLOCK_DAYS - 1))}`}
-        />
+        <SectionTitle title="Bloco de 4 semanas" aside={`${fmt(t.start)} – ${fmt(schedule.end)}`} />
         <div className="grid grid-cols-4 gap-2">
           {program.weeks.map((w, n) => {
             const p = weekMainProgress(program, logs.sessions, n);
@@ -111,10 +116,7 @@ function TreinosView({ t }: { t: Training }) {
             return (
               <button
                 key={n}
-                // Semana atual: volta para hoje; outra semana: abre no 1º dia dela.
-                onClick={() =>
-                  jumpTo(n === cw && ti >= 0 && ti < BLOCK_DAYS ? today : t.dateOf(n * 7))
-                }
+                onClick={() => openWeek(n)}
                 className={cx(
                   "press grid gap-0.5 rounded-2xl border px-2.5 py-3 text-left",
                   now ? "border-acc bg-acc text-white" : "border-line bg-card",
@@ -152,7 +154,7 @@ function TreinosView({ t }: { t: Training }) {
       <section className="grid gap-3">
         <SectionTitle
           title="Treinos da semana"
-          aside={`semana ${vw + 1}${vw === cw && ti >= 0 && ti < BLOCK_DAYS ? " · atual" : ""}`}
+          aside={`semana ${vw + 1}${vw === cw && inBlock ? " · atual" : ""}`}
         />
         <div className="grid grid-cols-2 gap-3">
           {/* Um card por dia de treino (o mesmo treino pode cair em dois dias, ex.: ABC 2×). */}
@@ -160,14 +162,16 @@ function TreinosView({ t }: { t: Training }) {
             if (!code) return null;
             const tpl = program.templates[code];
             const idx = vw * 7 + slot;
-            const day = DOW_P[slot];
+            // Data em que foi feito ou a prevista na fila (o Extra atrasado fica sem data).
+            const when = schedule.dateOf(idx);
+            const day = when ? DOW_P[programDow(when)] : null;
             const n = tpl.main.length + tpl.acc.length;
             const done = logs.sessions[idx]?.doneOn;
             return (
               <WorkoutCard
                 key={slot}
-                title={`${day[0].toUpperCase() + day.slice(1)} · ${tpl.name}`}
-                subtitle={`${fmt(t.dateOf(idx))} · ${n} exercícios${tpl.bonus ? " · bônus" : ""}`}
+                title={day ? `${day[0].toUpperCase() + day.slice(1)} · ${tpl.name}` : tpl.name}
+                subtitle={`${when ? fmt(when) : "ficou de fora"} · ${n} exercícios${tpl.bonus ? " · bônus" : ""}`}
                 highlighted={idx === t.activeIdx}
                 badge={
                   done ? (
@@ -260,7 +264,8 @@ function FichaMenu({
           router.push(`/treino/${nx}`);
         }}
       >
-        <Icon name="play" size={20} /> Ver ficha · {DOW_P[nx % 7]}, {fmt(t.dateOf(nx))}
+        <Icon name="play" size={20} /> Ver ficha · {DOW_P[programDow(t.dateOf(nx))]},{" "}
+        {fmt(t.dateOf(nx))}
       </Button>
       <Button
         block
@@ -279,7 +284,7 @@ function DayMetrics({ t, d, onSteps }: { t: Training; d: string; onSteps: () => 
   const router = useRouter();
   const { program, logs } = t;
   const TG = program.nutrition.targets;
-  const i = t.idxOf(d),
+  const i = t.schedule.slotOn(d) ?? -1,
     c = codeAt(program, i);
   const m = mealsTotals(program, mealsDayOf(logs, d));
   const steps = logs.daily[d]?.steps ?? 0;
@@ -391,7 +396,9 @@ function DayCard({ t, d }: { t: Training; d: string }) {
       </article>
     );
   }
-  if (i >= BLOCK_DAYS) {
+  const show = t.schedule.slotOn(d) ?? -1;
+  const c = codeAt(program, show);
+  if (!c && t.schedule.finished && d >= today) {
     return (
       <article className={shell}>
         <span className="text-[13px] font-bold text-ink-2">Bloco concluído</span>
@@ -403,14 +410,17 @@ function DayCard({ t, d }: { t: Training; d: string }) {
     );
   }
 
-  const show = isToday && logs.makeup?.date === today ? logs.makeup.idx : i;
-  const c = codeAt(program, show);
-
   if (!c) {
-    const s = logs.sessions[i] ?? { checked: {}, weights: {} };
+    // O check da mobilidade usa o número do dia no bloco: só em dia de descanso dentro dos 28 dias.
+    const canCheck = isToday && i < 28 && !codeAt(program, i);
+    const s = (canCheck || !codeAt(program, i) ? logs.sessions[i] : null) ?? {
+      checked: {},
+      weights: {},
+    };
+    const missed = t.schedule.missedOn(d);
+    const [late] = isToday ? t.schedule.overdue : [];
     const flow =
       program.recovery.flows[(weekOf(i) * 2 + programDow(d)) % program.recovery.flows.length];
-    const missed = isToday ? makeupOptions(program, logs.sessions, i, today, logs.makeup) : [];
     const toggle = (k: string) => {
       const checked = { ...s.checked };
       if (checked[k]) delete checked[k];
@@ -421,47 +431,47 @@ function DayCard({ t, d }: { t: Training; d: string }) {
       <article className={shell}>
         <div className="flex items-center justify-between">
           <span className="text-[13px] font-bold text-ink-2">
-            {isToday ? "Hoje" : fmtLong(d)} · semana {weekOf(i) + 1}
+            {isToday ? `Hoje · semana ${t.week + 1}` : fmtLong(d)}
           </span>
           <span className="grid size-12 place-items-center rounded-2xl bg-tint/6 text-ink-2">
             <Icon name="moon" />
           </span>
         </div>
-        <h2 className="text-[38px]">Dia de descanso</h2>
+        <h2 className="text-[38px]">{missed ? "Sem treino neste dia" : "Dia de descanso"}</h2>
         <p className="text-mute">
-          Descanso ativo: 30 a 40 min de caminhada e {flow.name.toLowerCase()} ({flow.min} min).
+          {missed
+            ? "O treino que estava previsto seguiu na fila, para o próximo dia de treino."
+            : `Descanso ativo: 30 a 40 min de caminhada e ${flow.name.toLowerCase()} (${flow.min} min).`}
         </p>
-        {missed.length ? (
+        {late != null ? (
           <>
             <p className="rounded-2xl bg-warn-soft px-4 py-3 text-sm text-warn">
-              Ficou faltando{" "}
-              {missed
-                .map((x) => `${program.templates[codeAt(program, x)!].name} (${fmt(t.dateOf(x))})`)
-                .join(" e ")}
-              . Hoje dá para recuperar um, só um.
+              {t.schedule.overdue.length === 1
+                ? "Um treino ficou para trás"
+                : `${t.schedule.overdue.length} treinos ficaram para trás`}
+              . O próximo da fila é {program.templates[codeAt(program, late)!].name}, previsto para{" "}
+              {DOW_P[programDow(t.dateOf(late))]}, {fmt(t.dateOf(late))}. Se quiser, dá para fazer
+              hoje.
             </p>
-            {missed.map((x) => (
-              <Button
-                key={x}
-                variant="primary"
-                block
-                onClick={() => {
-                  logs.setMakeup({ date: today, idx: x });
-                  router.push(`/treino/${x}`);
-                }}
-              >
-                <Icon name="play" size={20} /> Fazer {program.templates[codeAt(program, x)!].name}{" "}
-                hoje
-              </Button>
-            ))}
+            <Button
+              variant="primary"
+              block
+              onClick={() => {
+                logs.setMakeup({ date: today, idx: late });
+                router.push(`/treino/${late}`);
+              }}
+            >
+              <Icon name="play" size={20} /> Fazer {program.templates[codeAt(program, late)!].name}{" "}
+              hoje
+            </Button>
           </>
         ) : null}
-        <div className="grid gap-2">
+        <div className={cx("grid gap-2", missed && "hidden")}>
           <CheckRow
             checked={!!s.checked.walk}
             onToggle={() => toggle("walk")}
             label="Caminhada de 30 a 40 min"
-            disabled={!isToday}
+            disabled={!canCheck}
           />
           {flow.items.map((x, n) => (
             <CheckRow
@@ -469,7 +479,7 @@ function DayCard({ t, d }: { t: Training; d: string }) {
               checked={!!s.checked[`m${n}`]}
               onToggle={() => toggle(`m${n}`)}
               label={x}
-              disabled={!isToday}
+              disabled={!canCheck}
             />
           ))}
         </div>
@@ -483,18 +493,11 @@ function DayCard({ t, d }: { t: Training; d: string }) {
   const pr = progressOf(program, logs.sessions, show);
   const n = tpl.main.length + tpl.acc.length;
   const editable = show === t.activeIdx && !s?.doneOn;
-  const label =
-    show !== i
-      ? `Recuperando ${fmt(t.dateOf(show))}`
-      : isToday
-        ? "Treino de hoje"
-        : `Treino de ${DOW_P[programDow(d)]}`;
+  const label = isToday ? "Treino de hoje" : `Treino de ${DOW_P[programDow(d)]}`;
   const status = s?.doneOn ? (
     <Chip accent>
       <Icon name="check" size={16} strokeWidth={3} /> Concluído
     </Chip>
-  ) : show < t.todayIdx ? (
-    <Chip>Não feito</Chip>
   ) : tpl.bonus ? (
     <Chip>Bônus</Chip>
   ) : null;

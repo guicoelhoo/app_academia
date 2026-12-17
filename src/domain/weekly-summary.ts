@@ -29,37 +29,39 @@ export function weeklySummary(opts: {
   prs: Record<string, PrRecord | undefined>;
   week: number;
   todayIdx: number;
+  /** Hoje ainda tem treino principal por fazer. */
+  todayPending: boolean;
 }): WeeklySummary {
-  const { program, startDate, sessions, flags, meals, prs, week: w, todayIdx } = opts;
+  const { program, startDate, sessions, flags, meals, prs, week: w, todayIdx, todayPending } = opts;
   const days = [...Array(7)].map((_, d) => w * 7 + d);
   const mains = days.filter((i) => {
     const c = codeAt(program, i);
     return c && c !== "EX";
   });
-  const done = mains.filter((i) => sessions[i]?.doneOn);
+  const dates = days.map((i) => dateOfIndex(startDate, i));
+  // Feitos nesta semana do calendário, mesmo que sejam treinos de outra semana do bloco.
+  const trained = Object.entries(sessions)
+    .map(([k, s]) => ({ i: Number(k), s }))
+    .filter((x) => codeAt(program, x.i) && x.s?.doneOn && dates.includes(x.s.doneOn));
+  const done = trained.filter((x) => codeAt(program, x.i) !== "EX");
   const missed = mains
     .filter((i) => i < todayIdx && !sessions[i]?.doneOn)
     .map((i) => ({ i, name: program.templates[codeAt(program, i)!].name }));
-  const ex = days.find((i) => codeAt(program, i) === "EX");
   const feels = { easy: 0, right: 0, brutal: 0 };
-  for (const i of days) {
-    const f = sessions[i]?.feel;
-    if (f) feels[f]++;
-  }
-  const dates = days.map((i) => dateOfIndex(startDate, i));
+  for (const { s } of trained) if (s?.feel) feels[s.feel]++;
   const sv = dates.map((d) => flags.soreness[d]).filter((v): v is number => v != null);
   return {
     week: w,
-    mainsTotal: mains.length,
+    mainsTotal: Math.max(mains.length, done.length),
     mainsDone: done.length,
     missed,
-    todayPending: mains.includes(todayIdx) && !sessions[todayIdx]?.doneOn,
-    extraDone: ex != null && !!sessions[ex]?.doneOn,
+    todayPending,
+    extraDone: trained.length > done.length,
     feels,
     sorenessAvg: sv.length ? sv.reduce((a, b) => a + b, 0) / sv.length : null,
     sleepNights: dates.filter((d) => flags.sleep[d]).length,
     proteinDays: dates.filter((d) => proteinHit(program, !!flags.protein[d], meals[d])).length,
-    painSessions: days.filter((i) => sessions[i]?.pain).length,
+    painSessions: trained.filter((x) => x.s?.pain).length,
     prs: Object.values(prs).filter((p) => {
       if (!p?.d) return false;
       const x = dayIndex(startDate, p.d);

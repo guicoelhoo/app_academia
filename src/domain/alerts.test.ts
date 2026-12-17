@@ -15,27 +15,22 @@ describe("avisos da execução", () => {
       program,
       sessions: s,
       i: 1,
-      startDate: START,
       sorenessToday: 8,
     }).map((a) => a.text);
     expect(texts.some((t) => t.startsWith("Dor muscular 8/10"))).toBe(true);
     expect(texts.some((t) => t.includes("Upper A de 30/11"))).toBe(true);
     expect(
-      executionAlerts({ program, sessions: {}, i: 21, startDate: START }).some((a) =>
-        a.text.includes("deload"),
-      ),
+      executionAlerts({ program, sessions: {}, i: 21 }).some((a) => a.text.includes("deload")),
     ).toBe(true);
     expect(
-      executionAlerts({ program, sessions: {}, i: 2, startDate: START }).some((a) =>
-        a.text.includes("bônus"),
-      ),
+      executionAlerts({ program, sessions: {}, i: 2 }).some((a) => a.text.includes("bônus")),
     ).toBe(true);
   });
 
   it("nenhum texto fala em chat ou técnico", () => {
     const s = sessionsOf([[0, { ...fullSession(0), feel: "brutal", pain: true, checked: {} }]]);
     const all = [
-      ...executionAlerts({ program, sessions: s, i: 1, startDate: START, sorenessToday: 9 }),
+      ...executionAlerts({ program, sessions: s, i: 1, sorenessToday: 9 }),
       ...finishAlerts(program, s, 0),
     ].map((a) => a.text);
     expect(all.join(" ")).not.toMatch(/chat|técnico|me conta|me fala/i);
@@ -89,6 +84,7 @@ describe("resumo semanal", () => {
       prs: { squat: { w: 65, d: d(1) } },
       week: 0,
       todayIdx: 6,
+      todayPending: true,
     });
     expect(r).toMatchObject({
       mainsTotal: 4,

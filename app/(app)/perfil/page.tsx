@@ -10,7 +10,6 @@ import { Icon } from "@/components/ui/Icon";
 import { Button, Card, Fold, cx } from "@/components/ui/primitives";
 import { addDays, isoOf, parseISO } from "@/domain/dates";
 import { DOW, MONTHS, fmt, kg, nf } from "@/domain/format";
-import { BLOCK_DAYS, codeAt } from "@/domain/program/calendar";
 import { sortScans } from "@/domain/bodyScan";
 import { doneList } from "@/domain/training";
 import { uploadAvatar, useAvatarUrl } from "@/lib/session/avatar";
@@ -134,7 +133,7 @@ function PerfilView({ t }: { t: Training }) {
               ["Dias", program.athlete.days],
               ["Sessão", `${program.athlete.sessionMin} min`],
               ["Peso", kg(lastW)],
-              ["Bloco", `${fmt(t.start)} a ${fmt(t.dateOf(BLOCK_DAYS - 1))}`],
+              ["Bloco", `${fmt(t.start)} a ${fmt(t.schedule.end)}`],
             ] as const
           ).map(([k, v]) => (
             <div key={k} className="grid content-start gap-0.5">
@@ -286,7 +285,7 @@ function Month({
         {Array.from({ length: days }, (_, n) => {
           const d = addDays(first, n);
           const isDone = doneDates.has(d);
-          const sched = !!codeAt(t.program, t.idxOf(d));
+          const sched = t.schedule.slotOn(d) != null;
           const isToday = d === t.today;
           return (
             <span
@@ -380,7 +379,7 @@ function Settings({
     {
       icon: "timer" as const,
       title: "Bloco",
-      sub: `${fmt(t.start)} a ${fmt(t.dateOf(BLOCK_DAYS - 1))} · ${t.program.athlete.split}`,
+      sub: `${fmt(t.start)} a ${fmt(t.schedule.end)} · ${t.program.athlete.split}`,
     },
   ];
   return (

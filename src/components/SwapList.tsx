@@ -1,17 +1,18 @@
 "use client";
 // Lista "Fazer outro treino hoje": troca o treino ativo do dia por outro da semana que ainda não
-// foi feito. O do dia que ficar para trás pode ser recuperado depois, num dia de descanso.
+// foi feito. O do dia continua na fila, no próximo dia de treino.
 import { useRouter } from "next/navigation";
-import { codeAt } from "@/domain/program/calendar";
+import { programDow } from "@/domain/dates";
+import { codeAt, weekOf } from "@/domain/program/calendar";
 import { DOW_P, fmt } from "@/domain/format";
-import { swapOptions } from "@/domain/training";
+import { swapOptions } from "@/domain/schedule";
 import type { Training } from "@/store/useTraining";
 import { Icon } from "./ui/Icon";
 
 export function SwapList({ t, onPick }: { t: Training; onPick: () => void }) {
   const router = useRouter();
-  const { program, logs, today, todayIdx } = t;
-  const opts = swapOptions(program, logs.sessions, todayIdx, today, logs.makeup);
+  const { program, logs, today } = t;
+  const opts = swapOptions(program, logs.sessions, t.schedule, t.todayIdx >= 0);
   if (!opts.length)
     return (
       <p className="text-mute">
@@ -21,16 +22,17 @@ export function SwapList({ t, onPick }: { t: Training; onPick: () => void }) {
     );
 
   const sub = (i: number) => {
-    const when = `${DOW_P[i % 7]}, ${fmt(t.dateOf(i))}`;
-    if (i === todayIdx) return "Treino previsto para hoje";
-    return i < todayIdx ? `Ficou faltando · ${when}` : `Previsto para ${when}`;
+    const when = t.schedule.dateOf(i);
+    const wk = `Semana ${weekOf(i) + 1}`;
+    return when
+      ? `${wk} · Previsto para ${DOW_P[programDow(when)]}, ${fmt(when)}`
+      : `${wk} · Bônus`;
   };
 
   return (
     <div className="grid gap-2">
       <p className="text-sm text-mute">
-        Um treino por dia. O treino previsto para hoje, se ficar para trás, pode ser recuperado num
-        dia de descanso.
+        Um treino por dia. O que estava previsto para hoje passa para o próximo dia de treino.
       </p>
       {opts.map((i) => {
         const tpl = program.templates[codeAt(program, i)!];
@@ -38,7 +40,7 @@ export function SwapList({ t, onPick }: { t: Training; onPick: () => void }) {
           <button
             key={i}
             onClick={() => {
-              logs.setMakeup(i === todayIdx ? null : { date: today, idx: i });
+              logs.setMakeup({ date: today, idx: i });
               onPick();
               router.push(`/treino/${i}`);
             }}

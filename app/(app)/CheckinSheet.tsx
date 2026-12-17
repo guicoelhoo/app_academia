@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/primitives";
 import { nf } from "@/domain/format";
+import { codeAt } from "@/domain/program/calendar";
 import type { MealsDay } from "@/domain/types";
 import { weeklySummary } from "@/domain/weekly-summary";
 import { mealsDayOf } from "@/store/logs";
@@ -45,6 +46,7 @@ export function CheckinSheet({
   for (const d of new Set([...Object.keys(logs.meals), ...Object.keys(logs.extras)]))
     meals[d] = mealsDayOf(logs, d);
 
+  const todayCode = codeAt(program, t.activeIdx);
   const r = weeklySummary({
     program,
     startDate: t.start,
@@ -54,6 +56,7 @@ export function CheckinSheet({
     prs: logs.prs,
     week,
     todayIdx: t.todayIdx,
+    todayPending: !!todayCode && todayCode !== "EX" && !t.schedule.trainedToday,
   });
 
   const rows: [string, string][] = [
@@ -62,7 +65,7 @@ export function CheckinSheet({
       `${r.mainsDone} de ${r.mainsTotal}${r.todayPending ? " (hoje ainda vem)" : ""}`,
     ],
     ["Extra", r.extraDone ? "feito" : "não feito"],
-    ["Faltaram", r.missed.length ? r.missed.map((m) => m.name).join(", ") : "nenhum"],
+    ["Ficaram para depois", r.missed.length ? r.missed.map((m) => m.name).join(", ") : "nenhum"],
     ["Sensação", `${r.feels.easy} fácil · ${r.feels.right} na medida · ${r.feels.brutal} brutal`],
     ["Dor muscular média", r.sorenessAvg != null ? `${nf(r.sorenessAvg, 1)}/10` : "sem registro"],
     ["Noites com 7 a 9 h", `${r.sleepNights} de 7`],
