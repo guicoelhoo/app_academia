@@ -1,15 +1,17 @@
 "use client";
-// Amigos: ranking de dias treinados (semana, mês, geral), pedidos de amizade pelo
-// @usuário e a lista de amigos. Precisa de internet: os dados dos amigos não ficam no aparelho.
+// Amigos em três abas: publicações (Feed.tsx), ranking de dias treinados e a lista de amigos, com
+// pedidos pelo @usuário. Precisa de internet: os dados dos amigos não ficam no aparelho.
 // Tudo passa pelas funções do banco (friend_ranking, my_friends, send_friend_request…), que só
 // mostram a contagem de dias de amigos aceitos que também participam.
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "@/components/Toast";
+import { Face } from "@/components/Face";
 import { Icon } from "@/components/ui/Icon";
 import { Button, Card, SectionTitle, Tabs, cx } from "@/components/ui/primitives";
 import { addDays, programDow } from "@/domain/dates";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Training } from "@/store/useTraining";
+import { Feed, type Avatars } from "./Feed";
 
 /** name vem vazio em pedido enviado e ainda não aceito (o banco não revela o nome antes). */
 type Friend = { user_id: string; name: string | null; username: string; kind: string };
@@ -38,14 +40,7 @@ function rangeOf(scope: Scope, today: string) {
   return { p_from: "2000-01-01", p_to: today };
 }
 
-const initials = (name: string | null) =>
-  (name ?? "")
-    .split(" ")
-    .filter(Boolean)
-    .map((x) => x[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+type Tab = "feed" | "ranking" | "amigos";
 
 export function Amigos({ t }: { t: Training }) {
   const db = supabaseBrowser();
@@ -53,19 +48,31 @@ export function Amigos({ t }: { t: Training }) {
   const [state, setState] = useState<"loading" | "offline" | "error" | "ready">("loading");
   const [share, setShare] = useState(false);
   const [friends, setFriends] = useState<Friend[]>([]);
+  const [avatars, setAvatars] = useState<Avatars>({});
+  const [tab, setTab] = useState<Tab>("feed");
   const [scope, setScope] = useState<Scope>("semana");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      const [p, f] = await Promise.all([
+      const [p, f, a] = await Promise.all([
         db.from("profiles").select("share_ranking").eq("id", me).single(),
         db.rpc("my_friends"),
+        db.rpc("friend_avatars"),
       ]);
       if (p.error || f.error) throw p.error ?? f.error;
       setShare(!!p.data.share_ranking);
       setFriends(f.data ?? []);
+      // Sem as fotos a tela funciona igual, com as iniciais.
+      setAvatars(
+        Object.fromEntries(
+          (a.data ?? []).map((x: { user_id: string; avatar_path: string }) => [
+            x.user_id,
+            x.avatar_path,
+          ]),
+        ),
+      );
       setState("ready");
     } catch {
       setState(navigator.onLine ? "error" : "offline");
@@ -119,7 +126,7 @@ export function Amigos({ t }: { t: Training }) {
         </h3>
         <p className="text-mute">
           {state === "offline"
-            ? "O ranking e os amigos precisam de internet. Seus treinos continuam salvos no aparelho."
+            ? "As publicações e o ranking precisam de internet. Seus treinos continuam salvos no aparelho."
             : "Tente de novo em instantes. Seus treinos continuam salvos no aparelho."}
         </p>
         <Button className="justify-self-start" onClick={() => void load()}>
@@ -134,11 +141,21 @@ export function Amigos({ t }: { t: Training }) {
 
   return (
     <div className="grid gap-6">
+      <Tabs
+        label="Seção de Amigos"
+        options={[
+          ["feed", "Publicações"],
+          ["ranking", "Ranking"],
+          ["amigos", "Amigos"],
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
       {incoming.length ? (
         <section className="grid gap-2">
           <SectionTitle title="Pedidos" aside={String(incoming.length)} />
           {incoming.map((f) => (
-            <Person key={f.user_id} f={f}>
+            <Person key={f.user_id} f={f} avatar={avatars[f.user_id]}>
               <Button
                 size="sm"
                 variant="primary"
@@ -169,8 +186,18 @@ export function Amigos({ t }: { t: Training }) {
         </section>
       ) : null}
 
-      {share ? (
+      {tab === "feed" ? (
+        <Feed
+          t={t}
+          avatars={avatars}
+          hasFriends={accepted.length > 0}
+          onAddFriend={() => setTab("amigos")}
+        />
+      ) : null}
+
+      {tab !== "ranking" ? null : share ? (
         <Ranking
+          avatars={avatars}
           rows={rows}
           scope={scope}
           setScope={(s) => {
@@ -197,58 +224,62 @@ export function Amigos({ t }: { t: Training }) {
         </Card>
       )}
 
-      <AddFriend
-        busy={busy}
-        onSend={async (raw) => {
-          const u = raw.trim().replace(/^@/, "").toLowerCase();
-          if (!u) return false;
-          setBusy(true);
-          const { data, error } = await db.rpc("send_friend_request", { p_username: u });
-          setBusy(false);
-          if (error) {
-            toast("Não deu agora. Confira a internet e tente de novo");
-            return false;
-          }
-          toast((SENT[data as string] ?? SENT.sent)(u));
-          await load();
-          return data === "sent" || data === "accepted";
-        }}
-      />
+      {tab === "amigos" ? (
+        <>
+          <AddFriend
+            busy={busy}
+            onSend={async (raw) => {
+              const u = raw.trim().replace(/^@/, "").toLowerCase();
+              if (!u) return false;
+              setBusy(true);
+              const { data, error } = await db.rpc("send_friend_request", { p_username: u });
+              setBusy(false);
+              if (error) {
+                toast("Não deu agora. Confira a internet e tente de novo");
+                return false;
+              }
+              toast((SENT[data as string] ?? SENT.sent)(u));
+              await load();
+              return data === "sent" || data === "accepted";
+            }}
+          />
 
-      {accepted.length ? (
-        <section className="grid gap-2">
-          <SectionTitle title="Amigos" aside={String(accepted.length)} />
-          {accepted.map((f) => (
-            <Person key={f.user_id} f={f}>
-              <RemoveButton
-                label={`Desfazer amizade com ${f.name ?? "@" + f.username}`}
-                disabled={busy}
-                onConfirm={() => act(() => db.rpc("remove_friend", { p_other: f.user_id }))}
-              />
-            </Person>
-          ))}
-        </section>
+          {accepted.length ? (
+            <section className="grid gap-2">
+              <SectionTitle title="Amigos" aside={String(accepted.length)} />
+              {accepted.map((f) => (
+                <Person key={f.user_id} f={f} avatar={avatars[f.user_id]}>
+                  <RemoveButton
+                    label={`Desfazer amizade com ${f.name ?? "@" + f.username}`}
+                    disabled={busy}
+                    onConfirm={() => act(() => db.rpc("remove_friend", { p_other: f.user_id }))}
+                  />
+                </Person>
+              ))}
+            </section>
+          ) : null}
+
+          {outgoing.length ? (
+            <section className="grid gap-2">
+              <SectionTitle title="Esperando resposta" />
+              {outgoing.map((f) => (
+                <Person key={f.user_id} f={f} avatar={avatars[f.user_id]}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => act(() => db.rpc("remove_friend", { p_other: f.user_id }))}
+                  >
+                    Cancelar
+                  </Button>
+                </Person>
+              ))}
+            </section>
+          ) : null}
+        </>
       ) : null}
 
-      {outgoing.length ? (
-        <section className="grid gap-2">
-          <SectionTitle title="Esperando resposta" />
-          {outgoing.map((f) => (
-            <Person key={f.user_id} f={f}>
-              <Button
-                size="sm"
-                variant="ghost"
-                disabled={busy}
-                onClick={() => act(() => db.rpc("remove_friend", { p_other: f.user_id }))}
-              >
-                Cancelar
-              </Button>
-            </Person>
-          ))}
-        </section>
-      ) : null}
-
-      {share ? (
+      {share && tab === "ranking" ? (
         <button
           onClick={() => setSharing(false)}
           disabled={busy}
@@ -262,11 +293,13 @@ export function Amigos({ t }: { t: Training }) {
 }
 
 function Ranking({
+  avatars,
   rows,
   scope,
   setScope,
   hasFriends,
 }: {
+  avatars: Avatars;
   rows: Row[] | null;
   scope: Scope;
   setScope: (s: Scope) => void;
@@ -303,9 +336,7 @@ function Ranking({
                 >
                   {pos}
                 </span>
-                <span className="grid size-10 place-items-center rounded-full bg-card-3 text-sm font-bold">
-                  {initials(r.name)}
-                </span>
+                <Face name={r.name} path={avatars[r.user_id]} />
                 <span className="grid gap-1.5">
                   <span className="flex items-baseline justify-between gap-3">
                     <span className="min-w-0 truncate">
@@ -371,12 +402,18 @@ function AddFriend({ busy, onSend }: { busy: boolean; onSend: (u: string) => Pro
   );
 }
 
-function Person({ f, children }: { f: Friend; children: React.ReactNode }) {
+function Person({
+  f,
+  avatar,
+  children,
+}: {
+  f: Friend;
+  avatar?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="grid grid-cols-[40px_1fr_auto] items-center gap-3 border-t border-line py-2.5">
-      <span className="grid size-10 place-items-center rounded-full bg-card-3 text-sm font-bold text-ink-2">
-        {f.name ? initials(f.name) : "@"}
-      </span>
+      <Face name={f.name} path={avatar} />
       {f.name ? (
         <span className="grid min-w-0 leading-tight">
           <b className="truncate font-semibold">{f.name}</b>

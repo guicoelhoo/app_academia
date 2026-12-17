@@ -176,9 +176,18 @@ export async function deleteAccount(_: FormState, form: FormData): Promise<FormS
   const admin = supabaseAdmin();
 
   // Fotos primeiro (o Storage não apaga em cascata); depois o usuário, que leva o resto junto.
-  const { data: files } = await admin.storage.from("avatars").list(uid);
-  if (files?.length)
-    await admin.storage.from("avatars").remove(files.map((f) => `${uid}/${f.name}`));
+  for (const bucket of ["avatars", "posts"]) {
+    // A listagem vem em páginas; para quando não sobra nada ou a remoção falha.
+    for (;;) {
+      const { data: files } = await admin.storage.from(bucket).list(uid, { limit: 100 });
+      if (!files?.length) break;
+      const { data: gone, error } = await admin.storage
+        .from(bucket)
+        .remove(files.map((f) => `${uid}/${f.name}`));
+      if (error || !gone?.length)
+        return { error: "Não deu para excluir agora. Tente de novo em instantes." };
+    }
+  }
   const { error } = await admin.auth.admin.deleteUser(uid);
   if (error) return { error: "Não deu para excluir agora. Tente de novo em instantes." };
 

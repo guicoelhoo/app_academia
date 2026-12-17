@@ -491,3 +491,132 @@ describe("amigos e ranking", () => {
     expect((await A.db.from("friendships").select("*")).data).toEqual([]);
   });
 });
+
+describe("publicações entre amigos", () => {
+  // C é amigo de A; B não é amigo de ninguém.
+  const C = {} as User;
+  const jpg = new Blob([new Uint8Array([255, 216, 255, 224])], { type: "image/jpeg" });
+  const post = randomUUID();
+  const path = () => `${A.id}/${post}.jpg`;
+  const feed = async (u: User) =>
+    ((await u.db.rpc("friend_feed")).data ?? []) as {
+      id: string;
+      likes: number;
+      liked: boolean;
+      liked_by: string[];
+      comments: number;
+    }[];
+
+  beforeAll(async () => {
+    await makeUser(C, "Usuário C", `rls_c_${tag}`);
+    await A.db.rpc("send_friend_request", { p_username: `rls_c_${tag}` });
+  });
+  afterAll(async () => {
+    await admin.storage.from("posts").remove([path()]);
+    if (C.id) await admin.auth.admin.deleteUser(C.id);
+  });
+
+  it("publica em nome próprio, com foto na própria pasta", async () => {
+    expect((await A.db.storage.from("posts").upload(path(), jpg)).error).toBeNull();
+    expect((await B.db.storage.from("posts").upload(`${A.id}/x.jpg`, jpg)).error).not.toBeNull();
+    const row = { id: post, user_id: A.id, caption: "Treino feito", photo_path: path() };
+    expect((await A.db.from("posts").insert({ ...row, photo_ratio: 0.8 })).error).toBeNull();
+    expect(
+      (await B.db.from("posts").insert({ user_id: A.id, caption: "em nome de A" })).error,
+    ).not.toBeNull();
+    // Nem aponta para a foto de outra pessoa, nem escolhe a data, nem publica vazio.
+    for (const bad of [
+      { caption: "x", photo_path: `${A.id}/outra.jpg`, photo_ratio: 1 },
+      { caption: "x", created_at: "2030-01-01" },
+      { workout: "Upper A" },
+    ])
+      expect((await B.db.from("posts").insert({ user_id: B.id, ...bad })).error).not.toBeNull();
+  });
+
+  it("pedido pendente ainda não vê; amigo aceito vê; quem não é amigo não vê nada", async () => {
+    expect(await feed(C)).toEqual([]);
+    expect((await C.db.storage.from("posts").download(path())).error).not.toBeNull();
+    await C.db.rpc("respond_friend_request", { p_from: A.id, p_accept: true });
+
+    expect((await feed(C)).map((x) => x.id)).toEqual([post]);
+    expect((await C.db.storage.from("posts").download(path())).error).toBeNull();
+
+    expect(await feed(B)).toEqual([]);
+    expect((await B.db.from("posts").select("*").eq("id", post)).data).toEqual([]);
+    expect((await B.db.storage.from("posts").download(path())).error).not.toBeNull();
+    expect((await B.db.storage.from("posts").createSignedUrl(path(), 60)).error).not.toBeNull();
+  });
+
+  it("foto sem publicação não abre nem para o amigo", async () => {
+    const loose = `${A.id}/solta.jpg`;
+    await A.db.storage.from("posts").upload(loose, jpg);
+    expect((await C.db.storage.from("posts").download(loose)).error).not.toBeNull();
+    await A.db.storage.from("posts").remove([loose]);
+  });
+
+  it("foto de perfil: o amigo vê, os outros não", async () => {
+    const av = `${A.id}/avatar-amigos.png`;
+    const png = new Blob([new Uint8Array([137, 80, 78, 71])], { type: "image/png" });
+    await A.db.storage.from("avatars").upload(av, png);
+    await A.db.from("profiles").update({ avatar_path: av }).eq("id", A.id);
+    expect((await C.db.rpc("friend_avatars")).data).toEqual([{ user_id: A.id, avatar_path: av }]);
+    expect((await C.db.storage.from("avatars").download(av)).error).toBeNull();
+    expect((await B.db.rpc("friend_avatars")).data).toEqual([]);
+    expect((await B.db.storage.from("avatars").download(av)).error).not.toBeNull();
+  });
+
+  it("reage e comenta só quem vê, e só em nome próprio", async () => {
+    const like = (u: User, as: User) =>
+      u.db.from("post_likes").insert({ post_id: post, user_id: as.id });
+    const say = (u: User, as: User, body = "Mandou bem") =>
+      u.db.from("post_comments").insert({ post_id: post, user_id: as.id, body });
+    expect((await like(C, C)).error).toBeNull();
+    expect((await say(C, C)).error).toBeNull();
+    for (const r of [like(B, B), say(B, B), like(C, A), say(C, A), say(C, C, "   ")])
+      expect((await r).error).not.toBeNull();
+
+    const [mine] = await feed(A);
+    expect([mine.likes, mine.liked, mine.liked_by, mine.comments]).toEqual([
+      1,
+      false,
+      ["Usuário C"],
+      1,
+    ]);
+    const thread = async (u: User) => (await u.db.rpc("post_thread", { p_post: post })).data ?? [];
+    expect((await thread(A)).map((c: { can_delete: boolean }) => c.can_delete)).toEqual([true]);
+    expect(await thread(B)).toEqual([]);
+    expect((await B.db.from("post_comments").select("*")).data).toEqual([]);
+    expect((await B.db.from("post_likes").select("*")).data).toEqual([]);
+  });
+
+  it("ninguém muda nem apaga a publicação do outro", async () => {
+    expect(
+      (await C.db.from("posts").update({ caption: "trocada" }).eq("id", post)).error,
+    ).not.toBeNull();
+    expect((await C.db.from("posts").delete().eq("id", post).select()).data).toEqual([]);
+    await C.db.storage.from("posts").remove([path()]);
+    expect((await A.db.storage.from("posts").download(path())).error).toBeNull();
+  });
+
+  it("sem login não lê nada", async () => {
+    const anon = createClient(url, publishable, { auth: { persistSession: false } });
+    expect((await anon.rpc("friend_feed")).error).not.toBeNull();
+    expect((await anon.from("posts").select("*")).error).not.toBeNull();
+    expect((await anon.storage.from("posts").download(path())).error).not.toBeNull();
+  });
+
+  it("desfazer a amizade fecha as publicações e apaga o que ficou do outro", async () => {
+    await C.db.rpc("remove_friend", { p_other: A.id });
+    expect(await feed(C)).toEqual([]);
+    expect((await C.db.storage.from("posts").download(path())).error).not.toBeNull();
+    const [mine] = await feed(A);
+    expect([mine.likes, mine.comments]).toEqual([0, 0]);
+  });
+
+  it("no máximo 20 publicações por dia", async () => {
+    const rows = Array.from({ length: 21 }, (_, n) => ({ user_id: B.id, caption: `n ${n}` }));
+    for (const r of rows.slice(0, 20))
+      expect((await B.db.from("posts").insert(r)).error).toBeNull();
+    expect((await B.db.from("posts").insert(rows[20])).error).not.toBeNull();
+  });
+});

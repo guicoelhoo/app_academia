@@ -15,7 +15,7 @@ export default function Privacidade() {
         <li>
           Conta: nome, usuário, e-mail e senha (a senha é guardada cifrada; ninguém consegue lê-la).
         </li>
-        <li>Foto de perfil, se você enviar.</li>
+        <li>Foto de perfil, se você enviar, e o que você publicar para os amigos.</li>
         <li>Treinos, cargas, refeições, água, passos, recordes, vitórias e check-ins.</li>
         <li>
           <b>Dados de saúde</b>: peso e composição corporal (bioimpedância). A LGPD trata esses
@@ -31,8 +31,8 @@ export default function Privacidade() {
 
       <h2>Quem vê</h2>
       <p>
-        Só você. Cada conta enxerga apenas os próprios dados, regra aplicada no próprio banco de
-        dados.
+        Só você, menos o que você escolhe mostrar aos amigos (abaixo). Cada conta enxerga apenas os
+        próprios dados, regra aplicada no próprio banco de dados.
       </p>
       <p>
         <b>Ranking entre amigos</b> (opcional, desligado no começo): quando você participa, os
@@ -41,6 +41,14 @@ export default function Privacidade() {
         adiciona pelo @ vê seu nome no pedido; você só vê o nome da pessoa depois que ela aceita.
         Sair do ranking para de mostrar sua contagem na hora, e desfazer uma amizade vale para os
         dois lados.
+      </p>
+
+      <p>
+        <b>Publicações</b>: só vai para os amigos o que você publica, com a foto, a legenda e, se
+        quiser, o nome e a duração do treino do dia. Veem os amigos que você aceitou; eles também
+        veem sua foto de perfil, as reações e os comentários. O local e os outros dados escondidos
+        no arquivo da foto são retirados antes do envio. Você apaga a publicação quando quiser, e
+        desfazer a amizade fecha o acesso na hora.
       </p>
 
       <h2>Onde ficam</h2>
