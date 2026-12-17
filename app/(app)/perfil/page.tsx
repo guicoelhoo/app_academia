@@ -7,7 +7,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { BottomSheet } from "@/components/BottomSheet";
 import { toast } from "@/components/Toast";
 import { Icon } from "@/components/ui/Icon";
-import { Button, Card, Fold, cx } from "@/components/ui/primitives";
+import { Button, Card, CheckRow, Fold, cx } from "@/components/ui/primitives";
 import { addDays, isoOf, parseISO } from "@/domain/dates";
 import { DOW, MONTHS, fmt, kg, nf } from "@/domain/format";
 import { sortScans } from "@/domain/bodyScan";
@@ -15,6 +15,7 @@ import { doneList } from "@/domain/training";
 import { uploadAvatar, useAvatarUrl } from "@/lib/session/avatar";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { getTheme, setTheme, type Theme } from "@/lib/theme";
+import { getWorkoutPrefs, setWorkoutPrefs } from "@/lib/workoutPrefs";
 import { DeleteAccount } from "@/components/DeleteAccount";
 import { signOutSafely } from "@/offline/signOut";
 import { forgetLogsCopy } from "@/store/logs";
@@ -397,6 +398,7 @@ function Settings({
         </div>
       ))}
       <Appearance />
+      <WorkoutSettings />
       <Fold title="O que é RPE">
         <p className="text-mute">{t.program.rpeExplain}</p>
       </Fold>
@@ -445,6 +447,30 @@ function Appearance() {
         ))}
       </div>
       <small className="text-[13px] text-mute">Automático segue o modo do celular.</small>
+    </div>
+  );
+}
+
+/** Som no fim do descanso e tela acesa durante o treino (valem neste aparelho). */
+function WorkoutSettings() {
+  const [prefs, setPrefs] = useState(getWorkoutPrefs);
+  return (
+    <div className="grid gap-2 border-b border-line py-3">
+      <b className="font-bold">Durante o treino</b>
+      <CheckRow
+        checked={prefs.sound}
+        onToggle={() => setPrefs(setWorkoutPrefs({ sound: !prefs.sound }))}
+        label="Som no fim do descanso"
+        sub="Com o app aberto e o celular fora do silencioso"
+        plain
+      />
+      <CheckRow
+        checked={prefs.awake}
+        onToggle={() => setPrefs(setWorkoutPrefs({ awake: !prefs.awake }))}
+        label="Manter a tela acesa"
+        sub="No iPhone, precisa do iOS 18.4 ou mais novo"
+        plain
+      />
     </div>
   );
 }
