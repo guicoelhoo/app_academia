@@ -798,8 +798,8 @@ function Checkins({ t }: { t: Training }) {
         })
       ) : (
         <p className="text-mute">
-          O primeiro aparece no Início no domingo, {fmt(t.dateOf(6))}, com o resumo da semana em
-          números.
+          O primeiro aparece no Início no domingo, {fmt(addDays(t.start, 6))}, com o resumo da
+          semana em números.
         </p>
       )}
     </Card>

@@ -1,5 +1,6 @@
 // Paridade com o app antigo: roda o JavaScript de legacy/app.html numa VM e compara, em cenários
 // aleatórios, com as funções de src/domain. Só funciona na máquina que tem legacy/ (fora do Git).
+// A agenda (que treino cai em que dia, faltas e ofensiva) mudou de propósito e fica fora: schedule.ts.
 // Uso: npm run parity
 import { existsSync, readFileSync } from "node:fs";
 import vm from "node:vm";
@@ -8,15 +9,12 @@ import { mealsTotals, proteinHit } from "../src/domain/nutrition";
 import { codeAt, exerciseList, setKeys } from "../src/domain/program/calendar";
 import type { Program } from "../src/domain/program/schema";
 import {
-  activeIndex,
   doneList,
   lastWeight,
-  missedIn,
   prUpdateFor,
   previousVolume,
   progressOf,
   sessionVolume,
-  streak,
   trend,
 } from "../src/domain/training";
 import type { MealsDay, PrRecord, Sessions } from "../src/domain/types";
@@ -192,14 +190,6 @@ for (let n = 0; n < 300; n++) {
   for (const ti of [-1, 0, 3, 6, 9, 13, 17, 21, 27, 30]) {
     const today = addDays(START, ti);
     ctx.__today = today;
-    eq(`streak ${ti}`, L.streak(), streak(program, N.sessions, ti));
-    eq(`activeIdx ${ti}`, L.activeIdx(), activeIndex(ti, today, S.makeup as null));
-    if (ti >= 0 && ti < 28)
-      eq(
-        `missedIn ${ti}`,
-        L.missedIn(Math.floor(ti / 7), ti),
-        missedIn(program, N.sessions, Math.floor(ti / 7), ti),
-      );
     eq(
       `proteinHit ${today}`,
       L.proteinHit(today),

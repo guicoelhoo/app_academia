@@ -1,6 +1,6 @@
 // Avisos do treino, em tom neutro e informativo (sem voz de técnico).
 // Substituem os banners de Execucao e o coachLine do legado.
-import { dateOfIndex, codeAt, exerciseIndex, weekOf } from "./program/calendar";
+import { codeAt, exerciseIndex, weekOf } from "./program/calendar";
 import type { Program } from "./program/schema";
 import { fmt } from "./format";
 import { progressOf, trend } from "./training";
@@ -13,10 +13,9 @@ export function executionAlerts(opts: {
   program: Program;
   sessions: Sessions;
   i: number;
-  startDate: string;
   sorenessToday?: number | null;
 }): Alert[] {
-  const { program, sessions, i, startDate, sorenessToday } = opts;
+  const { program, sessions, i, sorenessToday } = opts;
   const c = codeAt(program, i);
   if (!c) return [];
   const out: Alert[] = [];
@@ -38,14 +37,14 @@ export function executionAlerts(opts: {
     });
   const last = Object.entries(sessions)
     .map(([k, s]) => ({ x: Number(k), s }))
-    .filter((v) => v.x < i && codeAt(program, v.x) && v.s?.doneOn)
-    .sort((a, b) => a.x - b.x)
+    .filter((v) => v.x !== i && codeAt(program, v.x) && v.s?.doneOn)
+    .sort((a, b) => a.s!.doneOn!.localeCompare(b.s!.doneOn!) || a.x - b.x)
     .pop();
   if (last?.s?.pain) {
     const name = program.templates[codeAt(program, last.x)!].name;
     out.push({
       tone: "warn",
-      text: `No ${name} de ${fmt(dateOfIndex(startDate, last.x))} você marcou dor. Se o mesmo movimento doer hoje, troque por uma variação sem dor. Se a dor passar de uma semana, procure um fisioterapeuta.`,
+      text: `No ${name} de ${fmt(last.s.doneOn!)} você marcou dor. Se o mesmo movimento doer hoje, troque por uma variação sem dor. Se a dor passar de uma semana, procure um fisioterapeuta.`,
     });
   }
   if (weekOf(i) === 3)

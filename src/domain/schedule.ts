@@ -1,0 +1,168 @@
+// Agenda do bloco em fila: que treino cai em cada data, a partir do que já foi feito.
+//
+// Cada treino do bloco tem um número fixo (0..27, "slot"), que é a chave dos registros e diz a
+// semana dele (séries, RPE). A data NÃO é fixa:
+//   * feito      → o dia em que a pessoa treinou (doneOn);
+//   * pendente   → na ordem do bloco, no próximo dia de treino livre, nunca antes da data original.
+// Faltar empurra a fila: a semana 3 só vem depois da 2, e o bloco termina mais tarde. O Extra é
+// bônus: ele só existe na data original; se a fila atrasou, o dia dele vira dia de recuperar.
+import { addDays } from "./dates";
+import { BLOCK_DAYS, codeAt, dateOfIndex, dayIndex, weekOf } from "./program/calendar";
+import type { Program } from "./program/schema";
+import type { Makeup, Sessions } from "./types";
+
+export type Schedule = {
+  /** Treino de uma data (feito ou previsto), ou null. */
+  slotOn: (iso: string) => number | null;
+  /** Data de um treino (feita ou prevista); null para o Extra que ficou de fora. */
+  dateOf: (slot: number) => string | null;
+  /** Treino de hoje (feito ou a fazer), ou null em dia sem treino. */
+  today: number | null;
+  trainedToday: boolean;
+  /** Treinos por fazer que têm data, em ordem. */
+  pending: number[];
+  /** Principais cuja data original já passou e ainda não foram feitos. */
+  overdue: number[];
+  /** Semana do bloco (0..3) em que a pessoa está, pelo que falta fazer. */
+  week: number;
+  /** Última data do bloco. */
+  end: string;
+  finished: boolean;
+  /** Dia de treino que passou sem treino. */
+  missedOn: (iso: string) => boolean;
+};
+
+const isMain = (program: Program, i: number) => {
+  const c = codeAt(program, i);
+  return !!c && c !== "EX";
+};
+/** Treino do padrão semanal nessa data, mesmo depois do 28º dia (o bloco pode passar disso). */
+const patternOn = (program: Program, start: string, iso: string) => {
+  const i = dayIndex(start, iso);
+  return i < 0 ? null : program.weekPattern[i % 7];
+};
+
+export function buildSchedule(opts: {
+  program: Program;
+  sessions: Sessions;
+  start: string;
+  today: string;
+  makeup: Makeup;
+}): Schedule {
+  const { program, sessions, start, today, makeup } = opts;
+  const dates = new Map<number, string>();
+  const byDate = new Map<string, number>();
+  let queue: number[] = [];
+
+  for (let i = 0; i < BLOCK_DAYS; i++) {
+    if (!codeAt(program, i)) continue;
+    const s = sessions[i];
+    if (!s?.doneOn) {
+      queue.push(i);
+      continue;
+    }
+    dates.set(i, s.doneOn);
+    const other = byDate.get(s.doneOn);
+    // Dois no mesmo dia (registros antigos): a data mostra o que terminou por último.
+    if (other == null || (s.finishedAt ?? 0) >= (sessions[other]?.finishedAt ?? 0))
+      byDate.set(s.doneOn, i);
+  }
+
+  const trainedToday = byDate.has(today);
+  let cursor = today < start ? start : today;
+  if (trainedToday) cursor = addDays(today, 1);
+  else if (makeup?.date === today && today >= start && queue.includes(makeup.idx)) {
+    // Treino escolhido à mão para hoje; a fila segue amanhã.
+    dates.set(makeup.idx, today);
+    byDate.set(today, makeup.idx);
+    queue = queue.filter((i) => i !== makeup.idx);
+    cursor = addDays(today, 1);
+  }
+
+  for (const i of queue) {
+    const original = dateOfIndex(start, i);
+    let d = original > cursor ? original : cursor;
+    if (!isMain(program, i)) {
+      if (d !== original) continue; // Extra atrasado: fica de fora
+    } else while (!patternOn(program, start, d)) d = addDays(d, 1);
+    dates.set(i, d);
+    byDate.set(d, i);
+    cursor = addDays(d, 1);
+  }
+
+  const pending = [...dates.keys()].filter((i) => !sessions[i]?.doneOn);
+  pending.sort((a, b) => dates.get(a)!.localeCompare(dates.get(b)!));
+  const overdue = [...Array(BLOCK_DAYS).keys()].filter(
+    (i) => isMain(program, i) && !sessions[i]?.doneOn && dateOfIndex(start, i) < today,
+  );
+  const finished = !pending.length;
+  const calendarWeek = Math.max(0, Math.min(3, weekOf(dayIndex(start, today))));
+  return {
+    slotOn: (iso) => byDate.get(iso) ?? null,
+    dateOf: (i) => dates.get(i) ?? null,
+    today: byDate.get(today) ?? null,
+    trainedToday,
+    pending,
+    overdue,
+    week: overdue.length ? weekOf(overdue[0]) : calendarWeek,
+    end: [...dates.values()].reduce((a, b) => (b > a ? b : a), dateOfIndex(start, BLOCK_DAYS - 1)),
+    finished,
+    missedOn: (iso) => {
+      if (iso >= today || byDate.has(iso) || finished) return false;
+      const i = dayIndex(start, iso);
+      if (i < 0 || !isMain(program, i % 7)) return false;
+      // O treino desse dia já tinha sido adiantado: não é falta.
+      const early = sessions[i]?.doneOn;
+      return !(early && early < iso);
+    },
+  };
+}
+
+/**
+ * Treinos que dá para fazer hoje no lugar do previsto (ou num dia de descanso). Um treino por dia.
+ * "week": os que faltam até a semana atual; se não falta nenhum, os da próxima.
+ * "block": qualquer um que falta no bloco, incluindo o Extra.
+ */
+export function swapOptions(
+  program: Program,
+  sessions: Sessions,
+  s: Schedule,
+  started: boolean,
+  scope: "week" | "block" = "week",
+): number[] {
+  if (!started || s.finished || s.trainedToday) return [];
+  const left = [...Array(BLOCK_DAYS).keys()].filter(
+    (i) => codeAt(program, i) && !sessions[i]?.doneOn && i !== s.today,
+  );
+  if (scope === "block") return left;
+  // Extra de semana que já passou não volta para a lista.
+  const now = left.filter((i) => weekOf(i) <= s.week && (isMain(program, i) || s.dateOf(i)));
+  return now.length ? now : left.filter((i) => weekOf(i) === s.week + 1);
+}
+
+/**
+ * Ofensiva: treinos seguidos sem faltar. Um treino em dia sem treino previsto compensa uma falta
+ * anterior. Descanso, Extra e o dia de hoje ainda não feito não quebram.
+ */
+export function streak(
+  program: Program,
+  start: string,
+  today: string,
+  s: Schedule,
+  sessions: Sessions,
+) {
+  let n = 0,
+    credit = 0;
+  for (let d = today; d >= start; d = addDays(d, -1)) {
+    const i = s.slotOn(d);
+    if (i != null && sessions[i]?.doneOn) {
+      n++;
+      const p = patternOn(program, start, d);
+      if (!p || p === "EX") credit++;
+    } else if (s.missedOn(d)) {
+      if (!credit) break;
+      credit--;
+    }
+  }
+  return n;
+}

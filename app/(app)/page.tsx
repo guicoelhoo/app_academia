@@ -6,16 +6,11 @@ import { BottomSheet } from "@/components/BottomSheet";
 import { SwapList } from "@/components/SwapList";
 import { FlameIcon, Icon, type IconName } from "@/components/ui/Icon";
 import { Button, cx } from "@/components/ui/primitives";
-import { parseISO } from "@/domain/dates";
+import { addDays, parseISO, programDow } from "@/domain/dates";
 import { DOW_P, fmt, fmtLong, nf } from "@/domain/format";
 import { BLOCK_DAYS, codeAt, groupsOf, weekOf } from "@/domain/program/calendar";
-import {
-  doneList,
-  makeupOptions,
-  progressOf,
-  swapOptions,
-  weekMainProgress,
-} from "@/domain/training";
+import { doneList, progressOf } from "@/domain/training";
+import { swapOptions } from "@/domain/schedule";
 import { useAvatarUrl } from "@/lib/session/avatar";
 import { daysSinceLast } from "@/domain/bodyScan";
 import { useTraining, type Training } from "@/store/useTraining";
@@ -52,7 +47,7 @@ function InicioView({ t }: { t: Training }) {
   const { program, logs, today, todayIdx: i, profile } = t;
   const [checkin, setCheckin] = useState(false);
   const [swap, setSwap] = useState(false);
-  const canSwap = swapOptions(program, logs.sessions, i, today, logs.makeup).length > 0;
+  const canSwap = swapOptions(program, logs.sessions, t.schedule, i >= 0).length > 0;
   const avatar = useAvatarUrl(profile.avatar_path);
   const first = profile.name.split(" ")[0];
   const initials = profile.name
@@ -62,10 +57,13 @@ function InicioView({ t }: { t: Training }) {
     .slice(0, 2)
     .join("")
     .toUpperCase();
-  const inBlock = i >= 0 && i < BLOCK_DAYS;
-  const wk = i < 0 ? 0 : Math.min(3, weekOf(i));
+  const { schedule } = t;
+  const inBlock = i >= 0 && !schedule.finished;
+  // Semana do treino de hoje; sem treino hoje, a semana em que a pessoa está.
+  const wk = t.activeIdx >= 0 ? weekOf(t.activeIdx) : t.week;
   const W = program.weeks[wk];
-  const week = weekMainProgress(program, logs.sessions, wk);
+  // O check-in de domingo é da semana do calendário.
+  const checkinWeek = Math.max(0, Math.min(3, weekOf(i)));
 
   let eye: string, title: string, sub: string, cta: Cta;
   if (i < 0) {
@@ -73,7 +71,7 @@ function InicioView({ t }: { t: Training }) {
     title = "Seu bloco de 4 semanas";
     sub = `Primeiro treino: ${program.templates[codeAt(program, 0)!].name}, ${DOW_P[0]} ${fmt(t.start)}`;
     cta = { href: "/treino/0", icon: "play", label: "Conhecer o primeiro treino" };
-  } else if (i >= BLOCK_DAYS) {
+  } else if (schedule.finished && !schedule.trainedToday) {
     eye = "Bloco concluído";
     title = `${doneList(program, logs.sessions).length} treinos feitos`;
     sub = "Seus números ficam no Progresso para montar o próximo bloco.";
@@ -87,9 +85,7 @@ function InicioView({ t }: { t: Training }) {
       const pr = progressOf(program, logs.sessions, show);
       eye = s?.doneOn
         ? "Treino de hoje concluído"
-        : show !== i
-          ? `Hoje · recuperando ${fmt(t.dateOf(show))}`
-          : `Hoje · semana ${wk + 1} · ${W.theme.toLowerCase()}`;
+        : `Hoje · semana ${wk + 1} · ${W.theme.toLowerCase()}`;
       title = tpl.name;
       sub = `${groupsOf(program, c).slice(0, 3).join(" · ")} · ~${tpl.minutes[weekOf(show)]} min`;
       cta = {
@@ -98,29 +94,25 @@ function InicioView({ t }: { t: Training }) {
         label: s?.doneOn ? "Ver resumo do treino" : pr.done ? "Continuar treino" : "Começar treino",
       };
     } else {
-      const missed = makeupOptions(program, logs.sessions, i, today, logs.makeup);
+      const [late] = schedule.overdue;
       eye = `Hoje · semana ${wk + 1}`;
       title = "Dia de descanso";
-      sub = missed.length
-        ? `Ficou faltando ${program.templates[codeAt(program, missed[0])!].name}. Dá para recuperar hoje.`
-        : "Caminhada leve e 10 a 15 min de mobilidade.";
+      sub =
+        late != null
+          ? `${program.templates[codeAt(program, late)!].name} é o próximo da fila: ${DOW_P[programDow(t.dateOf(late))]}, ${fmt(t.dateOf(late))}. Se quiser, dá para fazer hoje.`
+          : "Caminhada leve e 10 a 15 min de mobilidade.";
       cta = {
         href: "/treinos",
         icon: "moon",
-        label: missed.length ? "Ver o dia" : "Ver mobilidade de hoje",
+        label: late != null ? "Ver o dia" : "Ver mobilidade de hoje",
       };
     }
   }
 
   // Próximo treino ainda não feito (fora o de hoje)
-  let next: number | undefined;
-  for (let x = Math.max(i, -1) + 1; x < Math.min(BLOCK_DAYS, Math.max(i, -1) + 11); x++)
-    if (x >= 0 && codeAt(program, x) && !logs.sessions[x]?.doneOn) {
-      next = x;
-      break;
-    }
+  const next = schedule.pending.find((x) => x !== t.activeIdx);
 
-  const isSunday = parseISO(today).getDay() === 0 && inBlock;
+  const isSunday = parseISO(today).getDay() === 0 && i >= 0 && i < BLOCK_DAYS;
   const bws = Object.entries(logs.weights).sort(([a], [b]) => a.localeCompare(b));
   const lastBw = bws.length
     ? { d: bws[bws.length - 1][0], kg: bws[bws.length - 1][1] }
@@ -173,13 +165,13 @@ function InicioView({ t }: { t: Training }) {
         ) : null}
       </article>
 
-      {inBlock ? <WeekDots t={t} wk={wk} done={week.done} total={week.total} /> : null}
+      {inBlock ? <WeekDots t={t} /> : null}
 
       <section className="grid grid-cols-3 gap-2.5">
         <Tile icon={<FlameIcon size={22} />} value={String(t.streak)} label="de ofensiva" />
         <Tile
           icon={<Icon name="timer" size={22} className="text-mute" />}
-          value={i < 0 ? "–" : String(Math.min(4, wk + 1))}
+          value={i < 0 ? "–" : String(wk + 1)}
           unit="/4"
           label="semana do bloco"
         />
@@ -200,7 +192,7 @@ function InicioView({ t }: { t: Training }) {
               um resumo com os seus números.
             </p>
             <Button size="sm" className="justify-self-start" onClick={() => setCheckin(true)}>
-              {logs.checkins[wk] ? "Ver check-in" : "Fazer check-in"}
+              {logs.checkins[checkinWeek] ? "Ver check-in" : "Fazer check-in"}
             </Button>
           </>
         ) : (
@@ -210,10 +202,10 @@ function InicioView({ t }: { t: Training }) {
               : W.note}
           </p>
         )}
-        {next != null && next !== t.activeIdx ? (
+        {next != null ? (
           <p className="text-mute">
-            Próximo: {program.templates[codeAt(program, next)!].name} · {DOW_P[next % 7]},{" "}
-            {fmt(t.dateOf(next))}
+            Próximo: {program.templates[codeAt(program, next)!].name} ·{" "}
+            {DOW_P[programDow(t.dateOf(next))]}, {fmt(t.dateOf(next))}
           </p>
         ) : null}
       </section>
@@ -222,50 +214,52 @@ function InicioView({ t }: { t: Training }) {
         {swap ? <SwapList t={t} onPick={() => setSwap(false)} /> : null}
       </BottomSheet>
       <BottomSheet open={checkin} onClose={() => setCheckin(false)} title="Check-in de domingo">
-        {checkin ? <CheckinSheet t={t} week={wk} onDone={() => setCheckin(false)} /> : null}
+        {checkin ? (
+          <CheckinSheet t={t} week={checkinWeek} onDone={() => setCheckin(false)} />
+        ) : null}
       </BottomSheet>
     </div>
   );
 }
 
-function WeekDots({
-  t,
-  wk,
-  done,
-  total,
-}: {
-  t: Training;
-  wk: number;
-  done: number;
-  total: number;
-}) {
+/** Segunda a domingo desta semana: marcado é o dia em que a pessoa treinou de verdade. */
+function WeekDots({ t }: { t: Training }) {
+  const monday = addDays(t.today, -programDow(t.today));
+  const days = DOW_P.map((name, n) => {
+    const iso = addDays(monday, n);
+    const slot = t.schedule.slotOn(iso);
+    const done = slot != null && !!t.logs.sessions[slot]?.doneOn;
+    const state = done
+      ? "done"
+      : slot != null
+        ? "sched"
+        : t.schedule.missedOn(iso)
+          ? "miss"
+          : "off";
+    return { name, iso, slot, state };
+  });
+  const n = days.filter((d) => d.state === "done").length;
   return (
-    <section className="grid gap-3" aria-label={`Semana ${wk + 1}`}>
+    <section className="grid gap-3" aria-label="Esta semana">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-[26px]">Semana {wk + 1}</h2>
+        <h2 className="text-[26px]">Esta semana</h2>
         <span className="text-sm font-semibold text-mute tabular-nums">
-          {done} de {total} treinos
+          {n} {n === 1 ? "treino feito" : "treinos feitos"}
         </span>
       </div>
       <div className="grid grid-cols-7 gap-1 text-center">
-        {DOW_P.map((d, n) => {
-          const x = wk * 7 + n;
-          const c = codeAt(t.program, x);
-          const done = !!t.logs.sessions[x]?.doneOn;
-          const state = done
-            ? "done"
-            : !c
-              ? "off"
-              : x < t.todayIdx && c !== "EX"
-                ? "miss"
-                : "sched";
-          const label = `${d}: ${done ? "feito" : !c ? "descanso" : state === "miss" ? "não feito" : t.program.templates[c].name}`;
+        {days.map(({ name, iso, slot, state }) => {
+          const isToday = iso === t.today;
+          const tpl = slot != null ? t.program.templates[codeAt(t.program, slot)!].name : "";
+          const label = { done: `${tpl}, feito`, sched: tpl, miss: "sem treino", off: "descanso" };
           return (
-            <span key={d} className="grid justify-items-center gap-1.5" aria-label={label}>
-              <small
-                className={cx("text-xs font-semibold", x === t.todayIdx ? "text-ink" : "text-mute")}
-              >
-                {d.slice(0, 3)}
+            <span
+              key={iso}
+              className="grid justify-items-center gap-1.5"
+              aria-label={`${name}: ${label[state as keyof typeof label]}`}
+            >
+              <small className={cx("text-xs font-semibold", isToday ? "text-ink" : "text-mute")}>
+                {name.slice(0, 3)}
               </small>
               <i
                 className={cx(
@@ -274,10 +268,10 @@ function WeekDots({
                   state === "off" && "border-dashed border-line-2",
                   state === "miss" && "border-acc/40",
                   state === "sched" && "border-card-3",
-                  x === t.todayIdx && "shadow-[0_0_0_3px_var(--bg),0_0_0_5px_var(--ink-2)]",
+                  isToday && "shadow-[0_0_0_3px_var(--bg),0_0_0_5px_var(--ink-2)]",
                 )}
               >
-                {done ? (
+                {state === "done" ? (
                   <Icon name="check" size={18} strokeWidth={3} className="text-white" />
                 ) : null}
               </i>

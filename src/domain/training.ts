@@ -1,18 +1,10 @@
-// Regras do treino: progresso, cargas sugeridas, volume, treinos perdidos, ofensiva e recordes.
-// Porte de progressOf, lastWeight, trend, sessVolume, prevVolume, doneList, missedIn, activeIdx,
-// streak, durMin, prBest e autoPR do legado — com a correção de "um treino recuperado por dia".
+// Regras do treino: progresso, cargas sugeridas, volume e recordes. Porte de progressOf, lastWeight,
+// trend, sessVolume, prevVolume, doneList, durMin, prBest e autoPR do legado. Que treino cai em que
+// dia, trocas e ofensiva ficam em schedule.ts.
 import { parseNumber } from "./format";
-import {
-  BLOCK_DAYS,
-  codeAt,
-  exerciseList,
-  repsNumber,
-  sessionKeys,
-  setKeys,
-  weekOf,
-} from "./program/calendar";
+import { codeAt, exerciseList, repsNumber, sessionKeys, setKeys, weekOf } from "./program/calendar";
 import type { Program, WorkoutCode } from "./program/schema";
-import type { Feel, Makeup, PrRecord, Sessions } from "./types";
+import type { Feel, PrRecord, Sessions } from "./types";
 
 const isChecked = (s: Sessions[number], k: string) => !!s?.checked?.[k];
 
@@ -107,83 +99,7 @@ export function previousVolume(program: Program, sessions: Sessions, i: number) 
   return 0;
 }
 
-// ---------- treino perdido e recuperação ----------
-/** Treinos principais (sem o Extra) da semana `w` que ficaram para trás até o dia `upTo` (exclusivo). */
-export function missedIn(program: Program, sessions: Sessions, w: number, upTo: number) {
-  const out: number[] = [];
-  for (let i = w * 7; i < Math.min(upTo, w * 7 + 7); i++) {
-    const c = codeAt(program, i);
-    if (c && c !== "EX" && !sessions[i]?.doneOn) out.push(i);
-  }
-  return out;
-}
-
-/** Sessão que o usuário está fazendo hoje: a recuperada, se houver, ou a do dia. */
-export const activeIndex = (todayIdx: number, today: string, makeup: Makeup) =>
-  makeup && makeup.date === today ? makeup.idx : todayIdx;
-
-/**
- * Treinos que podem ser recuperados hoje.
- * Só em dia de descanso dentro do bloco, um por vez e nunca dois no mesmo dia: se já há
- * uma recuperação escolhida para hoje, ou se algum treino de outro dia foi concluído hoje,
- * não há mais opções.
- */
-export function makeupOptions(
-  program: Program,
-  sessions: Sessions,
-  todayIdx: number,
-  today: string,
-  makeup: Makeup,
-): number[] {
-  if (todayIdx < 0 || todayIdx >= BLOCK_DAYS || codeAt(program, todayIdx)) return [];
-  if (makeup && makeup.date === today) return [];
-  const doneToday = Object.entries(sessions).some(
-    ([k, s]) => Number(k) !== todayIdx && s?.doneOn === today,
-  );
-  if (doneToday) return [];
-  return missedIn(program, sessions, weekOf(todayIdx), todayIdx);
-}
-
-/**
- * Treinos que dá para fazer hoje no lugar do que está ativo (troca), em qualquer dia do bloco:
- * os da semana ainda não feitos, os que ficaram para trás e os dos próximos dias. Se hoje já tem
- * uma troca, o treino do próprio dia aparece para voltar a ele. Um treino por dia: depois de
- * concluir qualquer um hoje, não há mais opções.
- * `scope: "block"` inclui também os treinos das próximas semanas do bloco (adiantar treino).
- */
-export function swapOptions(
-  program: Program,
-  sessions: Sessions,
-  todayIdx: number,
-  today: string,
-  makeup: Makeup,
-  scope: "week" | "block" = "week",
-): number[] {
-  if (todayIdx < 0 || todayIdx >= BLOCK_DAYS) return [];
-  if (Object.values(sessions).some((s) => s?.doneOn === today)) return [];
-  const active = activeIndex(todayIdx, today, makeup);
-  const w = weekOf(todayIdx);
-  const end = scope === "block" ? BLOCK_DAYS : Math.min(BLOCK_DAYS, w * 7 + 7);
-  const out: number[] = [];
-  for (let i = w * 7; i < end; i++)
-    if (i !== active && codeAt(program, i) && !sessions[i]?.doneOn) out.push(i);
-  return out;
-}
-
-// ---------- ofensiva ----------
-/** Dias de treino programados e concluídos em sequência. Descanso, Extra e o dia de hoje ainda não feito não quebram. */
-export function streak(program: Program, sessions: Sessions, todayIdx: number) {
-  let n = 0;
-  for (let i = Math.min(todayIdx, BLOCK_DAYS - 1); i >= 0; i--) {
-    const c = codeAt(program, i);
-    if (!c) continue;
-    if (sessions[i]?.doneOn) n++;
-    else if (i === todayIdx || c === "EX") continue;
-    else break;
-  }
-  return n;
-}
-
+// ---------- semana ----------
 /** Treinos principais feitos na semana `w` (para o anel "x/4"). */
 export function weekMainProgress(program: Program, sessions: Sessions, w: number) {
   const mains = [...Array(7)]
