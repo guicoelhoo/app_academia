@@ -51,7 +51,7 @@ export function RecoveryMap({ t }: { t: Training }) {
             : `${program.templates[code].name}, ${day}, já pega os músculos dele descansados.`}
         </p>
       ) : null}
-      <p className="text-[13px] text-mute">
+      <p className="text-xs text-mute">
         Estimativa pelas séries e pelo tempo desde o treino. O que você sente vale mais.
       </p>
     </div>

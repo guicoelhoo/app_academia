@@ -20,7 +20,7 @@ export function Medal({ earned, size = "md" }: { earned: boolean; size?: "md" | 
       className={cx(
         "grid flex-none place-items-center rounded-full",
         size === "lg" ? "size-12" : "size-10",
-        earned ? "bg-acc text-white" : "border-2 border-dashed border-line-2 text-dim",
+        earned ? "bg-card-2 text-acc" : "bg-card-2 text-dim",
       )}
     >
       <Icon name="trophy" size={size === "lg" ? 24 : 20} />
@@ -63,14 +63,11 @@ export function WorkoutRecapView({
       {won.length ? (
         <ul className="grid gap-2">
           {won.map((a: Achievement) => (
-            <li
-              key={a.id}
-              className="grid grid-cols-[48px_1fr] items-center gap-3 rounded-2xl bg-acc-soft p-3"
-            >
+            <li key={a.id} className="grid grid-cols-[48px_1fr] items-center gap-3">
               <Medal earned size="lg" />
               <span className="grid leading-tight">
-                <small className="text-[13px] font-semibold text-acc-ink">Nova conquista</small>
-                <b className="text-[17px]">{a.title}</b>
+                <small className="text-sm text-mute">Nova conquista</small>
+                <b className="text-lg">{a.title}</b>
               </span>
             </li>
           ))}

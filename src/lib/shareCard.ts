@@ -27,7 +27,7 @@ const family = (v: string, fallback: string) =>
 
 export async function drawCard(d: CardData): Promise<Blob> {
   const display = family("--font-barlow", "Arial Narrow, sans-serif");
-  const sans = family("--font-inter", "system-ui, sans-serif");
+  const sans = family("--font-barlow-text", "system-ui, sans-serif");
   const big = (px: number) => `700 ${px}px ${display}`;
   const text = (px: number, w = 500) => `${w} ${px}px ${sans}`;
   // O canvas não espera a fonte: sem isto, o primeiro desenho sai na fonte do sistema.

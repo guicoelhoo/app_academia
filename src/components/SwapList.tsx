@@ -44,11 +44,11 @@ export function SwapList({ t, onPick }: { t: Training; onPick: () => void }) {
               onPick();
               router.push(`/treino/${i}`);
             }}
-            className="press grid w-full grid-cols-[1fr_auto] items-center gap-3 rounded-2xl border border-line bg-card px-4 py-3 text-left"
+            className="press grid w-full grid-cols-[1fr_auto] items-center gap-3 border-t border-line py-3 text-left"
           >
             <span>
               <b className="font-bold">{tpl.name}</b>
-              <small className="block text-[13px] text-mute">{sub(i)}</small>
+              <small className="block text-xs text-mute">{sub(i)}</small>
             </span>
             <Icon name="right" size={20} className="text-mute" />
           </button>

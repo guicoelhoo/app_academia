@@ -36,7 +36,7 @@ export function ConfirmLink() {
           )}
           <Link
             href="/esqueci-senha"
-            className="press grid h-14 place-items-center rounded-2xl bg-acc text-[17px] font-bold text-white"
+            className="press grid h-14 place-items-center rounded-xl bg-acc text-lg font-bold text-on-acc"
           >
             Pedir link de senha nova
           </Link>

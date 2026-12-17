@@ -26,7 +26,7 @@ export function SegmentFigure({
   const hl = (r: Region) => (highlight.includes(r) ? "text-acc-2" : undefined);
   const label = (r: Region) =>
     values[r] == null ? "—" : `${nf(values[r]!, 1)}${unit ? " " + unit : ""}`;
-  const side = "grid content-between text-[15px] font-bold tabular-nums";
+  const side = "grid content-between text-sm font-bold tabular-nums";
   return (
     <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-3">
       <div className={side}>
@@ -46,7 +46,7 @@ export function SegmentFigure({
             <path key={r} d={SHAPES[r]} fill={fill(r)} />
           ))}
         </svg>
-        <span className="text-center text-[15px] font-bold tabular-nums">
+        <span className="text-center text-sm font-bold tabular-nums">
           {label("tr")}
           <small className="block text-xs font-semibold text-mute">tronco</small>
         </span>

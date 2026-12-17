@@ -58,24 +58,24 @@ export function RestTimer({
       aria-live="polite"
       aria-hidden={!rest}
       className={cx(
-        "fixed bottom-[calc(96px+var(--safe-b))] left-1/2 z-[45] grid w-[min(488px,calc(100%-32px))] grid-cols-[1fr_auto_auto] items-center gap-2 rounded-[20px] border py-2.5 pr-2.5 pl-4 shadow-[var(--shadow-float)] transition-transform duration-300",
+        "fixed bottom-[calc(96px+var(--safe-b))] left-1/2 z-[45] grid w-[min(488px,calc(100%-32px))] grid-cols-[1fr_auto_auto] items-center gap-2 rounded-xl border py-2.5 pr-2.5 pl-4 shadow-[var(--shadow-float)] transition-transform duration-300",
         rest
           ? "-translate-x-1/2 translate-y-0"
           : "pointer-events-none -translate-x-1/2 translate-y-[160px]",
-        done ? "border-acc bg-acc" : "border-line-2 bg-raised",
+        done ? "border-acc bg-acc text-on-acc" : "border-line-2 bg-raised",
       )}
     >
       {rest ? (
         done ? (
           <>
             <div>
-              <b className="text-[26px] font-black tracking-tight">Próxima série</b>
-              <small className="block text-xs font-semibold text-white">Descanso acabou</small>
+              <b className="text-lg font-bold">Próxima série</b>
+              <small className="block text-xs">Descanso acabou</small>
             </div>
             <span />
             <button
               onClick={onDismiss}
-              className="press h-11 rounded-xl bg-tint/10 px-3 text-sm font-bold"
+              className="press h-11 rounded-xl bg-on-acc/12 px-4 text-sm font-bold"
             >
               OK
             </button>
@@ -83,7 +83,7 @@ export function RestTimer({
         ) : (
           <>
             <div className="min-w-0">
-              <b className="text-[26px] font-black tracking-tight">
+              <b className="display text-[34px] tabular-nums">
                 {mm}:{ss}
               </b>
               <small className="block truncate text-xs font-semibold text-mute">

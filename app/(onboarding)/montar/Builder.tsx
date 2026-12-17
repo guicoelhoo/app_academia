@@ -133,20 +133,22 @@ function Builder({
                     aria-checked={templateId === t.id}
                     onClick={() => applyTemplate(t.id, body.days)}
                     className={cx(
-                      "press grid gap-1 rounded-2xl border p-4 text-left",
-                      templateId === t.id ? "border-acc bg-acc-soft" : "border-line bg-card",
+                      "press grid gap-1 rounded-xl border p-4 text-left",
+                      templateId === t.id
+                        ? "border-acc bg-acc-soft"
+                        : "border-transparent bg-card-2",
                     )}
                   >
                     <span className="flex items-center justify-between gap-2">
-                      <b className="text-[17px]">{t.name}</b>
+                      <b className="text-lg">{t.name}</b>
                       {t.id === suggestTemplate(body) ? (
-                        <small className="rounded-full bg-acc px-2.5 py-0.5 text-xs font-bold text-white">
+                        <small className="rounded-full bg-acc px-2.5 py-0.5 text-xs font-bold text-on-acc">
                           Sugerido
                         </small>
                       ) : null}
                     </span>
                     <span className="text-sm text-ink-2">{t.desc}</span>
-                    <small className="text-[13px] text-mute">
+                    <small className="text-xs text-mute">
                       {Object.keys(t.patterns).join(", ")} dias por semana · {t.tip}
                     </small>
                   </button>
@@ -175,8 +177,8 @@ function Builder({
                     setPlan(planFromTemplate(templateId, d, body.sessionMin, targets));
                   }}
                   className={cx(
-                    "press h-14 rounded-2xl border text-lg font-bold",
-                    days === d ? "border-acc bg-acc text-white" : "border-line-2 bg-card",
+                    "press h-14 rounded-xl border text-lg font-bold",
+                    days === d ? "border-acc bg-acc text-on-acc" : "border-transparent bg-card-2",
                   )}
                 >
                   {d}
@@ -187,7 +189,7 @@ function Builder({
               {plan.weekPattern.map((c, slot) => (
                 <li
                   key={slot}
-                  className="flex items-center justify-between rounded-2xl border border-line bg-card px-4 py-3"
+                  className="flex items-center justify-between border-t border-line py-3"
                 >
                   <span className="font-semibold capitalize">{DOW_P[slot]}</span>
                   <span className={c ? "font-bold" : "text-mute"}>
@@ -220,11 +222,11 @@ function Builder({
                   aria-checked={start === m}
                   onClick={() => setStart(m)}
                   className={cx(
-                    "press grid gap-0.5 rounded-2xl border p-4 text-left",
-                    start === m ? "border-acc bg-acc-soft" : "border-line bg-card",
+                    "press grid gap-0.5 rounded-xl border p-4 text-left",
+                    start === m ? "border-acc bg-acc-soft" : "border-transparent bg-card-2",
                   )}
                 >
-                  <b className="text-[17px]">
+                  <b className="text-lg">
                     {replaces
                       ? "Segunda"
                       : n === 0
@@ -242,7 +244,7 @@ function Builder({
                 </button>
               ))}
             </div>
-            <p className={cx("text-[13px] text-mute", replaces && "hidden")}>
+            <p className={cx("text-xs text-mute", replaces && "hidden")}>
               Metas do primeiro acesso: {targets.kcal.toLocaleString("pt-BR")} kcal, {targets.p} g
               de proteína e {targets.water} copos de água por dia.
             </p>
@@ -252,7 +254,7 @@ function Builder({
 
       <div className="grid gap-3">
         {err ? (
-          <p role="alert" className="rounded-2xl bg-warn-soft px-4 py-3 text-sm text-warn">
+          <p role="alert" className="rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">
             {err}
           </p>
         ) : null}
@@ -261,7 +263,7 @@ function Builder({
             <button
               onClick={() => (setErr(""), setStep(STEPS[si - 1]))}
               disabled={busy}
-              className="press h-14 rounded-2xl border border-line-2 bg-card-2 text-[17px] font-bold"
+              className="press h-14 rounded-xl border border-transparent bg-card-2 text-lg font-bold"
             >
               Voltar
             </button>
@@ -269,7 +271,7 @@ function Builder({
           <button
             onClick={() => (step === "inicio" ? save() : setStep(STEPS[si + 1]))}
             disabled={busy || plan.sessions.some((s) => !s.exercises.length)}
-            className="press h-14 rounded-2xl bg-acc text-[17px] font-bold text-white disabled:opacity-40"
+            className="press h-14 rounded-xl bg-acc text-lg font-bold text-on-acc disabled:opacity-40"
           >
             {step === "inicio"
               ? busy
@@ -296,7 +298,7 @@ function Head({ title, lead, children }: { title: string; lead?: string; childre
   return (
     <div className="grid gap-4">
       <div className="grid gap-1.5">
-        <h1 className="text-[40px]">{title}</h1>
+        <h1 className="text-[30px]">{title}</h1>
         {lead ? <p className="text-mute">{lead}</p> : null}
       </div>
       {children}
@@ -345,7 +347,7 @@ function Sessions({
   return (
     <div className="grid gap-4">
       <div className="grid gap-1.5">
-        <h1 className="text-[40px]">Ajuste as fichas</h1>
+        <h1 className="text-[30px]">Ajuste as fichas</h1>
         <p className="text-mute">
           Séries e repetições da semana 1. As semanas 2 a 4 se ajustam sozinhas.
         </p>
@@ -367,7 +369,7 @@ function Sessions({
         ))}
       </div>
       <div className="flex items-baseline justify-between gap-2">
-        <b className="text-[15px]">{s.title}</b>
+        <b className="text-sm">{s.title}</b>
         <small
           className={cx(
             "text-sm font-semibold",
@@ -385,13 +387,13 @@ function Sessions({
           return (
             <li
               key={`${e.key ?? e.custom?.name}-${i}`}
-              className="grid gap-2 rounded-2xl border border-line bg-card p-3"
+              className="grid gap-2 border-t border-line pt-4"
             >
               <div className="flex items-start justify-between gap-2">
                 <MuscleThumb group={x.g} size="sm" />
                 <span className="grid flex-1">
                   <b className="leading-snug">{x.name}</b>
-                  <small className="text-[13px] text-mute">
+                  <small className="text-xs text-mute">
                     {x.g}
                     {i < 2 && x.compound ? " · principal" : ""}
                     {x.uni ? " · por lado" : ""}
@@ -431,7 +433,7 @@ function Sessions({
                         ),
                       )
                     }
-                    className="h-10 w-20 rounded-xl border border-line-2 bg-card-2 px-3 text-center font-bold"
+                    className="h-10 w-20 rounded-xl border border-transparent bg-card-2 px-3 text-center font-bold"
                   />
                 </label>
               ) : (
@@ -480,7 +482,7 @@ function Sessions({
                         !ev.target.value.trim() &&
                         update(s.exercises.map((y, k) => (k === i ? { ...y, reps: "10" } : y)))
                       }
-                      className="h-10 w-24 rounded-xl border border-line-2 bg-card-2 px-3 text-center font-bold"
+                      className="h-10 w-24 rounded-xl border border-transparent bg-card-2 px-3 text-center font-bold"
                       aria-label={`Repetições de ${x.name}`}
                     />
                   </label>
@@ -493,7 +495,7 @@ function Sessions({
       {s.exercises.length < 12 ? (
         <button
           onClick={() => setAdding(true)}
-          className="press flex h-12 items-center justify-center gap-2 rounded-2xl border border-dashed border-line-2 font-bold text-ink-2"
+          className="press flex h-12 items-center justify-center gap-2 rounded-xl border border-dashed border-line-2 font-bold text-ink-2"
         >
           <Icon name="plus" size={18} /> Adicionar exercício
         </button>
@@ -555,7 +557,7 @@ function AddExercise({ onAdd }: { onAdd: (e: PlanExercise) => void }) {
         onChange={(e) => setQ(e.target.value)}
         placeholder="Buscar (ex.: supino, glúteo, polia)"
         aria-label="Buscar exercício"
-        className="h-12 w-full rounded-[14px] border border-line-2 bg-card px-4 text-base outline-none focus:border-acc"
+        className="h-12 w-full rounded-xl border border-transparent bg-card-2 px-4 text-base outline-none focus:border-acc"
       />
       <div className="flex gap-1.5 overflow-x-auto pb-1">
         {[null, ...GROUPS].map((x) => (
@@ -578,12 +580,12 @@ function AddExercise({ onAdd }: { onAdd: (e: PlanExercise) => void }) {
               onClick={() =>
                 onAdd({ key: e.key, sets: e.cardio ? 1 : 3, reps: e.cardio ? "15" : "10" })
               }
-              className="press grid w-full grid-cols-[40px_1fr_auto] items-center gap-3 rounded-xl border border-line bg-card px-3 py-2.5 text-left"
+              className="press grid w-full grid-cols-[40px_1fr_auto] items-center gap-3 border-t border-line py-2.5 text-left"
             >
               <MuscleThumb group={e.g} size="sm" />
               <span>
-                <b className="text-[15px]">{e.name}</b>
-                <small className="block text-[13px] text-mute">
+                <b className="text-sm">{e.name}</b>
+                <small className="block text-xs text-mute">
                   {e.g} · {e.equip}
                 </small>
               </span>
@@ -605,7 +607,7 @@ function OwnExercise({ onAdd, onBack }: { onAdd: (e: PlanExercise) => void; onBa
   const [g, setG] = useState<Exercise["g"]>("Peito");
   const [equip, setEquip] = useState<Equip>("halter");
   const [uni, setUni] = useState(false);
-  const sel = "h-12 w-full rounded-[14px] border border-line-2 bg-card px-3 text-base";
+  const sel = "h-12 w-full rounded-xl border border-transparent bg-card-2 px-3 text-base";
   return (
     <form
       className="grid gap-3"
@@ -654,7 +656,7 @@ function OwnExercise({ onAdd, onBack }: { onAdd: (e: PlanExercise) => void; onBa
           </select>
         </label>
       </div>
-      <label className="flex items-center gap-3 text-[15px] text-ink-2">
+      <label className="flex items-center gap-3 text-sm text-ink-2">
         <input
           type="checkbox"
           checked={uni}
@@ -667,11 +669,11 @@ function OwnExercise({ onAdd, onBack }: { onAdd: (e: PlanExercise) => void; onBa
         <button
           type="button"
           onClick={onBack}
-          className="press h-12 rounded-2xl border border-line-2 bg-card-2 font-bold"
+          className="press h-12 rounded-xl border border-transparent bg-card-2 font-bold"
         >
           Voltar
         </button>
-        <button type="submit" className="press h-12 rounded-2xl bg-acc font-bold text-white">
+        <button type="submit" className="press h-12 rounded-xl bg-acc font-bold text-on-acc">
           Adicionar
         </button>
       </div>

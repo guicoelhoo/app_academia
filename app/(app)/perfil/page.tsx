@@ -8,7 +8,7 @@ import { BottomSheet } from "@/components/BottomSheet";
 import { ExportData } from "@/components/ExportData";
 import { toast } from "@/components/Toast";
 import { Icon } from "@/components/ui/Icon";
-import { Button, Card, CheckRow, Fold, cx } from "@/components/ui/primitives";
+import { Button, Card, CheckRow, Fold, InfoRow, Tabs, cx } from "@/components/ui/primitives";
 import { addDays, isoOf, parseISO } from "@/domain/dates";
 import { DOW, MONTHS, fmt, kg, nf } from "@/domain/format";
 import { sortScans } from "@/domain/bodyScan";
@@ -27,9 +27,9 @@ export default function Perfil() {
   if (!t)
     return (
       <div className="grid gap-6 pt-4" aria-busy="true" aria-label="Carregando">
-        <div className="h-16 rounded-2xl bg-card" />
-        <div className="h-28 rounded-2xl bg-card" />
-        <div className="h-80 rounded-card bg-card" />
+        <div className="h-16 rounded-xl bg-card" />
+        <div className="h-28 rounded-xl bg-card" />
+        <div className="h-80 rounded-xl bg-card" />
       </div>
     );
   return <PerfilView t={t} />;
@@ -70,7 +70,7 @@ function PerfilView({ t }: { t: Training }) {
     <div className="grid gap-6">
       <AppHeader
         title="Perfil"
-        streak={t.streak}
+        back="/"
         action={
           <button
             onClick={() => setSheet("settings")}
@@ -84,7 +84,7 @@ function PerfilView({ t }: { t: Training }) {
 
       <section className="grid grid-cols-[1fr_auto] items-center gap-4">
         <div className="grid gap-1">
-          <h2 className="text-[38px] leading-[0.95]">{profile.name}</h2>
+          <h2 className="text-[30px]">{profile.name}</h2>
           <span className="font-semibold text-ink-2">@{profile.username}</span>
           <dl className="mt-3 flex gap-6">
             {(
@@ -95,7 +95,7 @@ function PerfilView({ t }: { t: Training }) {
               ] as const
             ).map(([n, label]) => (
               <div key={label} className="grid">
-                <dt className="text-[13px] font-semibold text-mute">{label}</dt>
+                <dt className="text-xs font-semibold text-mute">{label}</dt>
                 <dd className="display order-first text-[32px] tabular-nums">{n}</dd>
               </div>
             ))}
@@ -110,7 +110,7 @@ function PerfilView({ t }: { t: Training }) {
         </Button>
         <Link
           href="/progresso"
-          className="press inline-flex min-h-12 items-center justify-center rounded-2xl border border-line-2 bg-card-2 px-3 font-bold whitespace-nowrap"
+          className="press inline-flex min-h-12 items-center justify-center rounded-xl border border-transparent bg-card-2 px-3 font-bold whitespace-nowrap"
         >
           Ver progresso
         </Link>
@@ -139,8 +139,8 @@ function PerfilView({ t }: { t: Training }) {
             ] as const
           ).map(([k, v]) => (
             <div key={k} className="grid content-start gap-0.5">
-              <dt className="text-[13px] font-semibold text-mute">{k}</dt>
-              <dd className="text-[15px] font-semibold">{v}</dd>
+              <dt className="text-xs font-semibold text-mute">{k}</dt>
+              <dd className="text-sm font-semibold">{v}</dd>
             </div>
           ))}
         </dl>
@@ -158,7 +158,7 @@ function PerfilView({ t }: { t: Training }) {
         ) : null}
         <Link
           href="/proximo-bloco"
-          className="press inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-line-2 bg-card-2 font-bold"
+          className="press inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-transparent bg-card-2 font-bold"
         >
           <Icon name="repeat" size={20} /> Próximo bloco
         </Link>
@@ -224,7 +224,7 @@ function Avatar({ t }: { t: Training }) {
         onClick={() => input.current?.click()}
         disabled={busy}
         aria-label="Trocar foto"
-        className="press absolute -right-1 -bottom-1 grid size-11 place-items-center rounded-full border-4 border-bg bg-ink text-bg disabled:opacity-60"
+        className="press absolute -right-1 -bottom-1 grid size-11 place-items-center rounded-full border-4 border-bg bg-card-3 disabled:opacity-60"
       >
         <Icon name="cam" size={18} />
       </button>
@@ -303,8 +303,8 @@ function Month({
             >
               <span
                 className={cx(
-                  "relative grid size-9 place-items-center rounded-full text-[15px] font-bold tabular-nums",
-                  isDone ? "bg-acc text-white" : sched ? "text-ink" : "text-dim",
+                  "relative grid size-9 place-items-center rounded-full text-sm font-bold tabular-nums",
+                  isDone ? "bg-acc text-on-acc" : sched ? "text-ink" : "text-mute",
                   isToday && !isDone && "ring-1 ring-ink-2",
                 )}
               >
@@ -322,7 +322,7 @@ function Month({
 }
 
 const inputCls =
-  "h-[52px] w-full rounded-[14px] border border-line-2 bg-card px-4 text-base text-ink outline-none focus:border-acc";
+  "h-[52px] w-full rounded-xl border border-transparent bg-card-2 px-4 text-base text-ink outline-none focus:border-acc";
 
 function EditProfile({ t, onDone }: { t: Training; onDone: () => void }) {
   const [name, setName] = useState(t.profile.name);
@@ -357,9 +357,7 @@ function EditProfile({ t, onDone }: { t: Training; onDone: () => void }) {
           autoFocus
         />
       </label>
-      <p className="text-[13px] text-mute">
-        O usuário @{t.profile.username} é o seu login e não muda.
-      </p>
+      <p className="text-xs text-mute">O usuário @{t.profile.username} é o seu login e não muda.</p>
       <Button type="submit" variant="primary" block disabled={busy}>
         Salvar
       </Button>
@@ -400,7 +398,7 @@ function Settings({
           <Icon name={r.icon} size={20} className="mt-0.5 text-ink-2" />
           <span>
             <b className="font-bold">{r.title}</b>
-            <small className="block text-[13px] text-mute">{r.sub}</small>
+            <small className="block text-xs text-mute">{r.sub}</small>
           </span>
         </div>
       ))}
@@ -436,25 +434,16 @@ function Appearance() {
   return (
     <div className="grid gap-2 border-b border-line py-3">
       <b className="font-bold">Aparência</b>
-      <div className="grid grid-cols-3 gap-1 rounded-full border border-line p-1" role="group">
-        {opts.map(([v, label]) => (
-          <button
-            key={v}
-            aria-pressed={theme === v}
-            onClick={() => {
-              set(v);
-              setTheme(v);
-            }}
-            className={cx(
-              "press h-10 rounded-full text-[15px] font-bold",
-              theme === v ? "bg-card-3 text-ink" : "text-ink-2",
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <small className="text-[13px] text-mute">Automático segue o modo do celular.</small>
+      <Tabs
+        label="Aparência"
+        options={opts}
+        value={theme}
+        onChange={(v) => {
+          set(v);
+          setTheme(v);
+        }}
+      />
+      <small className="text-xs text-mute">Automático segue o modo do celular.</small>
     </div>
   );
 }
@@ -470,14 +459,12 @@ function WorkoutSettings() {
         onToggle={() => setPrefs(setWorkoutPrefs({ sound: !prefs.sound }))}
         label="Som no fim do descanso"
         sub="Com o app aberto e o celular fora do silencioso"
-        plain
       />
       <CheckRow
         checked={prefs.awake}
         onToggle={() => setPrefs(setWorkoutPrefs({ awake: !prefs.awake }))}
         label="Manter a tela acesa"
         sub="No iPhone, precisa do iOS 18.4 ou mais novo"
-        plain
       />
     </div>
   );
@@ -561,25 +548,16 @@ function ResetFlow({ t, today, onCancel }: { t: Training; today: string; onCance
 function ScanCard({ t }: { t: Training }) {
   const last = sortScans(Object.values(t.logs.scans)).at(-1);
   return (
-    <Link
+    <InfoRow
+      label="Composição corporal"
+      value={
+        last
+          ? [last.fat != null ? `gordura ${nf(last.fat, 1)} kg` : null, fmt(last.date)]
+              .filter(Boolean)
+              .join(", ")
+          : "registrar a primeira"
+      }
       href="/corpo"
-      className="press grid grid-cols-[1fr_auto] items-center gap-3 rounded-card border border-line bg-card px-5 py-4"
-    >
-      <span className="grid gap-0.5">
-        <b className="text-[17px]">Composição corporal</b>
-        <small className="text-sm text-mute tabular-nums">
-          {last
-            ? [
-                last.fat != null ? `gordura ${nf(last.fat, 1)} kg` : null,
-                last.muscle != null ? `músculo ${nf(last.muscle, 1)} kg` : null,
-                fmt(last.date),
-              ]
-                .filter(Boolean)
-                .join(" · ")
-            : "Bioimpedância: nenhuma medição ainda"}
-        </small>
-      </span>
-      <Icon name="right" size={20} className="text-mute" />
-    </Link>
+    />
   );
 }

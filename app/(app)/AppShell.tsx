@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { DeleteAccount } from "@/components/DeleteAccount";
 import { EmptyState } from "@/components/EmptyState";
-import { FloatingBottomNav } from "@/components/FloatingBottomNav";
+import { BottomNav } from "@/components/BottomNav";
 import { SyncStatus } from "@/components/SyncStatus";
 import { Toaster } from "@/components/Toast";
 import { AccountContext, type ReadyAccount } from "@/lib/session/AccountContext";
@@ -22,7 +22,7 @@ export { useReadyAccount } from "@/lib/session/AccountContext";
 export function SignOutButton() {
   return (
     <form action={signOutSafely}>
-      <button className="h-12 rounded-2xl border border-line-2 bg-card-2 px-5 font-bold">
+      <button className="h-12 rounded-xl border border-transparent bg-card-2 px-5 font-bold">
         Sair
       </button>
     </form>
@@ -72,7 +72,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <EmptyState title="Algo deu errado" body={account.message}>
         <button
           onClick={() => window.location.reload()}
-          className="h-12 rounded-2xl bg-acc px-5 font-bold text-white"
+          className="h-12 rounded-xl bg-acc px-5 font-bold text-on-acc"
         >
           Tentar de novo
         </button>
@@ -86,7 +86,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       >
         <button
           onClick={() => window.location.reload()}
-          className="h-12 rounded-2xl bg-acc px-5 font-bold text-white"
+          className="h-12 rounded-xl bg-acc px-5 font-bold text-on-acc"
         >
           Tentar de novo
         </button>
@@ -100,24 +100,15 @@ export function AppShell({ children }: { children: ReactNode }) {
   const showNav = !!ready && !FULLSCREEN.test(path);
   return (
     <AccountContext value={ready}>
-      <div className="mx-auto w-full max-w-[520px] px-5 pt-[calc(var(--safe-t)+4px)] pb-[calc(150px+var(--safe-b))]">
+      <div className="mx-auto w-full max-w-[520px] px-5 pt-[calc(var(--safe-t)+4px)] pb-[calc(104px+var(--safe-b))]">
         {body}
       </div>
-      {/* Faixas fixas nas bordas: o texto que rola não aparece sob a barra de status nem colado
-          no pé da tela, por baixo da barra de abas. */}
+      {/* Faixa fixa no topo: o texto que rola não aparece sob a barra de status. */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-x-0 top-0 z-20 h-[calc(var(--safe-t)+16px)] bg-[linear-gradient(var(--bg)_calc(100%-16px),rgb(var(--bg-rgb)/0))]"
       />
-      {showNav ? (
-        <>
-          <div
-            aria-hidden="true"
-            className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-[calc(var(--safe-b)+120px)] bg-[linear-gradient(rgb(var(--bg-rgb)/0),var(--bg)_30%)]"
-          />
-          <FloatingBottomNav />
-        </>
-      ) : null}
+      {showNav ? <BottomNav /> : null}
       {ready ? <SyncStatus withNav={showNav} /> : null}
       <Toaster />
     </AccountContext>
@@ -134,7 +125,7 @@ function NoProgram({ first }: { first: string }) {
     >
       <Link
         href="/montar"
-        className="press inline-flex h-12 items-center rounded-2xl bg-acc px-5 font-bold text-white"
+        className="press inline-flex h-12 items-center rounded-xl bg-acc px-5 font-bold text-on-acc"
       >
         Montar meu treino
       </Link>

@@ -116,7 +116,7 @@ export function ExportData({ t }: { t: Training }) {
   return (
     <div className="grid gap-2 border-b border-line pb-4">
       <b className="font-bold">Exportar meus dados</b>
-      <p className="text-[13px] text-mute">
+      <p className="text-xs text-mute">
         Uma planilha com treinos, cargas, peso, medidas, recordes e diário, incluindo os blocos
         anteriores. Abre no Excel, no Numbers e no Google Planilhas.
       </p>
@@ -135,7 +135,7 @@ export function ExportData({ t }: { t: Training }) {
           {state === "busy" ? "Preparando…" : "Preparar planilha"}
         </Button>
       )}
-      <p role="status" className="text-[13px] text-mute empty:hidden">
+      <p role="status" className="text-xs text-mute empty:hidden">
         {state === "error"
           ? "Não deu para buscar os blocos anteriores. Confira a internet e tente de novo."
           : state instanceof Blob

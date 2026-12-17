@@ -33,12 +33,12 @@ export function SubstituteSheet({
             <li key={e.key}>
               <button
                 onClick={() => onPick(e.key)}
-                className="press grid w-full grid-cols-[40px_1fr] items-center gap-3 rounded-xl border border-line bg-card px-3 py-2.5 text-left"
+                className="press grid w-full grid-cols-[40px_1fr] items-center gap-3 border-t border-line py-2.5 text-left"
               >
                 <MuscleThumb group={e.g} size="sm" />
                 <span>
-                  <b className="text-[15px] font-semibold">{e.name}</b>
-                  <small className="block text-[13px] text-mute">
+                  <b className="text-sm font-semibold">{e.name}</b>
+                  <small className="block text-xs text-mute">
                     {e.equip}
                     {e.uni ? " · um lado por vez" : ""}
                   </small>

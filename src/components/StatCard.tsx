@@ -15,20 +15,18 @@ export function StatCard({
   foot?: ReactNode;
 }) {
   return (
-    <article className="grid min-h-[220px] grid-rows-[auto_1fr_auto] gap-2.5 rounded-[26px] border border-line-2 bg-card p-4">
-      <h4 className="flex items-baseline justify-between gap-1.5 text-base font-bold tracking-normal">
+    <article className="grid min-h-[210px] grid-rows-[auto_1fr_auto] gap-3 border-t border-line pt-3">
+      <h4 className="flex items-baseline justify-between gap-1.5 text-base font-bold">
         {title}
         {value != null ? (
           <span>
             <b className="display text-[28px]">{value}</b>
-            {unit ? (
-              <small className="ml-1 text-[13px] font-semibold text-ink-2">{unit}</small>
-            ) : null}
+            {unit ? <small className="ml-1 text-sm text-mute">{unit}</small> : null}
           </span>
         ) : null}
       </h4>
       <div className="relative min-h-[110px]">{children}</div>
-      <p className="text-[13px] font-semibold text-ink-2">{foot}</p>
+      <p className="text-xs font-semibold text-ink-2">{foot}</p>
     </article>
   );
 }

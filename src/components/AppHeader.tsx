@@ -1,27 +1,35 @@
-// Cabeçalho fixo das abas: ofensiva à esquerda, título no centro, ação à direita.
+"use client";
+// Cabeçalho fixo: título à esquerda, ação à direita. Telas fora da barra de abas têm voltar.
+import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
-import { FlameIcon } from "./ui/Icon";
+import { Icon } from "./ui/Icon";
 
 export function AppHeader({
   title,
-  streak,
   action,
+  back,
 }: {
   title: string;
-  streak: number;
   action?: ReactNode;
+  /** Para onde "Voltar" leva quando não há tela anterior. */
+  back?: string;
 }) {
+  const router = useRouter();
   return (
-    <header className="sticky top-0 z-20 -mx-5 grid min-h-[60px] grid-cols-[72px_1fr_72px] items-center bg-bg px-5 pt-[calc(var(--safe-t)+6px)] pb-2 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-[linear-gradient(var(--bg),rgb(var(--bg-rgb)/0))]">
-      <span
-        className="inline-flex items-center gap-1.5 text-xl font-extrabold"
-        aria-label={`Ofensiva de ${streak} ${streak === 1 ? "treino" : "treinos"}`}
-      >
-        <FlameIcon />
-        {streak}
-      </span>
-      <h1 className="text-center text-[22px]">{title}</h1>
-      <div className="flex gap-1 justify-self-end">{action}</div>
+    <header className="sticky top-0 z-20 -mx-5 flex min-h-[60px] items-center gap-1 bg-bg px-5 pt-[calc(var(--safe-t)+10px)] pb-2 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-[linear-gradient(var(--bg),rgb(var(--bg-rgb)/0))]">
+      {back ? (
+        <button
+          className="press -ml-2.5 grid size-11 flex-none place-items-center"
+          onClick={() => (window.history.length > 1 ? router.back() : router.push(back))}
+          aria-label="Voltar"
+        >
+          <Icon name="back" />
+        </button>
+      ) : null}
+      <h1 className={back ? "min-w-0 flex-1 text-[22px]" : "min-w-0 flex-1 truncate text-[30px]"}>
+        {title}
+      </h1>
+      {action ? <div className="-mr-2.5 flex flex-none items-center">{action}</div> : null}
     </header>
   );
 }

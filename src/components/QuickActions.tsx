@@ -1,5 +1,5 @@
 "use client";
-// Botão + e as ações rápidas (porte de fabSheet/inputSheet do legado):
+// Botão + do cabeçalho e as ações rápidas (porte de fabSheet/inputSheet do legado):
 // iniciar o treino de hoje, recuperar um perdido, copo de água, refeição, passos, peso e vitória.
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -8,7 +8,6 @@ import { fmt, nf, parseNumber } from "@/domain/format";
 import { swapOptions } from "@/domain/schedule";
 import type { Training } from "@/store/useTraining";
 import { BottomSheet } from "./BottomSheet";
-import { Fab } from "./Fab";
 import { SwapList } from "./SwapList";
 import { toast } from "./Toast";
 import { Icon, type IconName } from "./ui/Icon";
@@ -28,7 +27,13 @@ export function QuickActions({ t }: { t: Training }) {
   };
   return (
     <>
-      <Fab label="Ações rápidas" onClick={() => setMode("menu")} />
+      <button
+        onClick={() => setMode("menu")}
+        aria-label="Registrar"
+        className="press grid size-11 place-items-center"
+      >
+        <Icon name="plus" size={26} />
+      </button>
       <BottomSheet open={mode != null} onClose={close} title={mode ? titles[mode] : ""}>
         {mode === "menu" ? <Menu t={t} go={setMode} close={close} /> : null}
         {mode === "steps" ? <StepsForm t={t} date={t.today} onDone={close} /> : null}
@@ -54,14 +59,12 @@ function Action({
   return (
     <button
       onClick={onClick}
-      className="press grid w-full grid-cols-[44px_1fr_auto] items-center gap-3 rounded-2xl border border-line bg-card p-2.5 text-left"
+      className="press grid min-h-16 w-full grid-cols-[28px_1fr_auto] items-center gap-3 border-t border-line py-2 text-left first:border-t-0"
     >
-      <span className="grid size-11 place-items-center rounded-[14px] bg-card-3 text-ink-2">
-        <Icon name={icon} size={22} />
-      </span>
+      <Icon name={icon} size={22} className="text-mute" />
       <span>
         <b className="font-bold">{title}</b>
-        <small className="block text-[13px] text-mute">{sub}</small>
+        <small className="block text-xs text-mute">{sub}</small>
       </span>
       <Icon name="right" size={20} className="text-mute" />
     </button>
@@ -78,7 +81,7 @@ function Menu({ t, go, close }: { t: Training; go: (m: Mode) => void; close: () 
   const steps = logs.daily[today]?.steps ?? 0;
 
   return (
-    <div className="grid gap-2">
+    <div className="grid">
       {c && !s?.doneOn ? (
         <Action
           icon="play"
@@ -151,7 +154,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 const inputCls =
-  "h-[52px] w-full rounded-[14px] border border-line-2 bg-card px-4 text-base text-ink outline-none focus:border-acc";
+  "h-[52px] w-full rounded-xl border border-transparent bg-card-2 px-4 text-base text-ink outline-none focus:border-acc";
 
 export function StepsForm({ t, date, onDone }: { t: Training; date: string; onDone: () => void }) {
   const [v, setV] = useState(String(t.logs.daily[date]?.steps ?? ""));
@@ -178,7 +181,7 @@ export function StepsForm({ t, date, onDone }: { t: Training; date: string; onDo
           autoFocus
         />
       </Field>
-      <p className="text-[13px] text-mute">Copie do app de saúde do celular.</p>
+      <p className="text-xs text-mute">Copie do app de saúde do celular.</p>
       <Button type="submit" variant="primary" block>
         Salvar passos
       </Button>

@@ -23,7 +23,7 @@ export function GoogleButton() {
           });
           if (error) setBusy(false);
         }}
-        className="press flex h-14 items-center justify-center gap-3 rounded-2xl border border-line-2 bg-card text-[17px] font-bold disabled:opacity-60"
+        className="press flex h-14 items-center justify-center gap-3 rounded-xl border border-transparent bg-card-2 text-lg font-bold disabled:opacity-60"
       >
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
           <path

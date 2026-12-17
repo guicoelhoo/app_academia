@@ -2,8 +2,8 @@
 // Próximo bloco: repetir o treino (trocando o que quiser) ou montar outro. O bloco atual é
 // encerrado ao confirmar e fica guardado em Progresso → Blocos anteriores.
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { AppHeader } from "@/components/AppHeader";
 import { BottomSheet } from "@/components/BottomSheet";
 import { MuscleThumb } from "@/components/MuscleFigure";
 import { Icon } from "@/components/ui/Icon";
@@ -25,7 +25,7 @@ export default function ProximoBloco() {
     return (
       <div className="grid gap-5 pt-4" aria-busy="true" aria-label="Carregando">
         <div className="h-14 rounded-full bg-card" />
-        <div className="h-72 rounded-card bg-card" />
+        <div className="h-72 rounded-xl bg-card" />
       </div>
     );
   return <View t={t} />;
@@ -34,7 +34,6 @@ export default function ProximoBloco() {
 const short = (name: string) => name.split(" (")[0];
 
 function View({ t }: { t: Training }) {
-  const router = useRouter();
   const { program, logs, today } = t;
   const [swaps, setSwaps] = useState<Record<string, string>>({});
   const [picking, setPicking] = useState<{ code: WorkoutCode; id: string } | null>(null);
@@ -82,16 +81,7 @@ function View({ t }: { t: Training }) {
 
   return (
     <div className="grid gap-6">
-      <div className="grid grid-cols-[52px_1fr_52px] items-center pt-[calc(var(--safe-t)+8px)]">
-        <button
-          className="press grid size-[52px] place-items-center rounded-full border border-line-2"
-          onClick={() => (window.history.length > 1 ? router.back() : router.push("/"))}
-          aria-label="Voltar"
-        >
-          <Icon name="back" />
-        </button>
-        <h1 className="text-center text-[26px]">Próximo bloco</h1>
-      </div>
+      <AppHeader title="Próximo bloco" back="/" />
 
       <p className="text-ink-2">
         {left
@@ -101,7 +91,7 @@ function View({ t }: { t: Training }) {
       </p>
 
       <section className="grid gap-3">
-        <SectionTitle title="Começa em" size="md" />
+        <SectionTitle title="Começa em" />
         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Data de início">
           {startOptions(today).map((d) => {
             const n = diffDays(today, d);
@@ -112,12 +102,12 @@ function View({ t }: { t: Training }) {
                 aria-checked={start === d}
                 onClick={() => setStart(d)}
                 className={cx(
-                  "press grid gap-0.5 rounded-2xl border px-3 py-3 text-left",
-                  start === d ? "border-acc bg-acc-soft" : "border-line bg-card",
+                  "press grid gap-0.5 rounded-xl border px-3 py-3 text-left",
+                  start === d ? "border-acc bg-acc-soft" : "border-transparent bg-card-2",
                 )}
               >
                 <b>seg, {fmt(d)}</b>
-                <small className="text-[13px] text-mute">
+                <small className="text-xs text-mute">
                   {n === 0 ? "hoje" : n === 1 ? "amanhã" : `em ${n} dias`}
                 </small>
               </button>
@@ -127,7 +117,7 @@ function View({ t }: { t: Training }) {
       </section>
 
       <section className="grid gap-3">
-        <SectionTitle title="Seus treinos" size="md" />
+        <SectionTitle title="Seus treinos" />
         <p className="text-sm text-mute">
           O mesmo treino, com a carga de partida calculada pelo que você levantou neste bloco. Toque
           em um exercício para trocar.
@@ -143,14 +133,12 @@ function View({ t }: { t: Training }) {
                   >
                     <MuscleThumb group={e.g} size="sm" />
                     <span className="grid leading-tight">
-                      <b className="text-[15px] font-semibold">{short(e.name)}</b>
-                      <small className="text-[13px] text-mute">
+                      <b className="text-sm font-semibold">{short(e.name)}</b>
+                      <small className="text-xs text-mute">
                         {e.p.s} × {e.p.r}
                         {loads[e.id] ? ` · começa com ${nf(loads[e.id], 1)} kg` : ""}
                       </small>
-                      {swaps[e.id] ? (
-                        <small className="text-[13px] text-acc-2">Trocado</small>
-                      ) : null}
+                      {swaps[e.id] ? <small className="text-xs text-acc-2">Trocado</small> : null}
                     </span>
                     <Icon name="repeat" size={18} className="text-mute" />
                   </button>
@@ -163,7 +151,7 @@ function View({ t }: { t: Training }) {
 
       <Link
         href="/montar?proximo=1"
-        className="press grid grid-cols-[1fr_auto] items-center gap-3 rounded-card border border-line bg-card px-5 py-4"
+        className="press grid grid-cols-[1fr_auto] items-center gap-3 border-t border-line py-4"
       >
         <span className="grid gap-0.5">
           <b>Montar outro treino</b>
@@ -220,12 +208,12 @@ function View({ t }: { t: Training }) {
                 <li key={e.key}>
                   <button
                     onClick={() => pick(picked.id, e.key)}
-                    className="press grid w-full grid-cols-[40px_1fr] items-center gap-3 rounded-xl border border-line bg-card px-3 py-2.5 text-left"
+                    className="press grid w-full grid-cols-[40px_1fr] items-center gap-3 border-t border-line py-2.5 text-left"
                   >
                     <MuscleThumb group={e.g} size="sm" />
                     <span>
-                      <b className="text-[15px] font-semibold">{e.name}</b>
-                      <small className="block text-[13px] text-mute">
+                      <b className="text-sm font-semibold">{e.name}</b>
+                      <small className="block text-xs text-mute">
                         {e.equip}
                         {e.uni ? " · um lado por vez" : ""}
                       </small>

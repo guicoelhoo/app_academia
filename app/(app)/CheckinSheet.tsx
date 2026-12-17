@@ -83,7 +83,7 @@ export function CheckinSheet({
   return (
     <form onSubmit={submit} className="grid gap-3.5">
       <p className="text-sm font-bold text-acc-2">Semana {week + 1}</p>
-      <dl className="grid gap-2 rounded-2xl border border-line bg-card p-4 text-sm">
+      <dl className="grid gap-2 border-t border-line pt-4 text-sm">
         {rows.map(([k, v]) => (
           <div key={k} className="flex justify-between gap-3">
             <dt className="text-mute">{k}</dt>
@@ -98,7 +98,7 @@ export function CheckinSheet({
             value={form[k]}
             maxLength={2000}
             onChange={(e) => setForm({ ...form, [k]: e.target.value })}
-            className="min-h-[90px] w-full resize-y rounded-[14px] border border-line-2 bg-card px-3.5 py-3 text-base text-ink outline-none focus:border-acc"
+            className="min-h-[90px] w-full resize-y rounded-xl border border-transparent bg-card-2 px-3.5 py-3 text-base text-ink outline-none focus:border-acc"
           />
         </label>
       ))}

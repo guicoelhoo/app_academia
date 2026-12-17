@@ -6,7 +6,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { MetricRow } from "@/components/MetricRow";
 import { MusclePair, MuscleThumb } from "@/components/MuscleFigure";
-import { FlameIcon, Icon } from "@/components/ui/Icon";
+import { Icon } from "@/components/ui/Icon";
 import { cx } from "@/components/ui/primitives";
 import type { MuscleGroup } from "@/domain/program/schema";
 
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 };
 
 const cta =
-  "press inline-flex min-h-[52px] items-center justify-center rounded-2xl px-6 text-[17px] font-bold";
+  "press inline-flex min-h-[52px] items-center justify-center rounded-xl px-6 text-lg font-bold";
 
 export default function Conheca() {
   return (
@@ -25,12 +25,12 @@ export default function Conheca() {
       <header className="flex items-center justify-between gap-4">
         <Logo />
         <nav className="flex items-center gap-1" aria-label="Conta">
-          <Link href="/login" className="press px-3 py-2 text-[15px] font-semibold text-ink-2">
+          <Link href="/login" className="press px-3 py-2 text-sm font-semibold text-ink-2">
             Entrar
           </Link>
           <Link
             href="/cadastro"
-            className="press inline-flex h-11 items-center rounded-xl bg-ink px-4 text-[15px] font-bold text-bg"
+            className="press inline-flex h-11 items-center rounded-xl bg-ink px-4 text-sm font-bold text-bg"
           >
             Criar conta
           </Link>
@@ -39,7 +39,7 @@ export default function Conheca() {
 
       <section className="grid items-center gap-12 pt-12 pb-20 md:grid-cols-[1.05fr_1fr] md:gap-10 md:pt-16">
         <div className="grid content-center gap-6">
-          <h1 className="text-[clamp(52px,14vw,84px)] leading-[0.88]">
+          <h1 className="display text-[clamp(52px,14vw,76px)] text-balance">
             Monte o treino. Anote a carga. Veja a evolução
           </h1>
           <p className="max-w-[34ch] text-lg text-ink-2">
@@ -47,7 +47,7 @@ export default function Conheca() {
             série e funciona na academia mesmo sem sinal.
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <Link href="/cadastro" className={cx(cta, "bg-acc text-white")}>
+            <Link href="/cadastro" className={cx(cta, "bg-acc text-on-acc")}>
               Criar conta grátis
             </Link>
             <Link href="/login" className={cx(cta, "text-ink-2")}>
@@ -58,12 +58,12 @@ export default function Conheca() {
         <Phone />
       </section>
 
-      <section className="grid gap-4 md:grid-cols-2" aria-label="O que o app faz">
+      <section className="grid gap-x-10 gap-y-8 md:grid-cols-2" aria-label="O que o app faz">
         <Feature
           title="Monta o treino para você"
           body="Responda poucas perguntas: objetivo, nível, quantos dias e quanto tempo. O app sugere um modelo e você ajusta as fichas com mais de 100 exercícios, ou cria os seus."
         >
-          <ul className="grid gap-2 text-[15px]">
+          <ul className="grid gap-2 text-sm">
             {[
               ["Superior / Inferior", "4 dias"],
               ["Inferior / Superior + glúteo", "5 dias"],
@@ -94,8 +94,8 @@ export default function Conheca() {
           title="Funciona sem sinal"
           body="Instale na tela inicial do celular. Sem internet, tudo fica salvo no aparelho e sobe sozinho quando a conexão volta."
         >
-          <div className="flex items-center gap-3 rounded-2xl border border-line bg-card-2 px-4 py-3 text-[15px]">
-            <span className="size-2 rounded-full bg-acc" />
+          <div className="flex items-center gap-3 text-sm">
+            <span className="size-2 rounded-full bg-[#FBBF24]" />
             <span className="text-ink-2">Sem internet · salvo no aparelho</span>
           </div>
         </Feature>
@@ -104,28 +104,14 @@ export default function Conheca() {
           body="Metas de calorias e macros calculadas pelo seu perfil, registro de água e passos, e a bioimpedância do mês ao lado do treino."
         >
           <div className="grid gap-1">
-            <MetricRow
-              icon={<FlameIcon size={18} />}
-              label="Calorias"
-              value={1980}
-              max={2600}
-              text="1.980"
-              sub="faltam 620"
-            />
-            <MetricRow
-              icon="egg"
-              label="Proteína"
-              value={118}
-              max={150}
-              text="118 g"
-              sub="faltam 32"
-            />
+            <MetricRow label="Calorias" value={1980} max={2600} text="1.980" sub="faltam 620" />
+            <MetricRow label="Proteína" value={118} max={150} text="118 g" sub="faltam 32" />
           </div>
         </Feature>
       </section>
 
       <section className="grid gap-8 py-20" aria-labelledby="comecar">
-        <h2 id="comecar" className="text-[clamp(40px,9vw,64px)]">
+        <h2 id="comecar" className="text-[30px]">
           Como começar
         </h2>
         <ol className="grid gap-6 md:grid-cols-3">
@@ -138,13 +124,13 @@ export default function Conheca() {
             ["Escolha os dias", "Confira as fichas, troque o que quiser e comece na segunda."],
           ].map(([t, b], n) => (
             <li key={t} className="grid content-start gap-2 border-t border-line-2 pt-4">
-              <span className="display text-[44px] text-acc">{n + 1}</span>
+              <span className="display text-[44px]">{n + 1}</span>
               <b className="text-lg">{t}</b>
               <p className="text-mute">{b}</p>
             </li>
           ))}
         </ol>
-        <Link href="/cadastro" className={cx(cta, "justify-self-start bg-acc text-white")}>
+        <Link href="/cadastro" className={cx(cta, "justify-self-start bg-acc text-on-acc")}>
           Criar conta grátis
         </Link>
       </section>
@@ -188,7 +174,7 @@ function Logo() {
 
 function Feature({ title, body, children }: { title: string; body: string; children: ReactNode }) {
   return (
-    <article className="grid content-start gap-5 rounded-card border border-line bg-card p-6">
+    <article className="grid content-start gap-5 border-t border-line pt-5 pb-4">
       <div className="grid gap-2">
         <h3 className="text-xl">{title}</h3>
         <p className="text-mute">{body}</p>
@@ -201,22 +187,22 @@ function Feature({ title, body, children }: { title: string; body: string; child
 function SetPreview({ n, kg, done }: { n: number; kg: string; done?: boolean }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-2">
-      <span className="flex min-h-12 items-center gap-3 rounded-2xl border border-line bg-card-2 px-3">
+      <span className="flex min-h-12 items-center gap-3">
         <span
           className={cx(
-            "grid size-6 place-items-center rounded-[8px] border-2",
+            "grid size-6 place-items-center rounded-md border-2",
             done ? "border-acc bg-acc" : "border-dim",
           )}
         >
-          {done ? <Icon name="check" size={16} strokeWidth={3} className="text-white" /> : null}
+          {done ? <Icon name="check" size={16} strokeWidth={3} className="text-on-acc" /> : null}
         </span>
         <span className={cx("grid leading-tight", done && "text-mute")}>
-          <span className="text-[15px] font-semibold">Série {n}</span>
-          <small className="text-[13px] text-mute">8 reps · RPE 8</small>
+          <span className="text-sm font-semibold">Série {n}</span>
+          <small className="text-xs text-mute">8 reps · RPE 8</small>
         </span>
       </span>
-      <span className="flex items-center justify-end gap-1 rounded-[14px] border border-line bg-card-2 px-3 text-[17px] font-bold tabular-nums">
-        {kg} <small className="text-[13px] font-semibold text-mute">kg</small>
+      <span className="flex items-center justify-end gap-1 rounded-xl bg-card-2 px-3 text-lg font-bold tabular-nums">
+        {kg} <small className="text-xs font-semibold text-mute">kg</small>
       </span>
     </div>
   );
@@ -247,20 +233,14 @@ function Phone() {
       aria-label="Prévia da tela de treinos do Brasa"
     >
       <div className="grid gap-5 overflow-hidden rounded-[34px] bg-bg px-4 pt-5 pb-6" aria-hidden>
-        <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1 text-lg font-bold">
-            <FlameIcon size={20} />6
-          </span>
-          <b className="display text-[22px]">Treinos</b>
-          <Icon name="menu" size={22} />
-        </div>
+        <b className="text-[26px] font-bold">Treinos</b>
         <div className="grid grid-cols-7 text-center text-xs text-mute">
           {DAYS.map(([d, n]) => (
             <span key={d} className="grid justify-items-center gap-1.5">
               {d}
               <b
                 className={cx(
-                  "grid size-8 place-items-center rounded-full text-[15px]",
+                  "grid size-8 place-items-center rounded-full text-sm",
                   n === 9 ? "bg-ink text-bg" : "text-ink-2",
                 )}
               >
@@ -269,24 +249,13 @@ function Phone() {
             </span>
           ))}
         </div>
-        <div className="grid">
-          <MetricRow
-            icon="barbell"
-            label="Volume"
-            value={6900}
-            max={7100}
-            text="6,9k"
-            sub="faltam 200"
-          />
-          <MetricRow icon="repeat" label="Séries" value={12} max={19} text="12" sub="faltam 7" />
-        </div>
-        <div className="grid gap-3 rounded-3xl border border-line-2 bg-card p-4">
-          <div className="flex items-start justify-between gap-3">
+        <div className="grid gap-4">
+          <div className="flex items-end justify-between gap-3">
             <div className="grid gap-1">
-              <small className="text-xs font-semibold text-ink-2">Semana 2 · volume</small>
-              <b className="display text-[36px] leading-[0.9]">Superior A</b>
+              <small className="text-sm text-mute">Treino de hoje, semana 2</small>
+              <b className="display text-[44px] whitespace-nowrap">Superior A</b>
             </div>
-            <MusclePair groups={["Peito", "Costas", "Ombros", "Bíceps", "Tríceps"]} />
+            <MusclePair groups={["Peito", "Costas", "Ombros"]} className="h-[104px]" />
           </div>
           <ul className="grid">
             {PREVIEW.map((e) => (
@@ -303,8 +272,8 @@ function Phone() {
               </li>
             ))}
           </ul>
-          <span className="inline-flex min-h-11 items-center justify-center gap-2 rounded-2xl bg-acc text-[15px] font-bold text-white">
-            <Icon name="play" size={16} /> Continuar treino
+          <span className="inline-flex min-h-12 items-center justify-center rounded-xl bg-acc font-bold text-on-acc">
+            Continuar treino
           </span>
         </div>
       </div>
