@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { MusclePair } from "@/components/MuscleFigure";
+import { ProfileLink } from "@/components/ProfileLink";
 import { BlockRecapView } from "@/components/Recap";
 import { SwapList } from "@/components/SwapList";
 import { Button, InfoRow, Scoreboard, SectionTitle, cx } from "@/components/ui/primitives";
@@ -13,7 +14,6 @@ import { DOW_P, fmt, fmtLong, nf } from "@/domain/format";
 import { BLOCK_DAYS, codeAt, groupsOf, weekOf } from "@/domain/program/calendar";
 import { doneList, progressOf } from "@/domain/training";
 import { swapOptions } from "@/domain/schedule";
-import { useAvatarUrl } from "@/lib/session/avatar";
 import { daysSinceLast } from "@/domain/bodyScan";
 import { useTraining, type Training } from "@/store/useTraining";
 import { CheckinSheet } from "./CheckinSheet";
@@ -41,19 +41,11 @@ function InicioSkeleton() {
 type Cta = { href: string; label: string };
 
 function InicioView({ t }: { t: Training }) {
-  const { program, logs, today, todayIdx: i, profile } = t;
+  const { program, logs, today, todayIdx: i } = t;
   const [checkin, setCheckin] = useState(false);
   const [swap, setSwap] = useState(false);
   const [recap, setRecap] = useState(false);
   const router = useRouter();
-  const avatar = useAvatarUrl(profile.avatar_path);
-  const initials = profile.name
-    .split(" ")
-    .filter(Boolean)
-    .map((x) => x[0])
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
   const { schedule } = t;
   const inBlock = i >= 0 && !schedule.finished;
   // Semana do treino de hoje; sem treino hoje, a semana em que a pessoa está.
@@ -135,18 +127,7 @@ function InicioView({ t }: { t: Training }) {
         <p className="text-mute">
           {cap(DOW_P[(parseISO(today).getDay() + 6) % 7])}, {fmtLong(today)}
         </p>
-        <Link
-          href="/perfil"
-          aria-label="Abrir perfil"
-          className="press grid size-11 place-items-center overflow-hidden rounded-full bg-card-3 text-sm font-bold"
-        >
-          {avatar ? (
-            // eslint-disable-next-line @next/next/no-img-element -- link assinado e temporário
-            <img src={avatar} alt="" className="size-full object-cover" />
-          ) : (
-            initials
-          )}
-        </Link>
+        <ProfileLink />
       </header>
 
       <section className="grid gap-6">

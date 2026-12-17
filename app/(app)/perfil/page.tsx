@@ -68,19 +68,7 @@ function PerfilView({ t }: { t: Training }) {
 
   return (
     <div className="grid gap-6">
-      <AppHeader
-        title="Perfil"
-        back="/"
-        action={
-          <button
-            onClick={() => setSheet("settings")}
-            aria-label="Configurações"
-            className="press grid size-11 place-items-center rounded-full"
-          >
-            <Icon name="gear" />
-          </button>
-        }
-      />
+      <AppHeader title="Perfil" back="/" />
 
       <section className="grid grid-cols-[1fr_auto] items-center gap-4">
         <div className="grid gap-1">
@@ -104,16 +92,13 @@ function PerfilView({ t }: { t: Training }) {
         <Avatar t={t} />
       </section>
 
-      <div className="grid grid-cols-[1fr_1fr_52px] gap-2">
+      <div className="grid grid-cols-[auto_1fr_52px] gap-2">
         <Button onClick={() => setSheet("edit")} className="px-3 whitespace-nowrap">
           Editar perfil
         </Button>
-        <Link
-          href="/progresso"
-          className="press inline-flex min-h-12 items-center justify-center rounded-xl border border-transparent bg-card-2 px-3 font-bold whitespace-nowrap"
-        >
-          Ver progresso
-        </Link>
+        <Button onClick={() => setSheet("settings")} className="px-3 whitespace-nowrap">
+          Configurações
+        </Button>
         <Button onClick={share} aria-label="Compartilhar resumo" className="px-0">
           <Icon name="share" size={20} />
         </Button>

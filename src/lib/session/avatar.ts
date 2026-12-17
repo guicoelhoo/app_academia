@@ -7,8 +7,8 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 const SIZE = 384;
 // Links assinados valem 1 h; reaproveitados por até 50 min.
 const cache = new Map<string, { url: string; at: number }>();
-const fresh = (path: string) => {
-  const c = cache.get(path);
+const fresh = (key: string) => {
+  const c = cache.get(key);
   return c && Date.now() - c.at < 50 * 60_000 ? c.url : null;
 };
 
@@ -51,23 +51,26 @@ export async function uploadAvatar(userId: string, file: File, previous: string 
   return path;
 }
 
-/** Link temporário (1 h) para exibir a foto; null enquanto carrega ou sem foto. */
-export function useAvatarUrl(path: string | null) {
+/** Link temporário (1 h) de um arquivo privado; null enquanto carrega, sem arquivo ou sem acesso. */
+export function useSignedUrl(bucket: "avatars" | "posts", path: string | null) {
+  const key = `${bucket}/${path}`;
   const [, rerender] = useState(0);
   useEffect(() => {
-    if (!path || fresh(path)) return;
+    if (!path || fresh(key)) return;
     let alive = true;
     supabaseBrowser()
-      .storage.from("avatars")
+      .storage.from(bucket)
       .createSignedUrl(path, 3600)
       .then(({ data }: { data: { signedUrl: string } | null }) => {
         if (!data || !alive) return;
-        cache.set(path, { url: data.signedUrl, at: Date.now() });
+        cache.set(key, { url: data.signedUrl, at: Date.now() });
         rerender((n) => n + 1);
       });
     return () => {
       alive = false;
     };
-  }, [path]);
-  return path ? fresh(path) : null;
+  }, [bucket, key, path]);
+  return path ? fresh(key) : null;
 }
+
+export const useAvatarUrl = (path: string | null) => useSignedUrl("avatars", path);

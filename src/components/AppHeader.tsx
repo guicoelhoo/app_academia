@@ -1,7 +1,9 @@
 "use client";
-// Cabeçalho fixo: título à esquerda, ação à direita. Telas fora da barra de abas têm voltar.
+// Cabeçalho fixo: título à esquerda, ação e atalho do Perfil à direita. Telas fora da barra de
+// abas têm voltar no lugar do atalho.
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
+import { ProfileLink } from "./ProfileLink";
 import { Icon } from "./ui/Icon";
 
 export function AppHeader({
@@ -29,7 +31,10 @@ export function AppHeader({
       <h1 className={back ? "min-w-0 flex-1 text-[22px]" : "min-w-0 flex-1 truncate text-[30px]"}>
         {title}
       </h1>
-      {action ? <div className="-mr-2.5 flex flex-none items-center">{action}</div> : null}
+      {action ? (
+        <div className={back ? "-mr-2.5 flex flex-none" : "mr-1 flex flex-none"}>{action}</div>
+      ) : null}
+      {back ? null : <ProfileLink />}
     </header>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 // Execução do treino em tela cheia. Porte de Execucao(), finishSheet() e do cronômetro do legado.
+import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
@@ -361,7 +362,17 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
       <Celebrate party={party} setParty={setParty} />
       <BottomSheet open={recap} onClose={() => setRecap(false)} title="Treino concluído">
         {recap ? (
-          <WorkoutRecapView program={program} sessions={logs.sessions} prs={logs.prs} i={i} />
+          <>
+            <WorkoutRecapView program={program} sessions={logs.sessions} prs={logs.prs} i={i} />
+            {logs.sessions[i]?.doneOn === t.today ? (
+              <Link
+                href="/amigos?publicar=1"
+                className="press inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-card-2 font-bold"
+              >
+                <Icon name="cam" size={20} /> Publicar foto para os amigos
+              </Link>
+            ) : null}
+          </>
         ) : null}
       </BottomSheet>
       <BottomSheet open={finishing} onClose={() => setFinishing(false)} title="Finalizar treino">

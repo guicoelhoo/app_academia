@@ -28,6 +28,13 @@ export default function Termos() {
         <li>Contas usadas para atrapalhar o app ou outras pessoas podem ser removidas.</li>
       </ul>
 
+      <h2>Publicações entre amigos</h2>
+      <ul>
+        <li>Publique só fotos suas, ou de quem concordou em aparecer.</li>
+        <li>Quem publicou pode apagar a publicação e os comentários que estão nela.</li>
+        <li>Conteúdo ofensivo ou ilegal pode ser removido, junto com a conta.</li>
+      </ul>
+
       <h2>Disponibilidade</h2>
       <p>
         O app roda em serviços gratuitos e pode ficar fora do ar de vez em quando. Os registros

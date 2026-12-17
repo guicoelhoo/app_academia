@@ -60,3 +60,15 @@ export const parseNumber = (v: unknown): number | null => {
 
 /** "10" → "10 reps"; "10 por lado" ou "15 min" ficam como estão. */
 export const repsLabel = (r: string) => (/[a-zà-ú]/i.test(r) ? r : `${r} reps`);
+
+/** "agora", "há 5 min", "há 3 h", "há 2 dias" e, depois de uma semana, a data. */
+export function ago(iso: string, now: number): string {
+  const at = new Date(iso);
+  const min = Math.floor((now - at.getTime()) / 60_000);
+  if (min < 1) return "agora";
+  if (min < 60) return `há ${min} min`;
+  if (min < 24 * 60) return `há ${Math.floor(min / 60)} h`;
+  const days = Math.floor(min / (24 * 60));
+  if (days < 7) return days === 1 ? "há 1 dia" : `há ${days} dias`;
+  return `${at.getDate()}/${String(at.getMonth() + 1).padStart(2, "0")}`;
+}

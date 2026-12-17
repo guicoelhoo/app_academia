@@ -255,9 +255,9 @@ try {
   await context.setOffline(true);
   await addCup();
   await page.getByRole("navigation").getByRole("link", { name: "Início" }).click();
-  await page.getByRole("link", { name: "Abrir perfil" }).click({ timeout: 15000 });
+  await page.getByRole("link", { name: "Perfil e configurações" }).click({ timeout: 15000 });
   await page.waitForURL((u) => u.pathname === "/perfil", { timeout: 15000 });
-  await page.click('button[aria-label="Configurações"]');
+  await page.getByRole("button", { name: "Configurações" }).click();
   await page.getByRole("button", { name: "Sair da conta" }).click();
   await wait(2500);
   check(
@@ -275,7 +275,7 @@ try {
   );
 
   // 9. Com internet e fila vazia: sai e apaga o que o app guardou no aparelho
-  await page.click('button[aria-label="Configurações"]');
+  await page.getByRole("button", { name: "Configurações" }).click();
   await page.getByRole("button", { name: "Sair da conta" }).click();
   await page.waitForURL((u) => u.pathname === "/login", { timeout: 15000 });
   const left2 = await page.evaluate(
