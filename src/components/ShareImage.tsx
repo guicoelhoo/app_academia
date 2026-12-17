@@ -2,7 +2,8 @@
 // Prévia da imagem de compartilhar e o botão. A imagem é desenhada ao abrir, para o toque em
 // Compartilhar não esperar nada. Passe `data` memorizado: cada objeto novo desenha de novo.
 import { useEffect, useState } from "react";
-import { drawCard, shareCard, type CardData } from "@/lib/shareCard";
+import { drawCard, type CardData } from "@/lib/shareCard";
+import { shareFile } from "@/lib/shareFile";
 import { toast } from "./Toast";
 import { Icon } from "./ui/Icon";
 import { Button } from "./ui/primitives";
@@ -52,7 +53,7 @@ export function ShareImage({ data, file, alt }: { data: CardData; file: string; 
         block
         disabled={!img}
         onClick={async () => {
-          if (img && (await shareCard(img.blob, file)) === "saved") toast("Imagem salva.");
+          if (img && (await shareFile(img.blob, file)) === "saved") toast("Imagem salva.");
         }}
       >
         <Icon name="share" size={20} /> Compartilhar

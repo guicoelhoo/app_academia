@@ -54,6 +54,9 @@ export default function Privacidade() {
       <ul>
         <li>Ver e corrigir seus dados no próprio app.</li>
         <li>
+          Levar seus dados com você: Perfil → Configurações → Exportar meus dados gera uma planilha.
+        </li>
+        <li>
           Excluir a conta e tudo o que é dela, a qualquer momento, em Perfil → Configurações →
           Excluir minha conta. A exclusão é imediata e não dá para desfazer.
         </li>
