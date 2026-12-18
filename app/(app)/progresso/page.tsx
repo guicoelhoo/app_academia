@@ -618,6 +618,7 @@ function PrForm({ t, k, onDone }: { t: Training; k: string; onDone: () => void }
         e.preventDefault();
         const kgv = parseNumber(w);
         if (!kgv) return;
+        if (kgv > 999) return;
         t.logs.setPr(k, { w: kgv, r: parseInt(r, 10) || null, d: t.today });
         onDone();
         toast("Recorde atualizado.");
@@ -641,7 +642,7 @@ function PrForm({ t, k, onDone }: { t: Training; k: string; onDone: () => void }
             className={inputCls}
             inputMode="numeric"
             value={r}
-            onChange={(e) => setR(e.target.value)}
+            onChange={(e) => setR(e.target.value.replace(/\D/g, "").slice(0, 3))}
           />
         </label>
       </div>
