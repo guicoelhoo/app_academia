@@ -15,6 +15,35 @@ const PAGES = [
   "/corpo",
   ...Array.from({ length: 28 }, (_, i) => `/treino/${i}`),
 ];
+// Lembrete de treino (src/lib/reminders.ts): o servidor manda { title, body, url }.
+self.addEventListener("push", (event) => {
+  let d = {};
+  try {
+    d = event.data ? event.data.json() : {};
+  } catch {}
+  event.waitUntil(
+    self.registration.showNotification(d.title || "Brasa", {
+      body: d.body || "",
+      icon: "/brand/icon-192.png",
+      tag: "lembrete", // um aviso novo troca o anterior em vez de empilhar
+      data: { url: d.url || "/" },
+    }),
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = new URL(event.notification.data?.url || "/", self.location.origin).href;
+  event.waitUntil(
+    (async () => {
+      const open = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const c of open)
+        if (c.url.startsWith(self.location.origin) && "focus" in c) return c.focus();
+      return self.clients.openWindow(url);
+    })(),
+  );
+});
+
 const SKIP = ["/auth/", "/api/", "/dev/", "/sw.js"];
 const NAV_TIMEOUT_MS = 4000;
 

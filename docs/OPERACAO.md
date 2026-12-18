@@ -156,6 +156,26 @@ este aqui é público e os arquivos das Actions seriam públicos também. O cont
   `restaurar.sh`, com `DB_URL=postgresql://postgres@host.docker.internal:54322/postgres`,
   `DB_PASSWORD=postgres`, `PGSSLMODE=disable` e as chaves locais. Feito em 17/12/2026: voltou idêntico.
 
+## Lembrete de treino
+
+O aparelho se cadastra em `push_devices` (Perfil → Configurações → Lembrete de treino). A cada 10 minutos o
+GitHub chama `/api/lembretes` (`.github/workflows/lembretes.yml`), e o servidor envia a quem está na janela de
+1 hora a partir do horário e ainda não treinou no dia.
+
+Configuração, uma vez:
+
+1. Vercel → Settings → Environment Variables, nos três ambientes: `NEXT_PUBLIC_VAPID_PUBLIC_KEY` e
+   `VAPID_PRIVATE_KEY` (o par está em `private/vapid-producao.txt`, fora do Git; para gerar outro:
+   `npx web-push generate-vapid-keys`). A pública vai para o navegador; a privada nunca sai do servidor. Publique
+   de novo depois de cadastrar.
+2. GitHub → app_academia → Settings → Secrets and variables → Actions: `CRON_SECRET`, com o **mesmo valor** do
+   `CRON_SECRET` da Vercel. Sem ele o agendamento não faz nada (e não dá erro).
+3. `npx supabase db push --remote`.
+
+Conferir: Actions → Lembretes de treino → Run workflow. A resposta traz `checked`, `sent`, `skipped`, `removed`
+e `failed`. Trocar as chaves VAPID invalida os aparelhos já cadastrados: cada pessoa desliga e liga de novo.
+O GitHub desativa agendamentos de repositório público sem nenhuma atividade por 60 dias; um commit reativa.
+
 ## Supabase Free pausado
 
 Projetos gratuitos pausam depois de cerca de 1 semana sem uso. Para reativar: painel do Supabase →

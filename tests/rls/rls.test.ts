@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { runReminders } from "../../src/lib/reminders";
 import { localSupabase } from "./setup";
 
 const { url, publishable, secret } = localSupabase();
@@ -736,5 +737,131 @@ describe("correções da auditoria", () => {
     const future = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
     expect((await ws({ done_on: future })).error).not.toBeNull();
     expect((await ws({ done_on: new Date().toISOString().slice(0, 10) })).error).toBeNull();
+  });
+});
+
+describe("lembrete de treino", () => {
+  const ep = (n: string) => `https://fcm.googleapis.com/fcm/send/${tag}-${n}`;
+  const keys = { p256dh: "B".repeat(87), auth: "a".repeat(22) };
+  const save = (db: SupabaseClient, endpoint: string, over: Record<string, unknown> = {}) =>
+    db.rpc("save_push_device", {
+      p_endpoint: endpoint,
+      p_p256dh: keys.p256dh,
+      p_auth: keys.auth,
+      p_tz: "America/Sao_Paulo",
+      p_remind_at: "18:00:00",
+      p_days: [1, 2, 3, 4, 5],
+      p_enabled: true,
+      ...over,
+    });
+
+  it("cadastra o próprio aparelho; o outro usuário não vê nem apaga", async () => {
+    expect((await save(A.db, ep("a1"))).error).toBeNull();
+    expect((await A.db.from("push_devices").select("endpoint")).data).toHaveLength(1);
+    expect((await B.db.from("push_devices").select("endpoint")).data).toEqual([]);
+    await B.db.from("push_devices").delete().eq("endpoint", ep("a1"));
+    expect((await A.db.from("push_devices").select("endpoint")).data).toHaveLength(1);
+    // Escrita só pela função: nada direto na tabela, e visitante sem login não entra.
+    const direct = await A.db
+      .from("push_devices")
+      .insert({ user_id: A.id, endpoint: ep("x"), ...keys });
+    expect(direct.error).not.toBeNull();
+    const anon = createClient(url, publishable, { auth: { persistSession: false } });
+    expect((await save(anon, ep("anon"))).error).not.toBeNull();
+    expect((await anon.from("push_devices").select("*")).error).not.toBeNull();
+  });
+
+  it("só aceita endereços dos serviços de aviso dos navegadores (sem SSRF)", async () => {
+    for (const bad of [
+      "http://fcm.googleapis.com/fcm/send/x",
+      "https://evil.example.com/x",
+      "https://fcm.googleapis.com.evil.com/x",
+      "https://169.254.169.254/latest/meta-data",
+      "https://localhost:54321/x",
+      "https://fcm.googleapis.com/",
+      "https://maps.google.com/api/geocode",
+      "https://jmt17.google.com/other/path",
+      `https://jmt17.google.com/fcm/send/${"x".repeat(700)}`,
+    ])
+      expect((await save(A.db, bad)).error, bad).not.toBeNull();
+    for (const ok of [
+      "https://updates.push.services.mozilla.com/wpush/v2/abc",
+      "https://web.push.apple.com/QAbc",
+      "https://jmt17.google.com/fcm/send/abc:APA91b",
+      "https://wns2-par02p.notify.windows.com/w/?token=abc",
+    ])
+      expect((await save(A.db, ok)).error, ok).toBeNull();
+    await A.db.from("push_devices").delete().neq("endpoint", ep("a1"));
+  });
+
+  it("valida horário, dias e fuso; no máximo 5 aparelhos por pessoa", async () => {
+    expect((await save(A.db, ep("d"), { p_days: [7] })).error).not.toBeNull();
+    expect((await save(A.db, ep("d"), { p_tz: "x; drop table" })).error).not.toBeNull();
+    expect((await save(A.db, ep("d"), { p_remind_at: "25:00:00" })).error).not.toBeNull();
+    for (let n = 0; n < 4; n++) expect((await save(A.db, ep(`m${n}`))).error).toBeNull();
+    expect((await save(A.db, ep("m4"))).error).not.toBeNull(); // o 6º
+    expect((await save(A.db, ep("m0"), { p_remind_at: "19:30:00" })).error).toBeNull(); // o mesmo
+    await A.db.from("push_devices").delete().neq("endpoint", ep("a1"));
+  });
+
+  it("o mesmo aparelho que troca de conta passa para a nova; horário novo vale de novo hoje", async () => {
+    const e = ep("troca");
+    await save(A.db, e);
+    await admin.from("push_devices").update({ last_sent: "2026-12-18" }).eq("endpoint", e);
+    await save(A.db, e, { p_enabled: false });
+    const same = await admin.from("push_devices").select("last_sent").eq("endpoint", e).single();
+    expect(same.data?.last_sent).toBe("2026-12-18");
+    await save(A.db, e, { p_remind_at: "20:00:00" });
+    const moved = await admin.from("push_devices").select("last_sent").eq("endpoint", e).single();
+    expect(moved.data?.last_sent).toBeNull();
+    await save(B.db, e);
+    expect(
+      (await admin.from("push_devices").select("user_id").eq("endpoint", e).single()).data?.user_id,
+    ).toBe(B.id);
+    expect((await A.db.from("push_devices").select("endpoint").eq("endpoint", e)).data).toEqual([]);
+    await B.db.from("push_devices").delete().eq("endpoint", e);
+  });
+
+  it("envia na hora, uma vez por dia, só a quem não treinou, e tira o aparelho que cancelou", async () => {
+    await admin.from("push_devices").delete().in("user_id", [A.id, B.id]);
+    const sent: string[] = [];
+    const send = async (to: { endpoint: string }) => {
+      sent.push(to.endpoint);
+      if (to.endpoint.endsWith("-sumiu")) return { gone: true };
+    };
+    await save(A.db, ep("A"));
+    await save(B.db, ep("B"));
+    await save(B.db, ep("sumiu"));
+    // Sexta 18/12/2026, 18:10 em Brasília. B já treinou hoje.
+    const now = new Date("2026-12-18T21:10:00Z");
+    await admin.from("workout_sessions").upsert({
+      program_id: A.programId,
+      day_index: 22,
+      user_id: A.id,
+      done_on: "2026-12-18",
+      updated_at: new Date().toISOString(),
+    });
+    // O usuário A treinou: o lembrete do A não sai. O B (sem treino) recebe nos dois aparelhos.
+    const r1 = await runReminders(admin, send, now);
+    expect(sent.filter((x) => x.includes(tag)).sort()).toEqual([ep("B"), ep("sumiu")].sort());
+    expect(r1.skipped).toBeGreaterThanOrEqual(1);
+    expect(
+      (await admin.from("push_devices").select("endpoint").eq("endpoint", ep("sumiu"))).data,
+    ).toEqual([]);
+    // Segunda rodada, 10 minutos depois: ninguém recebe de novo.
+    sent.length = 0;
+    await runReminders(admin, send, new Date(now.getTime() + 10 * 60_000));
+    expect(sent.filter((x) => x.includes(tag))).toEqual([]);
+    // Fora do horário e fim de semana: nada.
+    await admin.from("push_devices").update({ last_sent: null }).in("user_id", [A.id, B.id]);
+    await runReminders(admin, send, new Date("2026-12-18T20:00:00Z")); // 17:00
+    await runReminders(admin, send, new Date("2026-12-19T21:10:00Z")); // sábado
+    expect(sent.filter((x) => x.includes(tag))).toEqual([]);
+    await admin
+      .from("workout_sessions")
+      .delete()
+      .eq("program_id", A.programId!)
+      .eq("day_index", 22);
+    await admin.from("push_devices").delete().in("user_id", [A.id, B.id]);
   });
 });
