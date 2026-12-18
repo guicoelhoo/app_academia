@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildReport, scrub } from "./errorReport";
+import { buildReport, outline, scrub } from "./errorReport";
 
 describe("aviso de erros", () => {
   it("não leva e-mail, id, parâmetros do endereço nem texto longo entre aspas", () => {
@@ -20,6 +20,23 @@ describe("aviso de erros", () => {
     const ext = new Error("x");
     ext.stack = "at chrome-extension://abc/x.js";
     expect(buildReport("janela", ext)).toBeNull();
+  });
+
+  it("página que não bateu leva o tipo e o desenho; os outros erros, não", () => {
+    const page = () => "antes: body(div)";
+    const e = new Error(
+      "Minified React error #418; visit https://react.dev/errors/418?args[]=HTML&args[]= for",
+    );
+    const r = buildReport("janela", e, { page })!;
+    expect(r.p_message).toMatch(/#418.*\[HTML\]$/);
+    expect(r.p_stack).toMatch(/^antes: body\(div\)\n/);
+    expect(buildReport("janela", new Error("x"), { page })!.p_stack).not.toContain("antes:");
+  });
+
+  it("o desenho tem só nomes de elementos, com os repetidos somados", () => {
+    const el = (tagName: string, ...children: never[]) => ({ tagName, children }) as never;
+    expect(outline(el("BODY", el("DIV", el("P"), el("P")), el("NAV")))).toBe("body(div(p*2) nav)");
+    expect(outline(el("DIV", el("DIV", el("P"))), 1)).toBe("div(div(…))");
   });
 
   it("aceita qualquer coisa lançada e corta o tamanho", () => {
