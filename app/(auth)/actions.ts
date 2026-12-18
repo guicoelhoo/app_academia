@@ -3,6 +3,8 @@
 // usuário nunca vai para o navegador, e os erros são genéricos para não revelar quem existe.
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { loginAllowed, loginKeys, loginResult } from "@/lib/loginGuard";
+import { safeNext } from "@/lib/safeNext";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -28,22 +30,22 @@ async function resolveEmail(login: string): Promise<string | null> {
   return data.user?.email ?? null;
 }
 
-/** Só caminhos internos, para o "?de=" não virar redirecionamento para outro site. */
-function safeNext(v: FormDataEntryValue | null) {
-  const s = String(v ?? "");
-  return s.startsWith("/") && !s.startsWith("//") ? s : "/";
-}
-
 export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   const login = String(form.get("login") ?? "");
   const password = String(form.get("password") ?? "");
   if (!login.trim() || !password) return { error: "Preencha usuário e senha.", login };
 
-  const email = await resolveEmail(login);
-  if (!email) return { error: GENERIC, login };
+  // O limite vem antes de qualquer consulta: a resposta é a mesma exista a conta ou não.
+  const keys = await loginKeys(login);
+  if (!(await loginAllowed(keys)))
+    return { error: "Muitas tentativas. Espere 15 minutos e tente de novo.", login };
 
+  const email = await resolveEmail(login);
   const supabase = await supabaseServer();
-  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  const { error } = email
+    ? await supabase.auth.signInWithPassword({ email, password })
+    : { error: true };
+  await loginResult(keys, !error);
   if (error) return { error: GENERIC, login };
   redirect(safeNext(form.get("de")));
 }

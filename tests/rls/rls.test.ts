@@ -405,7 +405,7 @@ describe("excluir conta", () => {
 });
 
 describe("amigos e ranking", () => {
-  const range = { p_from: "2030-01-01", p_to: "2030-01-31" };
+  const range = { p_from: "2025-01-01", p_to: "2025-01-31" };
   const anon = () => createClient(url, publishable, { auth: { persistSession: false } });
   const ranking = async (u: User) => (await u.db.rpc("friend_ranking", range)).data ?? [];
   const share = (u: User, on: boolean) =>
@@ -414,8 +414,8 @@ describe("amigos e ranking", () => {
   beforeAll(async () => {
     // Um programa só para estes testes, com dois dias concluídos para B e um para A.
     for (const [u, days] of [
-      [A, ["2030-01-02"]],
-      [B, ["2030-01-03", "2030-01-05"]],
+      [A, ["2025-01-02"]],
+      [B, ["2025-01-03", "2025-01-05"]],
     ] as const) {
       const { data } = await admin
         .from("programs")
@@ -632,12 +632,18 @@ describe("aviso de erros", () => {
     await admin.from("app_errors").delete().eq("source", "teste");
   });
 
-  it("qualquer um avisa, até sem login; o repetido só soma", async () => {
+  it("qualquer um avisa, até sem login; o repetido no mesmo minuto não grava de novo", async () => {
     expect((await send(anon, marca)).error).toBeNull();
     expect((await send(A.db, marca)).error).toBeNull();
     const all = await rows();
     expect(all).toHaveLength(1);
-    expect(all[0].times).toBe(2);
+    expect(all[0].times).toBe(1);
+    await admin
+      .from("app_errors")
+      .update({ last_seen: "2026-01-01" })
+      .eq("fingerprint", all[0].fingerprint);
+    await send(anon, marca);
+    expect((await rows())[0].times).toBe(2);
   });
 
   it("ninguém lê, escreve nem apaga direto na tabela", async () => {
@@ -656,5 +662,75 @@ describe("aviso de erros", () => {
     for (let n = 0; n < 55; n++) await send(anon, `${marca} n${n}`);
     const { count } = await admin.from("app_errors").select("*", { count: "exact", head: true });
     expect(count).toBeLessThanOrEqual(50);
+  });
+});
+
+describe("correções da auditoria", () => {
+  it("foto de perfil só na própria pasta: não dá para apontar para a de outra pessoa", async () => {
+    const bad = await A.db
+      .from("profiles")
+      .update({ avatar_path: `${B.id}/avatar-1.jpg` })
+      .eq("id", A.id);
+    expect(bad.error).not.toBeNull();
+    for (const p of [`${A.id}/../${B.id}/a.jpg`, `${A.id}/${"x".repeat(200)}.jpg`])
+      expect(
+        (await A.db.from("profiles").update({ avatar_path: p }).eq("id", A.id)).error,
+      ).not.toBeNull();
+    const ok = await A.db
+      .from("profiles")
+      .update({ avatar_path: `${A.id}/avatar-1.jpg` })
+      .eq("id", A.id);
+    expect(ok.error).toBeNull();
+    await A.db.from("profiles").update({ avatar_path: null }).eq("id", A.id);
+  });
+
+  it("tentativas de login: só o servidor mexe", async () => {
+    const anon = createClient(url, publishable, { auth: { persistSession: false } });
+    for (const db of [anon, A.db]) {
+      expect((await db.rpc("login_allowed", { p_account: "x", p_ip: "y" })).error).not.toBeNull();
+      expect(
+        (await db.rpc("login_result", { p_account: "x", p_ip: "y", p_ok: true })).error,
+      ).not.toBeNull();
+      expect((await db.from("login_failures").select("*")).error).not.toBeNull();
+    }
+  });
+
+  it("5 erros da mesma conta e rede bloqueiam; acertar libera", async () => {
+    const k = { p_account: `conta-${tag}`, p_ip: `ip-${tag}` };
+    const allowed = async () => (await admin.rpc("login_allowed", k)).data;
+    expect(await allowed()).toBe(true);
+    for (let n = 0; n < 5; n++) await admin.rpc("login_result", { ...k, p_ok: false });
+    expect(await allowed()).toBe(false);
+    // Outra rede ainda entra na mesma conta (ninguém tranca a conta do outro sozinho).
+    expect((await admin.rpc("login_allowed", { ...k, p_ip: `outra-${tag}` })).data).toBe(true);
+    await admin.rpc("login_result", { ...k, p_ok: true });
+    expect(await allowed()).toBe(true);
+  });
+
+  it("campos com limite e treino sem data no futuro", async () => {
+    const pr = (reps: number) =>
+      A.db.from("prs").upsert({
+        user_id: A.id,
+        key: `t${tag}`.slice(0, 30),
+        weight_kg: 50,
+        reps,
+        date: "2026-12-01",
+      });
+    expect((await pr(-1)).error).not.toBeNull();
+    expect((await pr(5000)).error).not.toBeNull();
+    expect((await pr(8)).error).toBeNull();
+    const big = Object.fromEntries(Array.from({ length: 9000 }, (_, n) => [`k${n}`, "123456"]));
+    const ws = (patch: Record<string, unknown>) =>
+      A.db.from("workout_sessions").upsert({
+        program_id: A.programId,
+        day_index: 20,
+        user_id: A.id,
+        updated_at: now(),
+        ...patch,
+      });
+    expect((await ws({ weights: big })).error).not.toBeNull();
+    const future = new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10);
+    expect((await ws({ done_on: future })).error).not.toBeNull();
+    expect((await ws({ done_on: new Date().toISOString().slice(0, 10) })).error).toBeNull();
   });
 });
