@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { LIB } from "./builder/library";
-import { exerciseList } from "./program/calendar";
+import { codeAt, exerciseList } from "./program/calendar";
 import {
   alternativesFor,
   lastSubstituteWeight,
   loadKey,
   repsFor,
   substituteOf,
+  swapPatches,
+  swapTargets,
   withSubstitute,
 } from "./substitutes";
 import { fullSession, program } from "./test-fixtures";
@@ -53,6 +55,42 @@ describe("trocar exercício no treino do dia", () => {
     expect(loadKey({ weights: w }, "ub1", "ub1-1")).toBe("@supino-reto-halter#ub1-1");
     expect(withSubstitute(w, "ub1", null)).toEqual({ "ub1-1": "60" });
     expect(substituteOf({ weights: { "swap:ub1": "nao-existe" } }, "ub1")).toBeNull();
+  });
+
+  it("até o fim do bloco: só os próximos do mesmo treino que ainda faltam", () => {
+    // O padrão da semana tem UB em mais de um dia; pega o primeiro e confere os seguintes.
+    const days = [...Array(28).keys()].filter((i) => codeAt(program, i) === "UB");
+    expect(days.length).toBeGreaterThan(3);
+    const [first, second, , fourth] = days;
+    expect(swapTargets(program, {}, first, "today")).toEqual([first]);
+    expect(swapTargets(program, {}, first, "block")).toEqual(days);
+    expect(swapTargets(program, {}, second, "block")).toEqual(days.slice(1));
+    // O que já foi feito não muda, nem o que veio antes.
+    const done = { [fourth]: { checked: {}, weights: {}, doneOn: "2026-12-20" } };
+    expect(swapTargets(program, done, first, "block")).toEqual(days.filter((d) => d !== fourth));
+  });
+
+  it("a troca vai em cada treino sem apagar as cargas e o ajuste que já estavam lá", () => {
+    const days = [...Array(28).keys()].filter((i) => codeAt(program, i) === "UB");
+    const sessions = { [days[1]]: { checked: {}, weights: { "ub1-1": "50", "swap:ub2": "x" } } };
+    const p = swapPatches(program, sessions, days[0], "ub1", "supino-reto-halter", "block");
+    expect([...p.keys()]).toEqual(days);
+    expect(p.get(days[1])).toEqual({
+      "ub1-1": "50",
+      "swap:ub2": "x",
+      "swap:ub1": "supino-reto-halter",
+    });
+    expect(p.get(days[0])).toEqual({ "swap:ub1": "supino-reto-halter" });
+    // Voltar ao original também vale para os próximos.
+    const back = swapPatches(
+      program,
+      { [days[1]]: { checked: {}, weights: p.get(days[1])! } },
+      days[0],
+      "ub1",
+      null,
+      "block",
+    );
+    expect(back.get(days[1])).toEqual({ "ub1-1": "50", "swap:ub2": "x" });
   });
 
   it("repetições por lado seguem o substituto", () => {
