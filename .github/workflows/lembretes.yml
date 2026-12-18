@@ -1,0 +1,24 @@
+name: Lembretes de treino
+
+# Chama o app a cada 10 minutos; ele envia o lembrete a quem está na hora (app/api/lembretes).
+# O repositório é público, então os minutos do GitHub Actions não contam. O GitHub pode atrasar
+# um agendamento em alguns minutos; o lembrete vale por 1 hora a partir do horário escolhido.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  enviar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Chamar o app
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "Sem o segredo CRON_SECRET: nada a fazer."; exit 0; fi
+          curl -fsS --max-time 60 --retry 2 -H "Authorization: Bearer $CRON_SECRET" \
+            https://brasa-two-rosy.vercel.app/api/lembretes
