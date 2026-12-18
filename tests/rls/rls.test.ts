@@ -660,7 +660,11 @@ describe("aviso de erros", () => {
     expect((await send(anon, `${marca} ${"a".repeat(5000)}`)).error).toBeNull();
     expect((await rows()).every((r) => r.message.length <= 300)).toBe(true);
     for (let n = 0; n < 55; n++) await send(anon, `${marca} n${n}`);
-    const { count } = await admin.from("app_errors").select("*", { count: "exact", head: true });
+    // Só os de hoje: o limite é por dia, e o banco local pode ter erros mais antigos.
+    const { count } = await admin
+      .from("app_errors")
+      .select("*", { count: "exact", head: true })
+      .gt("first_seen", new Date(Date.now() - 864e5).toISOString());
     expect(count).toBeLessThanOrEqual(50);
   });
 });

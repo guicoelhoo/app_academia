@@ -1,5 +1,5 @@
 // Lado do navegador do aviso de erros. Sem internet, guarda até 5 no aparelho e manda depois.
-import { buildReport, sendReport, type ErrorReport } from "./errorReport";
+import { buildReport, outline, sendReport, type ErrorReport } from "./errorReport";
 
 const KEY = "brasa:errors";
 const MAX = 5;
@@ -22,11 +22,42 @@ function write(list: ErrorReport[]) {
   }
 }
 
+let before = "";
+
+/** Guarda o desenho da página como ela chegou, antes de o React mexer nela. */
+export function rememberPage() {
+  try {
+    before = `${document.readyState} ${drawing()}`;
+  } catch {
+    // só uma pista a menos
+  }
+}
+const drawing = () =>
+  `${outline(document.head, 1)} ${outline(document.body)}`
+    .replace(/script(\*\d+)? ?/g, "")
+    .slice(0, 600);
+
+/** Como a página foi aberta e o desenho dela antes e agora. Só nomes de elementos. */
+function pageClue() {
+  const nav = performance.getEntriesByType("navigation")[0] as
+    PerformanceNavigationTiming | undefined;
+  return [
+    `abertura ${nav?.type ?? "?"}, app instalado ${matchMedia("(display-mode: standalone)").matches}, ` +
+      `service worker ${!!navigator.serviceWorker?.controller}, ${Math.round(performance.now())} ms`,
+    `antes: ${before}`,
+    `agora: ${drawing()}`,
+  ].join("\n");
+}
+
 /** Avisa um erro. O mesmo erro vai uma vez por abertura, e no máximo 5 diferentes. */
 export function reportError(source: string, error: unknown) {
   if (process.env.NODE_ENV !== "production" || typeof window === "undefined") return;
   try {
-    const r = buildReport(source, error, { path: location.pathname, agent: navigator.userAgent });
+    const r = buildReport(source, error, {
+      path: location.pathname,
+      agent: navigator.userAgent,
+      page: pageClue,
+    });
     if (!r || seen.has(r.p_message) || seen.size >= MAX) return;
     seen.add(r.p_message);
     void sendReport(r).then((ok) => {
