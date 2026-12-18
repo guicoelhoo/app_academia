@@ -1,4 +1,4 @@
-// Trocar um exercício só no treino do dia (aparelho ocupado, dor).
+// Trocar um exercício no treino do dia (aparelho ocupado, dor), ou nos que faltam do bloco.
 //
 // A troca fica dentro de `weights` da própria sessão, sem mudar o banco:
 //   "swap:ua1"                 → chave do exercício da biblioteca
@@ -7,7 +7,8 @@
 // carga, recorde nem gráfico dele. Séries marcadas continuam nas chaves do treino (progresso igual).
 import { LIB, LIBRARY, type LibExercise } from "./builder/library";
 import { parseNumber } from "./format";
-import { restSeconds, type PlannedExercise } from "./program/calendar";
+import { BLOCK_DAYS, codeAt, restSeconds, type PlannedExercise } from "./program/calendar";
+import type { Program } from "./program/schema";
 import type { SessionLog, Sessions } from "./types";
 
 const SWAP = "swap:";
@@ -34,6 +35,44 @@ export function withSubstitute(
   const out = { ...weights };
   if (key) out[SWAP + exId] = key;
   else delete out[SWAP + exId];
+  return out;
+}
+
+/** Onde vale a troca: só neste treino, ou também nos próximos do bloco que têm o exercício. */
+export type SwapScope = "today" | "block";
+
+/**
+ * Treinos do bloco que recebem a troca: o de hoje e, no "bloco", os próximos do mesmo tipo
+ * (mesmo código de treino, portanto com o mesmo exercício) que ainda não foram concluídos.
+ * Treino já feito nunca muda: o histórico fica como foi.
+ */
+export function swapTargets(
+  program: Program,
+  sessions: Sessions,
+  from: number,
+  scope: SwapScope,
+): number[] {
+  const code = codeAt(program, from);
+  if (!code) return [from];
+  const out = [from];
+  if (scope === "block")
+    for (let i = from + 1; i < BLOCK_DAYS; i++)
+      if (codeAt(program, i) === code && !sessions[i]?.doneOn) out.push(i);
+  return out;
+}
+
+/** O `weights` novo de cada treino afetado; quem chama grava um por um. */
+export function swapPatches(
+  program: Program,
+  sessions: Sessions,
+  from: number,
+  exId: string,
+  key: string | null,
+  scope: SwapScope,
+): Map<number, Record<string, string>> {
+  const out = new Map<number, Record<string, string>>();
+  for (const i of swapTargets(program, sessions, from, scope))
+    out.set(i, withSubstitute(sessions[i]?.weights ?? {}, exId, key));
   return out;
 }
 

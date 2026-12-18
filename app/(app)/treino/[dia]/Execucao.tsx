@@ -37,7 +37,8 @@ import {
   loadKey,
   repsFor,
   substituteOf,
-  withSubstitute,
+  swapPatches,
+  swapTargets,
 } from "@/domain/substitutes";
 import { isTimed, repsKey } from "@/domain/reps";
 import type { SessionLog } from "@/domain/types";
@@ -360,8 +361,17 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
               sheet.e,
               exs.map((x) => x.name),
             )}
-            onPick={(key) => {
-              logs.updateSession(i, { weights: withSubstitute(s.weights, sheet.e.id, key) });
+            later={swapTargets(program, logs.sessions, i, "block").length - 1}
+            onPick={(key, scope) => {
+              for (const [day, weights] of swapPatches(
+                program,
+                logs.sessions,
+                i,
+                sheet.e.id,
+                key,
+                scope,
+              ))
+                logs.updateSession(day, { weights });
               setSheet(null);
             }}
           />
