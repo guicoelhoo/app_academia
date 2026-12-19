@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
-import { MuscleThumb } from "@/components/MuscleFigure";
+import { ExerciseArt, ExerciseThumb } from "@/components/ExerciseArt";
 import { RestTimer, type Rest } from "@/components/RestTimer";
 import { Celebrate, type Party } from "@/components/Celebrate";
 import { WorkoutRecapView } from "@/components/Recap";
@@ -23,6 +23,7 @@ import {
   weekOf,
   type PlannedExercise,
 } from "@/domain/program/calendar";
+import { illustrationFor } from "@/domain/illustrations";
 import {
   durationMin,
   loadHint,
@@ -93,8 +94,10 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
   const [finishing, setFinishing] = useState(false);
   const [recap, setRecap] = useState(false);
   const [party, setParty] = useState<Party>(null);
-  // Exercício com a folha de carga ou de troca aberta.
-  const [sheet, setSheet] = useState<{ kind: "load" | "swap"; e: PlannedExercise } | null>(null);
+  // Exercício com a folha de carga, de troca ou da ilustração aberta.
+  const [sheet, setSheet] = useState<{ kind: "load" | "swap" | "art"; e: PlannedExercise } | null>(
+    null,
+  );
   const [prefs] = useState(getWorkoutPrefs);
   useWakeLock(editable && prefs.awake);
 
@@ -141,7 +144,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
     if (up) logs.setPr(up.key, up.record);
   }
 
-  const openSheet = (kind: "load" | "swap", e: PlannedExercise) => setSheet({ kind, e });
+  const openSheet = (kind: "load" | "swap" | "art", e: PlannedExercise) => setSheet({ kind, e });
 
   function undo() {
     logs.updateSession(i, { doneOn: null, skipAck: false, finishedAt: null });
@@ -353,6 +356,11 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
             dumbbell={(sheetSub ?? sheet.e).ico === "dumbbell"}
             initial={plannedLoad(program, sheet.e, s, logs.sessions, i, tr)}
           />
+        ) : sheet?.kind === "art" ? (
+          <div className="grid gap-3">
+            <ExerciseArt name={sheetSub?.name ?? sheet.e.name} />
+            {sheet.e.cue && !sheetSub ? <p className="text-sm text-ink-2">{sheet.e.cue}</p> : null}
+          </div>
         ) : sheet ? (
           <SubstituteSheet
             original={sheet.e.name.split(" (")[0]}
@@ -481,7 +489,7 @@ function ExerciseCard({
   setWeight: (key: string, value: string) => void;
   checkPr: (e: PlannedExercise, value: string) => void;
   checkPrReps: (e: PlannedExercise) => void;
-  openSheet: (kind: "load" | "swap", e: PlannedExercise) => void;
+  openSheet: (kind: "load" | "swap" | "art", e: PlannedExercise) => void;
 }) {
   const sub = substituteOf(s, e.id);
   const p = sub ? { ...e.p, r: repsFor(e.p.r, sub), xl: undefined } : e.p;
@@ -509,8 +517,18 @@ function ExerciseCard({
         allDone && "opacity-60",
       )}
     >
-      <div className="grid grid-cols-[48px_1fr] items-center gap-3">
-        <MuscleThumb group={e.g} />
+      <div className="grid grid-cols-[64px_1fr] items-center gap-3">
+        {illustrationFor(name) ? (
+          <button
+            onClick={() => openSheet("art", e)}
+            aria-label={`Ver o movimento: ${shortName}`}
+            className="press rounded-xl"
+          >
+            <ExerciseThumb name={name} group={e.g} />
+          </button>
+        ) : (
+          <ExerciseThumb name={name} group={e.g} />
+        )}
         <div>
           <h4 className="text-lg leading-tight">{name}</h4>
           <span className="text-xs font-semibold text-mute">

@@ -191,6 +191,15 @@ dialog.sheet[open]::backdrop {
   opacity: 0;
   animation: spark-up 1.6s ease-out;
 }
+/* Ilustração do exercício: mostra um quadro por vez (metade da imagem). */
+.art-flip {
+  animation: art-flip 2.4s step-end infinite;
+}
+@keyframes art-flip {
+  50% {
+    transform: translateX(-50%);
+  }
+}
 @keyframes pop-in {
   from {
     opacity: 0;
