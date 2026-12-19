@@ -19,3 +19,11 @@ export async function registerServiceWorker() {
     // Sem service worker o app funciona igual, só não abre sem internet.
   }
 }
+
+/** Guarda no aparelho as ilustrações da ficha atual (o service worker pula as que já tem). */
+export async function cacheIllustrations(art: string[]) {
+  if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+  if (!navigator.onLine || !art.length) return;
+  const reg = await navigator.serviceWorker.ready;
+  reg.active?.postMessage({ art });
+}

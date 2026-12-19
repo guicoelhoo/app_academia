@@ -14,7 +14,8 @@ import { Toaster } from "@/components/Toast";
 import { AccountContext, type ReadyAccount } from "@/lib/session/AccountContext";
 import { useAccount } from "@/lib/session/useAccount";
 import { signOutSafely } from "@/offline/signOut";
-import { registerServiceWorker } from "@/offline/register";
+import { cacheIllustrations, registerServiceWorker } from "@/offline/register";
+import { programIllustrations } from "@/domain/illustrations";
 import { useLogs } from "@/store/logs";
 
 export { useReadyAccount } from "@/lib/session/AccountContext";
@@ -56,6 +57,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (userId) void registerServiceWorker();
   }, [userId]);
+  const programData = ready?.program.data;
+  useEffect(() => {
+    if (programData) void cacheIllustrations(programIllustrations(programData));
+  }, [programData]);
 
   // Quem ainda não fez o primeiro acesso vai para as perguntas.
   // null = o servidor diz que não fez; ausente (cópia antiga do aparelho) conta como feito.

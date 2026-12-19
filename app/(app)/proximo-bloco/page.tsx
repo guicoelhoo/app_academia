@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { BottomSheet } from "@/components/BottomSheet";
-import { MuscleThumb } from "@/components/MuscleFigure";
+import { ExerciseThumb } from "@/components/ExerciseArt";
 import { Icon } from "@/components/ui/Icon";
 import { Button, Card, Fold, SectionTitle, cx } from "@/components/ui/primitives";
 import { diffDays } from "@/domain/dates";
@@ -129,9 +129,9 @@ function View({ t }: { t: Training }) {
                 <li key={e.id} className="border-t border-line first:border-t-0">
                   <button
                     onClick={() => setPicking({ code, id: e.id })}
-                    className="press grid w-full grid-cols-[40px_1fr_auto] items-center gap-3 py-2.5 text-left"
+                    className="press grid w-full grid-cols-[48px_1fr_auto] items-center gap-3 py-2.5 text-left"
                   >
-                    <MuscleThumb group={e.g} size="sm" />
+                    <ExerciseThumb name={e.name} group={e.g} size="sm" />
                     <span className="grid leading-tight">
                       <b className="text-sm font-semibold">{short(e.name)}</b>
                       <small className="text-xs text-mute">
@@ -208,9 +208,9 @@ function View({ t }: { t: Training }) {
                 <li key={e.key}>
                   <button
                     onClick={() => pick(picked.id, e.key)}
-                    className="press grid w-full grid-cols-[40px_1fr] items-center gap-3 border-t border-line py-2.5 text-left"
+                    className="press grid w-full grid-cols-[48px_1fr] items-center gap-3 border-t border-line py-2.5 text-left"
                   >
-                    <MuscleThumb group={e.g} size="sm" />
+                    <ExerciseThumb name={e.name} group={e.g} size="sm" />
                     <span>
                       <b className="text-sm font-semibold">{e.name}</b>
                       <small className="block text-xs text-mute">

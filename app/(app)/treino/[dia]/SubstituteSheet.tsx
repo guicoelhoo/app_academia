@@ -1,7 +1,7 @@
 "use client";
 // Folha "Trocar exercício": opções do mesmo músculo, para o treino de hoje ou até o fim do bloco.
 import { useState } from "react";
-import { MuscleThumb } from "@/components/MuscleFigure";
+import { ExerciseThumb } from "@/components/ExerciseArt";
 import { Button, Tabs } from "@/components/ui/primitives";
 import type { LibExercise } from "@/domain/builder/library";
 import type { SwapScope } from "@/domain/substitutes";
@@ -52,9 +52,9 @@ export function SubstituteSheet({
             <li key={e.key}>
               <button
                 onClick={() => onPick(e.key, scope)}
-                className="press grid w-full grid-cols-[40px_1fr] items-center gap-3 border-t border-line py-2.5 text-left"
+                className="press grid w-full grid-cols-[48px_1fr] items-center gap-3 border-t border-line py-2.5 text-left"
               >
-                <MuscleThumb group={e.g} size="sm" />
+                <ExerciseThumb name={e.name} group={e.g} size="sm" />
                 <span>
                   <b className="text-sm font-semibold">{e.name}</b>
                   <small className="block text-xs text-mute">

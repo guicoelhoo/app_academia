@@ -64,7 +64,18 @@ self.addEventListener("activate", (event) => {
 // O app pede para atualizar a cópia das páginas (ao abrir com internet, no máximo 1 vez por dia).
 self.addEventListener("message", (event) => {
   if (event.data === "precache") event.waitUntil(precache().catch(() => {}));
+  // Ilustrações dos exercícios da ficha, para aparecerem na academia sem sinal.
+  if (Array.isArray(event.data?.art)) event.waitUntil(cacheArt(event.data.art).catch(() => {}));
 });
+
+async function cacheArt(paths) {
+  const cache = await caches.open(CACHE);
+  for (const path of paths) {
+    if (!/^\/exercicios\/\d+\.webp$/.test(path) || (await cache.match(path))) continue;
+    const res = await fetch(path);
+    if (cacheable(res)) await cache.put(path, res);
+  }
+}
 
 /** Baixa as páginas do app e todos os arquivos que elas usam. */
 async function precache() {
@@ -106,7 +117,7 @@ self.addEventListener("fetch", (event) => {
   if (req.mode === "navigate") return event.respondWith(page(req, url));
   if (isRsc) return event.respondWith(rsc(req, url));
   if (
-    /\.(png|svg|ico|webmanifest|woff2?)$/.test(url.pathname) ||
+    /\.(png|svg|webp|ico|webmanifest|woff2?)$/.test(url.pathname) ||
     url.pathname === "/manifest.webmanifest"
   )
     return event.respondWith(staleWhileRevalidate(req));

@@ -5,7 +5,8 @@ import { useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { BottomSheet } from "@/components/BottomSheet";
 import { MetricList, MetricRow } from "@/components/MetricRow";
-import { MusclePair, MuscleThumb } from "@/components/MuscleFigure";
+import { ExerciseThumb } from "@/components/ExerciseArt";
+import { MusclePair } from "@/components/MuscleFigure";
 import { RecoveryMap } from "@/components/RecoveryMap";
 import { QuickActions, StepsForm } from "@/components/QuickActions";
 import { WeeklyCalendar } from "@/components/WeeklyCalendar";
@@ -529,9 +530,9 @@ function DayCard({ t, d }: { t: Training; d: string }) {
           {exerciseList(program, c, wk).map((e) => (
             <li
               key={e.id}
-              className="grid grid-cols-[40px_1fr_auto] items-center gap-3 border-t border-line py-2"
+              className="grid grid-cols-[48px_1fr_auto] items-center gap-3 border-t border-line py-2"
             >
-              <MuscleThumb group={e.g} size="sm" />
+              <ExerciseThumb name={e.name} group={e.g} size="sm" />
               <span>
                 <b className="text-sm leading-tight font-bold">{e.name.split(" (")[0]}</b>
                 <small className="block text-xs text-mute">{e.g}</small>
