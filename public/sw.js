@@ -71,7 +71,7 @@ self.addEventListener("message", (event) => {
 async function cacheArt(paths) {
   const cache = await caches.open(CACHE);
   for (const path of paths) {
-    if (!/^\/exercicios\/\d+\.webp$/.test(path) || (await cache.match(path))) continue;
+    if (!/^\/exercicios\/(video\/)?\d+\.webp$/.test(path) || (await cache.match(path))) continue;
     const res = await fetch(path);
     if (cacheable(res)) await cache.put(path, res);
   }

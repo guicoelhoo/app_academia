@@ -1,6 +1,8 @@
-// Qual ilustração mostra cada exercício. Arquivos em public/exercicios (scripts/ilustracoes.mts),
-// do acervo do Everkinetic, com o número de lá. Só entra quando o desenho mostra o mesmo movimento
-// no mesmo tipo de aparelho: ilustração errada ensina errado. Sem par, o app mostra o músculo.
+// Qual desenho e qual vídeo mostram cada exercício, em public/exercicios:
+//   <id>.webp        desenho do acervo do Everkinetic (scripts/ilustracoes.mts)
+//   video/<id>.mp4   vídeo de Goulart no wger.de, com capa .webp (scripts/videos.mts)
+// Só entra quando mostra o mesmo movimento no mesmo tipo de aparelho: imagem errada ensina errado.
+// Sem par, o app mostra o músculo.
 import { LIB, LIBRARY } from "./builder/library";
 import type { Program } from "./program/schema";
 
@@ -93,6 +95,69 @@ const BY_KEY: Record<string, string> = {
   "abdominal-infra": "0287",
 };
 
+/** Chave da biblioteca → número do vídeo no wger. */
+const VIDEO: Record<string, string> = {
+  "supino-reto-barra": "83",
+  "supino-reto-halter": "197",
+  "supino-inclinado-barra": "193",
+  "supino-inclinado-halter": "200",
+  "supino-maquina": "87",
+  "crucifixo-halter": "85",
+  crossover: "126",
+  "crossover-baixo": "90",
+  "paralelas-peito": "64",
+  "puxada-aberta": "104",
+  "remada-curvada": "94",
+  "remada-baixa": "105",
+  "remada-unilateral": "96",
+  "remada-serrote": "96",
+  "remada-maquina": "125",
+  "pulldown-braco-reto": "108",
+  pullover: "99",
+  "face-pull": "251",
+  "levantamento-terra": "169",
+  "desenvolvimento-halter": "111",
+  "desenvolvimento-barra": "120",
+  "desenvolvimento-maquina": "116",
+  "elevacao-lateral": "184",
+  "elevacao-lateral-polia": "183",
+  "elevacao-frontal": "121",
+  "crucifixo-invertido": "186",
+  "peck-deck-invertido": "161",
+  "remada-alta": "127",
+  encolhimento: "129",
+  "rosca-direta": "130",
+  "rosca-alternada": "172",
+  "rosca-martelo": "227",
+  "rosca-scott": "230",
+  "rosca-polia": "226",
+  "triceps-corda": "136",
+  "triceps-barra-polia": "135",
+  "triceps-frances": "140",
+  "triceps-frances-polia": "139",
+  "triceps-testa": "61",
+  "triceps-coice": "248",
+  "agachamento-livre": "145",
+  "agachamento-smith": "149",
+  "agachamento-hack": "217",
+  "agachamento-frontal": "204",
+  "leg-press": "221",
+  "leg-press-horizontal": "222",
+  afundo: "208",
+  bulgaro: "155",
+  "cadeira-adutora": "247",
+  abdutora: "158",
+  "stiff-halter": "181",
+  "romeno-halter": "181",
+  "stiff-barra": "182",
+  "mesa-flexora": "211",
+  "cadeira-flexora": "213",
+  "flexora-em-pe": "214",
+  "elevacao-pelvica": "246",
+  "panturrilha-pe": "192",
+  "panturrilha-sentado": "190",
+};
+
 /** Nomes das fichas montadas à mão, diferentes dos da biblioteca (já sem o que vem entre parênteses). */
 const ALIAS: Record<string, string> = {
   "puxada alta aberta": "puxada-aberta",
@@ -109,6 +174,11 @@ const ALIAS: Record<string, string> = {
   "cadeira flexora sentada": "cadeira-flexora",
   "panturrilha sentada": "panturrilha-sentado",
   "extensao de quadril na polia / coice 45°": "coice-polia",
+  "hip thrust com barra": "elevacao-pelvica",
+  "afundo bulgaro": "bulgaro",
+  "crucifixo inverso no peck deck": "peck-deck-invertido",
+  "elevacao lateral unilateral no cabo": "elevacao-lateral-polia",
+  "triceps frances na corda": "triceps-frances-polia",
 };
 const BICYCLE = "0284"; // abdominal bicicleta não está na biblioteca
 
@@ -120,30 +190,49 @@ const norm = (s: string) =>
     .toLowerCase()
     .trim();
 
-const BY_NAME = new Map<string, string>([
-  ...LIBRARY.filter((e) => BY_KEY[e.key]).map((e) => [norm(e.name), BY_KEY[e.key]] as const),
-  ...Object.entries(ALIAS).map(([n, key]) => [n, BY_KEY[key]] as const),
-  ["abdominal bicicleta", BICYCLE],
-]);
+/** Nome (da ficha ou da biblioteca) → número no acervo indicado. */
+const byName = (ids: Record<string, string>) =>
+  new Map<string, string>([
+    ...LIBRARY.filter((e) => ids[e.key]).map((e) => [norm(e.name), ids[e.key]] as const),
+    ...Object.entries(ALIAS)
+      .filter(([, key]) => ids[key])
+      .map(([n, key]) => [n, ids[key]] as const),
+  ]);
+const DRAWINGS = byName(BY_KEY).set("abdominal bicicleta", BICYCLE);
+const VIDEOS = byName(VIDEO);
 
-export const ILLUSTRATION_IDS: ReadonlySet<string> = new Set(BY_NAME.values());
+export const ILLUSTRATION_IDS: ReadonlySet<string> = new Set(DRAWINGS.values());
+export const VIDEO_IDS: ReadonlySet<string> = new Set(VIDEOS.values());
 
-/** Caminho da ilustração pelo nome do exercício (da ficha ou da biblioteca), ou null. */
-export function illustrationFor(name: string): string | null {
-  const id = BY_NAME.get(norm(name));
-  return id ? `/exercicios/${id}.webp` : null;
+export type ExerciseMedia = {
+  /** Desenho com dois quadros lado a lado (início | fim). */
+  drawing: string | null;
+  video: { src: string; poster: string } | null;
+};
+
+/** Desenho e vídeo do exercício pelo nome, ou null se não houver nenhum dos dois. */
+export function mediaFor(name: string): ExerciseMedia | null {
+  const n = norm(name);
+  const d = DRAWINGS.get(n);
+  const v = VIDEOS.get(n);
+  if (!d && !v) return null;
+  return {
+    drawing: d ? `/exercicios/${d}.webp` : null,
+    video: v ? { src: `/exercicios/video/${v}.mp4`, poster: `/exercicios/video/${v}.webp` } : null,
+  };
 }
 
-/** Ilustrações de todos os exercícios de uma ficha, sem repetir. */
-export const programIllustrations = (p: Pick<Program, "templates">): string[] => [
+/** Imagens de todos os exercícios de uma ficha, sem repetir (os vídeos não ficam offline). */
+export const programImages = (p: Pick<Program, "templates">): string[] => [
   ...new Set(
     Object.values(p.templates)
       .flatMap((t) => [...t.main, ...t.acc])
-      .map((e) => illustrationFor(e.name))
+      .map((e) => mediaFor(e.name))
+      .flatMap((m) => [m?.drawing, m?.video?.poster])
       .filter((x) => x != null),
   ),
 ];
 
 /** Chaves ligadas que não existem na biblioteca (conferido no teste). */
 export const unknownKeys = () =>
-  [...Object.keys(BY_KEY), ...Object.values(ALIAS)].filter((k) => !LIB[k] || !BY_KEY[k]);
+  [...Object.keys(BY_KEY), ...Object.keys(VIDEO), ...Object.values(ALIAS)].filter((k) => !LIB[k]);
