@@ -1,12 +1,12 @@
 "use client";
-// Ilustração do exercício. Cada arquivo tem dois quadros lado a lado (início | fim): a miniatura
-// mostra o primeiro e a versão grande alterna os dois. Sem ilustração (ou sem o arquivo, offline),
-// volta a figura do músculo.
-import { useState } from "react";
-import { illustrationFor } from "@/domain/illustrations";
+// Imagem do exercício. O desenho tem dois quadros lado a lado (início | fim): a miniatura mostra o
+// primeiro e a versão grande alterna os dois. Sem desenho, a miniatura usa a capa do vídeo; sem
+// nenhum dos dois (ou sem o arquivo, offline), volta a figura do músculo.
+import { useRef, useState } from "react";
+import { mediaFor } from "@/domain/illustrations";
 import type { MuscleGroup } from "@/domain/program/schema";
 import { MuscleThumb } from "./MuscleFigure";
-import { cx } from "./ui/primitives";
+import { cx, Tabs } from "./ui/primitives";
 
 // Traço preto em fundo transparente: inverte no tema escuro.
 const LINE = "max-w-none invert light:invert-0";
@@ -20,7 +20,8 @@ export function ExerciseThumb({
   group: MuscleGroup;
   size?: "sm" | "md";
 }) {
-  const src = illustrationFor(name);
+  const media = mediaFor(name);
+  const src = media?.drawing ?? media?.video?.poster;
   const [failed, setFailed] = useState<string | null>(null);
   const box = size === "md" ? "size-16" : "size-12";
   if (!src || failed === src)
@@ -37,18 +38,105 @@ export function ExerciseThumb({
         alt=""
         loading="lazy"
         onError={() => setFailed(src)}
-        className={cx(LINE, "h-full w-[200%]")}
+        className={media?.drawing ? cx(LINE, "h-full w-[200%]") : "size-full object-cover"}
       />
     </span>
   );
 }
 
-/** Ilustração grande, alternando início e fim. Tocar pausa. Com "reduzir movimento", os dois lado a lado. */
+/** Movimento em tamanho grande: vídeo quando houver, com o desenho como opção e reserva offline. */
 export function ExerciseArt({ name }: { name: string }) {
-  const src = illustrationFor(name);
+  const media = mediaFor(name);
+  const [view, setView] = useState<"video" | "drawing">(media?.video ? "video" : "drawing");
+  const [videoFailed, setVideoFailed] = useState(false);
+  if (!media) return null;
+  const { video, drawing } = media;
+  const showVideo = video && (view === "video" || !drawing);
+  return (
+    <div className="grid gap-3">
+      {video && drawing ? (
+        <Tabs
+          label="Como ver o movimento"
+          value={view}
+          onChange={setView}
+          options={[
+            ["video", "Vídeo"],
+            ["drawing", "Desenho"],
+          ]}
+        />
+      ) : null}
+      {showVideo && !videoFailed ? (
+        <Video name={name} {...video} onFail={() => setVideoFailed(true)} />
+      ) : (
+        <>
+          {showVideo ? (
+            <p className="text-center text-sm text-mute">O vídeo aparece quando houver internet.</p>
+          ) : null}
+          {drawing ? <Drawing name={name} src={drawing} /> : null}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Video({
+  name,
+  src,
+  poster,
+  onFail,
+}: {
+  name: string;
+  src: string;
+  poster: string;
+  onFail: () => void;
+}) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  // A folha só abre com um toque, então isto roda sempre no aparelho.
+  const [auto] = useState(() => !matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const toggle = () => {
+    const v = ref.current;
+    if (!v) return;
+    if (v.paused) v.play().catch(() => {});
+    else v.pause();
+  };
+  return (
+    <figure className="grid gap-2">
+      <button
+        onClick={toggle}
+        aria-label={playing ? "Pausar o vídeo" : "Tocar o vídeo"}
+        className="relative block aspect-video w-full overflow-hidden rounded-xl bg-card-2"
+      >
+        <video
+          ref={ref}
+          src={src}
+          poster={poster}
+          autoPlay={auto}
+          loop
+          muted
+          playsInline
+          preload="auto"
+          aria-label={`Vídeo do movimento: ${name}`}
+          onPlay={() => setPlaying(true)}
+          onPause={() => setPlaying(false)}
+          onError={onFail}
+          className="size-full object-cover"
+        />
+        {playing ? null : (
+          <span className="absolute right-3 bottom-3 rounded-xl bg-black/70 px-3 py-1.5 text-sm font-semibold text-white">
+            Tocar
+          </span>
+        )}
+      </button>
+      <Credit what="Vídeo adaptado de Goulart, em" href="https://wger.de" source="wger.de" />
+    </figure>
+  );
+}
+
+/** Desenho alternando início e fim. Tocar pausa. Com "reduzir movimento", os dois lado a lado. */
+function Drawing({ name, src }: { name: string; src: string }) {
   const [paused, setPaused] = useState(false);
   const [failed, setFailed] = useState(false);
-  if (!src) return null;
   if (failed)
     return (
       <p className="rounded-xl bg-card-2 px-4 py-8 text-center text-sm text-mute">
@@ -71,27 +159,33 @@ export function ExerciseArt({ name }: { name: string }) {
           className={cx(LINE, "art-flip h-full w-[200%] motion-reduce:w-full")}
         />
       </button>
-      {/* A licença pede autor, licença e aviso de que houve mudança. */}
-      <figcaption className="text-center text-xs text-mute">
-        Ilustração adaptada de{" "}
-        <a
-          href="https://github.com/everkinetic/data"
-          target="_blank"
-          rel="noreferrer"
-          className="underline underline-offset-2"
-        >
-          Everkinetic
-        </a>
-        ,{" "}
-        <a
-          href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br"
-          target="_blank"
-          rel="noreferrer"
-          className="underline underline-offset-2"
-        >
-          CC BY-SA 4.0
-        </a>
-      </figcaption>
+      <Credit
+        what="Desenho adaptado de"
+        href="https://github.com/everkinetic/data"
+        source="Everkinetic"
+      />
     </figure>
+  );
+}
+
+/** A licença pede autor, licença e aviso de que houve mudança. */
+function Credit({ what, href, source }: { what: string; href: string; source: string }) {
+  const link = "underline underline-offset-2";
+  return (
+    <figcaption className="text-center text-xs text-mute">
+      {what}{" "}
+      <a href={href} target="_blank" rel="noreferrer" className={link}>
+        {source}
+      </a>
+      ,{" "}
+      <a
+        href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br"
+        target="_blank"
+        rel="noreferrer"
+        className={link}
+      >
+        CC BY-SA 4.0
+      </a>
+    </figcaption>
   );
 }

@@ -23,7 +23,7 @@ import {
   weekOf,
   type PlannedExercise,
 } from "@/domain/program/calendar";
-import { illustrationFor } from "@/domain/illustrations";
+import { mediaFor } from "@/domain/illustrations";
 import {
   durationMin,
   loadHint,
@@ -518,7 +518,7 @@ function ExerciseCard({
       )}
     >
       <div className="grid grid-cols-[64px_1fr] items-center gap-3">
-        {illustrationFor(name) ? (
+        {mediaFor(name) ? (
           <button
             onClick={() => openSheet("art", e)}
             aria-label={`Ver o movimento: ${shortName}`}
