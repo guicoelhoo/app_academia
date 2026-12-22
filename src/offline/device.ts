@@ -47,6 +47,7 @@ export async function clearDevice() {
   } catch {}
   try {
     localStorage.removeItem(LAST_UID);
+    localStorage.removeItem(SEEN);
   } catch {}
 }
 
@@ -64,6 +65,22 @@ export const lastUser = () => {
     return null;
   }
 };
+
+// Primeiros passos já feitos que só o servidor sabe (lembrete e amigo): lido antes de desenhar.
+const SEEN = "brasa:passos";
+export type Seen = { friend: boolean; reminder: boolean };
+export function readSeen(uid: string): Seen {
+  try {
+    const s = JSON.parse(localStorage.getItem(SEEN) ?? "null");
+    if (s?.uid === uid) return { friend: !!s.friend, reminder: !!s.reminder };
+  } catch {}
+  return { friend: false, reminder: false };
+}
+export function writeSeen(uid: string, seen: Seen) {
+  try {
+    localStorage.setItem(SEEN, JSON.stringify({ uid, ...seen }));
+  } catch {}
+}
 
 /** Pede ao navegador para não apagar os dados guardados quando faltar espaço. */
 export function askPersistentStorage() {

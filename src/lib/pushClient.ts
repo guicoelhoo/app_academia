@@ -1,5 +1,6 @@
 // Lembrete de treino, lado do aparelho: pede permissão, cadastra este aparelho no banco e guarda o
 // horário e os dias. O envio é do servidor (src/lib/reminders.ts).
+import { isInstalled, isIOS } from "./install";
 import { supabaseBrowser } from "./supabase/client";
 
 const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
@@ -20,13 +21,7 @@ export const reminderConfigured = () => PUBLIC_KEY !== "";
  * instalado, iOS 16.4 ou mais novo). unsupported: este navegador não tem aviso.
  */
 export function pushSupport(): "ok" | "install" | "unsupported" {
-  const ios =
-    /iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const installed =
-    matchMedia("(display-mode: standalone)").matches ||
-    (navigator as Navigator & { standalone?: boolean }).standalone === true;
-  if (ios && !installed) return "install";
+  if (isIOS() && !isInstalled()) return "install";
   return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window
     ? "ok"
     : "unsupported";
@@ -66,6 +61,16 @@ export async function loadSettings(): Promise<DeviceSettings | null> {
     days: (data.days as number[]) ?? [],
     enabled: !!data.enabled,
   };
+}
+
+/** Algum aparelho da pessoa já recebe o lembrete; null se não deu para saber (sem internet). */
+export async function reminderOn(): Promise<boolean | null> {
+  const { data, error } = await supabaseBrowser()
+    .from("push_devices")
+    .select("enabled")
+    .eq("enabled", true)
+    .limit(1);
+  return error ? null : data.length > 0;
 }
 
 async function save(sub: PushSubscription, s: DeviceSettings) {

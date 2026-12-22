@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ExportData } from "@/components/ExportData";
+import { InstallSettings } from "@/components/InstallGuide";
 import { ReminderSettings } from "@/components/ReminderSettings";
 import { toast } from "@/components/Toast";
 import { Icon } from "@/components/ui/Icon";
@@ -390,9 +391,8 @@ function Settings({
       ))}
       <Appearance />
       <WorkoutSettings />
-      <ReminderSettings
-        suggested={t.program.weekPattern.flatMap((c, n) => (c ? [(n + 1) % 7] : []))}
-      />
+      <InstallSettings />
+      <ReminderSettings program={t.program} />
       <ExportData t={t} />
       <Fold title="O que é RPE">
         <p className="text-mute">{t.program.rpeExplain}</p>

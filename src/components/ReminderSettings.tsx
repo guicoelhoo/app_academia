@@ -2,6 +2,7 @@
 // Perfil → Configurações → lembrete de treino. O aviso chega pelo navegador, mesmo com o app
 // fechado; no iPhone, só com o Brasa instalado na Tela de Início.
 import { useEffect, useState } from "react";
+import type { Program } from "@/domain/program/schema";
 import { sendTestReminder } from "@/lib/reminderActions";
 import { toast } from "@/components/Toast";
 import { Button, CheckRow, cx } from "@/components/ui/primitives";
@@ -18,8 +19,16 @@ import {
 const DAYS = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const fail = () => toast("Não deu certo. Confira a conexão e tente de novo.");
 
-/** `suggested`: dias de treino da ficha (0 = domingo), usados ao ligar pela primeira vez. */
-export function ReminderSettings({ suggested }: { suggested: number[] }) {
+/** `bare`: dentro de uma folha que já tem o título. */
+export function ReminderSettings({
+  program,
+  bare,
+}: {
+  program: Pick<Program, "weekPattern">;
+  bare?: boolean;
+}) {
+  // Dias de treino da ficha (0 = domingo), usados ao ligar pela primeira vez.
+  const suggested = program.weekPattern.flatMap((c, n) => (c ? [(n + 1) % 7] : []));
   // Só monta com as Configurações abertas, sempre no navegador: dá para ler o aparelho já aqui.
   const [view, setView] = useState<"install" | "unsupported" | "denied" | "ready">(() => {
     const support = pushSupport();
@@ -78,8 +87,8 @@ export function ReminderSettings({ suggested }: { suggested: number[] }) {
   }
 
   return (
-    <div className="grid gap-2 border-b border-line py-3">
-      <b className="font-bold">Lembrete de treino</b>
+    <div className={cx("grid gap-2", !bare && "border-b border-line py-3")}>
+      {bare ? null : <b className="font-bold">Lembrete de treino</b>}
       {view === "install" ? (
         <small className="text-sm text-mute">
           No iPhone, o aviso só funciona com o Brasa na Tela de Início: toque em Compartilhar,

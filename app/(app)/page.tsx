@@ -13,10 +13,12 @@ import { addDays, diffDays, parseISO, programDow } from "@/domain/dates";
 import { DOW_P, fmt, fmtLong, nf } from "@/domain/format";
 import { BLOCK_DAYS, codeAt, groupsOf, weekOf } from "@/domain/program/calendar";
 import { doneList, progressOf } from "@/domain/training";
+import { showsFirstSteps } from "@/domain/firstSteps";
 import { swapOptions } from "@/domain/schedule";
 import { daysSinceLast } from "@/domain/bodyScan";
 import { useTraining, type Training } from "@/store/useTraining";
 import { CheckinSheet } from "./CheckinSheet";
+import { FirstSteps } from "./FirstSteps";
 
 export default function Inicio() {
   const t = useTraining();
@@ -139,7 +141,12 @@ function InicioView({ t }: { t: Training }) {
             <Scoreboard as="h1">{title}</Scoreboard>
             <p className="whitespace-pre-line text-ink-2">{sub}</p>
           </div>
-          {groups.length ? <MusclePair groups={groups} className="h-[148px] flex-none" /> : null}
+          {groups.length ? (
+            <MusclePair
+              groups={groups}
+              className="h-[148px] flex-none max-[379px]:h-[116px] max-[339px]:hidden"
+            />
+          ) : null}
         </div>
         <div className="grid gap-1">
           {rest && hero >= 0 && canDo(hero) ? (
@@ -174,6 +181,10 @@ function InicioView({ t }: { t: Training }) {
           ) : null}
         </div>
       </section>
+
+      {showsFirstSteps(program, logs.prep, t.start, today) ? (
+        <FirstSteps t={t} ctaLabel={cta.label} />
+      ) : null}
 
       {inBlock ? <WeekBars t={t} /> : null}
 
