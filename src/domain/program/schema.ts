@@ -187,6 +187,8 @@ export const programSchema = programBaseSchema.extend({
   subtitle: z.string(),
   startDate: iso,
   athlete: athleteProfileSchema.shape.athlete,
+  /** Dia em que a pessoa entrou no bloco: antes dele nada conta como falta (ver schedule.ts). */
+  joinedDate: iso.optional(),
   /** Carga de partida por exercício, vinda do bloco anterior (ver nextBlock.ts). */
   startLoads: z.record(z.string(), z.number().positive()).optional(),
   /** Soma dos blocos anteriores, para as conquistas não zerarem (ver recap.ts). */

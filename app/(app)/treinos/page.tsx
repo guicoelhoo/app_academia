@@ -359,8 +359,7 @@ function DayCard({ t, d }: { t: Training; d: string }) {
           O bloco começa {DOW_P[programDow(t.start)]}, {fmt(t.start)}
         </h2>
         <p className="text-mute">
-          Faltam {-i} {-i === 1 ? "dia" : "dias"}. Se treinar antes, use o plano antigo com RPE 7,
-          sem buscar recorde.
+          Faltam {-i} {-i === 1 ? "dia" : "dias"}. Se treinar antes, pegue leve, sem buscar recorde.
         </p>
         {isToday ? (
           <div className="grid gap-2">

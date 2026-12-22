@@ -2,6 +2,7 @@
 // Metabolismo basal pela fórmula de Mifflin-St Jeor, vezes o fator de atividade dos dias de treino,
 // ajustado ao objetivo. Proteína por kg de peso, gordura em 25% das calorias, carbo no resto.
 import { z } from "zod";
+import { parseNumber } from "./format";
 
 export const SEXES = ["m", "f", "x"] as const;
 export const GOALS = ["cut", "gain", "maintain", "health"] as const;
@@ -31,6 +32,35 @@ export const bodySchema = z.object({
   sessionMin: z.number().int().min(20).max(180),
 });
 export type Body = z.infer<typeof bodySchema>;
+
+/**
+ * Idade, altura e peso como a pessoa digita: vírgula ou ponto, e altura também em metros ("1,70").
+ * O erro diz qual campo está fora do normal.
+ */
+export function parseMeasures(t: {
+  age?: string;
+  heightCm?: string;
+  weightKg?: string;
+}):
+  { ok: true; value: Pick<Body, "age" | "heightCm" | "weightKg"> } | { ok: false; error: string } {
+  // Só números: "7o" ou "70kg" não viram 7 nem 70 em silêncio.
+  const num = (v = "") => (/^\d+([.,]\d+)?$/.test(v.trim()) ? parseNumber(v.trim()) : null);
+  const age = num(t.age);
+  const h = num(t.heightCm);
+  const kg = num(t.weightKg);
+  const heightCm = h == null ? null : Math.round(h < 3 ? h * 100 : h);
+  const { shape } = bodySchema;
+  if (!shape.age.safeParse(age).success)
+    return { ok: false, error: "Confira a idade: de 13 a 100 anos." };
+  if (!shape.heightCm.safeParse(heightCm).success)
+    return { ok: false, error: "Confira a altura: de 120 a 230 cm." };
+  if (!shape.weightKg.safeParse(kg).success)
+    return { ok: false, error: "Confira o peso: de 30 a 250 kg." };
+  return {
+    ok: true,
+    value: { age: age!, heightCm: heightCm!, weightKg: Math.round(kg! * 10) / 10 },
+  };
+}
 
 export const targetsSchema = z.object({
   kcal: z.number().int().min(1000).max(6000),

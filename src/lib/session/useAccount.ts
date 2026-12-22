@@ -10,6 +10,7 @@ import { programSchema, type Program } from "@/domain/program/schema";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import {
   askPersistentStorage,
+  DRAFT,
   dropDevice,
   lastUser,
   readDevice,
@@ -116,7 +117,9 @@ export function useAccount(): [Account, (patch: Partial<Profile>) => void] {
       }
       if (auth.user.id !== uid) {
         // Outra conta neste aparelho: some a cópia da anterior (a fila dela fica guardada).
-        await Promise.all([dropDevice(uid, "account"), dropDevice(uid, "logs")]);
+        await Promise.all(
+          ["account", "logs", DRAFT.answers, DRAFT.plan].map((k) => dropDevice(uid, k)),
+        );
       }
       rememberUser(auth.user.id);
 
