@@ -23,6 +23,7 @@ import {
   weekOf,
   type PlannedExercise,
 } from "@/domain/program/calendar";
+import { effortText, isFirstWorkout, needsLoad, withLoad } from "@/domain/firstWorkout";
 import { mediaFor } from "@/domain/illustrations";
 import {
   durationMin,
@@ -46,7 +47,8 @@ import type { SessionLog } from "@/domain/types";
 import { useTraining, type Training } from "@/store/useTraining";
 import { unlockSound } from "@/lib/beep";
 import { useWakeLock } from "@/lib/useWakeLock";
-import { getWorkoutPrefs } from "@/lib/workoutPrefs";
+import { barFor, getWorkoutPrefs } from "@/lib/workoutPrefs";
+import { FindLoadSheet } from "./FindLoadSheet";
 import { FinishSheet } from "./FinishSheet";
 import { LoadSheet } from "./LoadSheet";
 import { SubstituteSheet } from "./SubstituteSheet";
@@ -55,6 +57,8 @@ import { SubstituteSheet } from "./SubstituteSheet";
 const clock = () => Date.now();
 
 const FEEL_LABEL = { easy: "Fácil", right: "Na medida", brutal: "Brutal" } as const;
+
+type SheetKind = "load" | "find" | "swap" | "art";
 
 export function Execucao({ dia }: { dia: number }) {
   const t = useTraining();
@@ -85,6 +89,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
         sorenessToday: logs.daily[today]?.soreness,
       })
     : [];
+  const first = !s.doneOn && isFirstWorkout(program, logs.sessions);
   const canSwap =
     !s.doneOn &&
     swapOptions(program, logs.sessions, t.schedule, t.todayIdx >= 0, "block").includes(i);
@@ -95,9 +100,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
   const [recap, setRecap] = useState(false);
   const [party, setParty] = useState<Party>(null);
   // Exercício com a folha de carga, de troca ou da ilustração aberta.
-  const [sheet, setSheet] = useState<{ kind: "load" | "swap" | "art"; e: PlannedExercise } | null>(
-    null,
-  );
+  const [sheet, setSheet] = useState<{ kind: SheetKind; e: PlannedExercise } | null>(null);
   const [prefs] = useState(getWorkoutPrefs);
   useWakeLock(editable && prefs.awake);
 
@@ -111,13 +114,15 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
     };
   }, []);
 
-  function toggle(key: string, restLabel?: string, restSec?: number) {
+  function toggle(key: string, restLabel?: string, restSec?: number, e?: PlannedExercise) {
     const on = !s.checked[key];
     const checked = { ...s.checked };
     if (on) checked[key] = true;
     else delete checked[key];
     logs.updateSession(i, { checked, startedAt: s.startedAt ?? (on ? clock() : null) });
     if (on && restSec && prefs.sound) unlockSound();
+    // Carga posta por "Achar minha carga" vira recorde quando a série é feita, não antes.
+    if (on && e && !substituteOf(s, e.id)) checkPr(e, s.weights[key] ?? "");
     if (on && restSec) setRest({ endsAt: clock() + restSec * 1000, label: restLabel ?? "" });
   }
 
@@ -144,7 +149,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
     if (up) logs.setPr(up.key, up.record);
   }
 
-  const openSheet = (kind: "load" | "swap" | "art", e: PlannedExercise) => setSheet({ kind, e });
+  const openSheet = (kind: SheetKind, e: PlannedExercise) => setSheet({ kind, e });
 
   function undo() {
     logs.updateSession(i, { doneOn: null, skipAck: false, finishedAt: null });
@@ -262,12 +267,16 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
               {a.text}
             </p>
           ))}
-          <details className="group" open={wk === 0 && i < 3}>
-            <summary className="cursor-pointer list-none text-sm text-ink-2 underline decoration-dim underline-offset-4">
-              O que é RPE? RPE 7 = sobraram 3 repetições
-            </summary>
-            <p className="mt-1.5 text-sm text-mute">{program.rpeExplain}</p>
-          </details>
+          {first ? (
+            <FirstWorkoutGuide />
+          ) : (
+            <details className="group">
+              <summary className="cursor-pointer list-none text-sm text-ink-2 underline decoration-dim underline-offset-4">
+                O que é RPE? RPE 7 = sobraram 3 repetições
+              </summary>
+              <p className="mt-1.5 text-sm text-mute">{program.rpeExplain}</p>
+            </details>
+          )}
           <p className="text-sm text-mute">{W.note}</p>
 
           <Block title="Aquecimento · 5 a 8 min">
@@ -284,8 +293,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
           <Block title="Principais">
             {editable ? (
               <p className="text-sm text-mute">
-                Fez as repetições da ficha? Deixe o campo em branco. Anote só quando fizer mais ou
-                menos.
+                Anote sempre o peso. As repetições, só quando fizer mais ou menos que a ficha.
               </p>
             ) : null}
             {main.map((e) => (
@@ -348,7 +356,27 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
             : (sheetSub?.name ?? sheet?.e.name.split(" (")[0] ?? "")
         }
       >
-        {sheet?.kind === "load" ? (
+        {sheet?.kind === "find" ? (
+          <FindLoadSheet
+            p={sheetSub ? { ...sheet.e.p, r: repsFor(sheet.e.p.r, sheetSub) } : sheet.e.p}
+            bar={
+              (sheetSub ?? sheet.e).ico === "barbell"
+                ? barFor(
+                    getWorkoutPrefs(),
+                    sheetSub?.key ?? sheet.e.id,
+                    sheetSub?.name ?? sheet.e.name,
+                  )
+                : null
+            }
+            dumbbell={(sheetSub ?? sheet.e).ico === "dumbbell"}
+            initial={plannedLoad(program, sheet.e, s, logs.sessions, i, tr)}
+            started={setKeys(sheet.e).some((k) => s.checked[k])}
+            onUse={(kg) => {
+              logs.updateSession(i, { weights: withLoad(s, sheet.e, kg) });
+              setSheet(null);
+            }}
+          />
+        ) : sheet?.kind === "load" ? (
           <LoadSheet
             id={sheetSub?.key ?? sheet.e.id}
             name={sheetSub?.name ?? sheet.e.name}
@@ -435,6 +463,39 @@ function plannedLoad(
   return loadHint(program, sessions, s, e, i, tr).suggested;
 }
 
+/** O que fazer no primeiro treino da vida no app. Some quando ele é concluído. */
+function FirstWorkoutGuide() {
+  const steps = [
+    ["Veja o movimento", "Toque em Ver vídeo ou Ver movimento antes de começar cada exercício."],
+    [
+      "Ache a sua carga",
+      "Comece leve e toque em Achar minha carga. O app calcula o próximo peso para testar.",
+    ],
+    [
+      "Anote o peso e marque a série",
+      "O descanso começa a contar sozinho. No próximo treino igual, o app já sugere a carga.",
+    ],
+  ];
+  return (
+    <section className="grid gap-3" aria-label="Seu primeiro treino">
+      <h3 className="text-lg">Seu primeiro treino</h3>
+      <ol className="grid gap-3">
+        {steps.map(([title, text], n) => (
+          <li key={title} className="grid grid-cols-[28px_1fr] gap-3">
+            <span className="display text-[28px] leading-none text-acc" aria-hidden="true">
+              {n + 1}
+            </span>
+            <span className="grid gap-0.5">
+              <b className="leading-tight">{title}</b>
+              <span className="text-sm text-mute">{text}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 function Block({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="grid gap-2">
@@ -485,11 +546,11 @@ function ExerciseCard({
   s: SessionLog;
   editable: boolean;
   tr: ReturnType<typeof trend>;
-  toggle: (key: string, label?: string, sec?: number) => void;
+  toggle: (key: string, label?: string, sec?: number, e?: PlannedExercise) => void;
   setWeight: (key: string, value: string) => void;
   checkPr: (e: PlannedExercise, value: string) => void;
   checkPrReps: (e: PlannedExercise) => void;
-  openSheet: (kind: "load" | "swap" | "art", e: PlannedExercise) => void;
+  openSheet: (kind: SheetKind, e: PlannedExercise) => void;
 }) {
   const sub = substituteOf(s, e.id);
   const p = sub ? { ...e.p, r: repsFor(e.p.r, sub), xl: undefined } : e.p;
@@ -508,7 +569,9 @@ function ExerciseCard({
   const ico = (sub ?? e).ico;
   // Com série marcada, trocar misturaria cargas de dois exercícios.
   const started = keys.some((k) => s.checked[k]);
-  const canLoad = !e.cardio && ico !== "body" && (e.main || ico === "barbell");
+  const media = mediaFor(name);
+  const canFind = editable && !allDone && needsLoad(t.program, t.logs.sessions, s, e, i);
+  const canLoad = editable && !e.cardio && ico !== "body" && (e.main || ico === "barbell");
 
   return (
     <article
@@ -518,7 +581,7 @@ function ExerciseCard({
       )}
     >
       <div className="grid grid-cols-[64px_1fr] items-center gap-3">
-        {mediaFor(name) ? (
+        {media ? (
           <button
             onClick={() => openSheet("art", e)}
             aria-label={`Ver o movimento: ${shortName}`}
@@ -543,6 +606,7 @@ function ExerciseCard({
         <b className="font-bold text-ink">
           {p.s} × {p.r}, RPE {nf(p.rpe, 1)}
         </b>
+        {e.cardio ? null : <span className="w-full text-sm!">{effortText(p)}</span>}
         {p.xl ? <Chip>+{p.xl} extra esquerda</Chip> : null}
         {!e.cardio ? (
           <Chip>
@@ -550,20 +614,38 @@ function ExerciseCard({
               ? `Anterior ${nf(last, 1)} kg${lastDid != null ? ` × ${Math.round(lastDid)}` : ""}${sug != null && sug !== last ? ` · sugerida ${nf(sug, 1)}` : ""}`
               : from
                 ? `Do bloco anterior: comece com ${nf(from, 1)} kg`
-                : "Primeira vez: escolha pelo RPE"}
+                : ico === "body"
+                  ? "Sem peso: só o do corpo"
+                  : editable
+                    ? "Primeira vez: comece leve"
+                    : "Primeira vez"}
           </Chip>
         ) : null}
       </div>
       {e.cue && !sub ? <p className="text-sm text-mute">{e.cue}</p> : null}
-      {editable && (canLoad || !started) ? (
+      {media || canFind || canLoad || (editable && !started) ? (
         <div className="flex flex-wrap gap-2">
+          {media ? (
+            <Button
+              size="sm"
+              onClick={() => openSheet("art", e)}
+              aria-label={`${media.video ? "Ver vídeo" : "Ver movimento"}: ${shortName}`}
+            >
+              <Icon name="play" size={18} /> {media.video ? "Ver vídeo" : "Ver movimento"}
+            </Button>
+          ) : null}
+          {canFind ? (
+            <Button size="sm" onClick={() => openSheet("find", e)}>
+              <Icon name="scale" size={18} /> Achar minha carga
+            </Button>
+          ) : null}
           {canLoad ? (
             <Button size="sm" onClick={() => openSheet("load", e)}>
               <Icon name="barbell" size={18} />
               {ico === "barbell" ? "Anilhas e aquecimento" : "Aquecimento"}
             </Button>
           ) : null}
-          {!started ? (
+          {editable && !started ? (
             <Button size="sm" onClick={() => openSheet("swap", e)}>
               <Icon name="repeat" size={18} /> Trocar
             </Button>
@@ -595,7 +677,7 @@ function ExerciseCard({
               >
                 <CheckRow
                   checked={!!s.checked[k]}
-                  onToggle={() => toggle(k, shortName, sec)}
+                  onToggle={() => toggle(k, shortName, sec, e)}
                   label={label}
                   disabled={!editable}
                 />
