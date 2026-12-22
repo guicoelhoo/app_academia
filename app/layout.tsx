@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow, Barlow_Condensed } from "next/font/google";
+import { INSTALL_SCRIPT } from "@/lib/installScript";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -40,7 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};${INSTALL_SCRIPT}` }} />
       </head>
       <body className="flex min-h-full flex-col font-sans">{children}</body>
     </html>

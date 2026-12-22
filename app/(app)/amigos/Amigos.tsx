@@ -54,6 +54,18 @@ export function Amigos({ t }: { t: Training }) {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // /amigos?aba=amigos vem dos primeiros passos e ?publicar=1, do resumo do treino (quem abre a
+  // folha é o Feed). Num efeito, porque a aba pode já estar montada.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- lê a URL ao voltar para a aba
+    if (q.has("publicar")) setTab("feed");
+    if (q.get("aba") !== "amigos") return;
+
+    setTab("amigos");
+    window.history.replaceState(null, "", "/amigos");
+  }, []);
+
   const load = useCallback(async () => {
     try {
       const [p, f, a] = await Promise.all([

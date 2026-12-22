@@ -91,8 +91,11 @@ export function Feed({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- busca assíncrona, não derivação
     void load();
-    if (new URLSearchParams(window.location.search).has("publicar"))
+    // A aba pode já estar montada: o valor inicial de `publishing` não é lido de novo.
+    if (new URLSearchParams(window.location.search).has("publicar")) {
+      setPublishing(true);
       window.history.replaceState(null, "", "/amigos");
+    }
     // Voltar ao app mostra o que chegou enquanto ele estava fechado.
     const back = () => {
       if (document.visibilityState === "visible") void load();

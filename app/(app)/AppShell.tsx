@@ -126,7 +126,7 @@ function NoProgram({ first }: { first: string }) {
   return (
     <EmptyState
       title={`${first}, vamos montar seu treino`}
-      body="Escolha um modelo pronto, ajuste os exercícios e comece na segunda-feira."
+      body="Escolha um modelo pronto, ajuste os exercícios se quiser e comece hoje mesmo."
     >
       <Link
         href="/montar"
