@@ -46,7 +46,9 @@ export function FindLoadSheet({
       <p className="text-sm text-ink-2">
         {tested
           ? `Agora faça ${p.r} repetições com ${kgText(tested)}.`
-          : `${bar ? "Comece só com a barra" : "Escolha um peso que pareça leve"} e faça ${p.r} repetições.`}{" "}
+          : initial
+            ? `Faça ${p.r} repetições com esse peso.`
+            : `${bar ? "Comece só com a barra" : "Escolha um peso que pareça leve"}, ou com um que você já conhece, e faça ${p.r} repetições.`}{" "}
         A carga certa é a que deixa {spareRange(p)} sobrando.
       </p>
       <label className="grid gap-1.5 text-sm font-semibold text-ink-2">
@@ -98,7 +100,7 @@ export function FindLoadSheet({
                 {next.verdict === "right"
                   ? "É essa a sua carga. O teste já pode valer como uma série."
                   : next.verdict === "min"
-                    ? `${bar ? "A barra vazia ainda está pesada" : "O menor peso ainda está pesado"} para você hoje. Feche e toque em Trocar para fazer outro exercício do mesmo músculo.`
+                    ? `${bar ? "A barra vazia ainda está pesada. Use uma mais leve (10 ou 15 kg), se houver," : "O menor peso ainda está pesado. Escolha um menor, se houver,"} ou feche e toque em Trocar para fazer outro exercício do mesmo músculo.`
                     : `${next.verdict === "up" ? "Estava leve" : "Estava pesado"}. Descanse 1 minuto e tente com ${kgText(next.kg)}, ou o mais perto disso que houver.`}
               </p>
             </div>

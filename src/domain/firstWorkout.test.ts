@@ -39,10 +39,12 @@ describe("esforço em palavras", () => {
     [9.5, "Pare quando ainda sairia no máximo 1 repetição"],
     [10, "Vá até não sair mais nenhuma repetição"],
   ])("RPE %s", (rpe, text) => expect(effortText(p(rpe))).toBe(text));
-  it("por tempo não fala em repetições", () => {
-    for (const r of ["40 s", "20 min", "10 min leve"])
-      for (const rpe of [5, 6.5, 8, 8.5]) expect(effortText(p(rpe, r))).not.toMatch(/repeti/);
-  });
+  it.each([
+    [6, "Pare com folga, sem perder a postura"],
+    [7, "Puxado, mas sem perder a postura"],
+    [8, "Puxado, mas sem perder a postura"],
+    [8.5, "Quase no seu limite, sem perder a postura"],
+  ])("prancha, RPE %s", (rpe, text) => expect(effortText(p(rpe, "40 s"))).toBe(text));
 });
 
 describe("achar a primeira carga", () => {

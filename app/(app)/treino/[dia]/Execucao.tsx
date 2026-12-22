@@ -658,7 +658,7 @@ function ExerciseCard({
             checked={!!s.checked[keys[0]]}
             onToggle={() => toggle(keys[0])}
             label={`${p.r} em ritmo de conversa`}
-            sub={`${effortText(p)}, RPE ${nf(p.rpe, 1)}`}
+            sub={`RPE ${nf(p.rpe, 1)}`}
             disabled={!editable}
           />
         ) : (

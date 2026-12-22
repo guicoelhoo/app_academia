@@ -28,11 +28,13 @@ export function spareRange(p: WeekPrescription): string {
   return lo === hi ? String(lo) : `${lo} ou ${hi}`;
 }
 
-/** O RPE da série em palavras: quantas repetições ainda sairiam ou, por tempo, o ritmo. */
+/**
+ * O RPE da série em palavras: quantas repetições ainda sairiam. Por tempo (prancha), fala em
+ * postura. Não serve para cardio, que já diz "em ritmo de conversa".
+ */
 export function effortText(p: WeekPrescription): string {
   if (isTimed(p)) {
-    if (p.rpe <= 5) return "Ritmo bem leve";
-    if (p.rpe <= 6.5) return "Ritmo leve, sem perder o fôlego";
+    if (p.rpe <= 6.5) return "Pare com folga, sem perder a postura";
     if (p.rpe <= 8) return "Puxado, mas sem perder a postura";
     return "Quase no seu limite, sem perder a postura";
   }
