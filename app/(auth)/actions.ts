@@ -4,6 +4,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { loginAllowed, loginKeys, loginResult } from "@/lib/loginGuard";
+import { claimInvite } from "@/lib/claimInvite";
 import { inviteCode } from "@/lib/invite";
 import { safeNext } from "@/lib/safeNext";
 import { supabaseAdmin } from "@/lib/supabase/admin";
@@ -77,18 +78,6 @@ export async function requestPasswordReset(_: FormState, form: FormData): Promis
     redirectTo: `${await origin()}/auth/callback?next=/redefinir-senha`,
   });
   return done;
-}
-
-/**
- * Amizade de quem criou a conta por um convite. O código veio nos dados do cadastro porque o e-mail
- * pode abrir em outro navegador. Se não valer mais ou falhar, a pessoa entra do mesmo jeito.
- */
-async function claimInvite(
-  supabase: Awaited<ReturnType<typeof supabaseServer>>,
-  user: { user_metadata?: Record<string, unknown> } | null,
-) {
-  const code = inviteCode(user?.user_metadata?.convite);
-  if (code) await supabase.rpc("accept_invite", { p_code: code });
 }
 
 /** Gasta o link do e-mail (só aqui, com o toque da pessoa) e abre a sessão. */

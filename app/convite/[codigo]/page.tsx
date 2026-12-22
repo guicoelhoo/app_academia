@@ -90,8 +90,8 @@ async function Invite({ params }: { params: PageProps<"/convite/[codigo]">["para
           </>
         )}
         <p className="text-sm text-mute">
-          Amigos veem as fotos e os treinos que o outro publica. Cargas, peso e comida continuam só
-          seus.
+          Amigos veem o nome, a foto de perfil e o que o outro publica. Cargas, peso e comida
+          continuam só seus.
         </p>
         <p className="text-sm break-words text-mute">Convite de @{info.username}</p>
       </div>
