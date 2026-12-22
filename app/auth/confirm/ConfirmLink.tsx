@@ -7,7 +7,10 @@ import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
 import { confirmLink } from "../../(auth)/actions";
 import { AuthCard, FormMessage, SubmitButton } from "@/components/auth/AuthCard";
+import { ResendConfirmation } from "@/components/auth/ResendConfirmation";
 
+const mainCls =
+  "press grid h-14 place-items-center rounded-xl bg-acc text-lg font-bold text-on-acc";
 const linkCls = "justify-self-center py-2 text-sm font-semibold text-acc-2";
 
 export function ConfirmLink() {
@@ -28,21 +31,26 @@ export function ConfirmLink() {
                 : "O link expirou, já foi usado ou foi trocado por um mais novo. Vale só o do e-mail mais recente."
             }
           />
-          {recovery ? null : (
-            <p className="text-sm text-mute">
-              Se você estava confirmando o cadastro, tente entrar: o e-mail já pode estar
-              confirmado.
-            </p>
+          {recovery ? (
+            <>
+              <Link href="/esqueci-senha" className={mainCls}>
+                Pedir link de senha nova
+              </Link>
+              <Link href="/login" className={linkCls}>
+                Entrar
+              </Link>
+            </>
+          ) : (
+            <>
+              <p className="text-sm text-mute">
+                Tente entrar primeiro: seu e-mail já pode estar confirmado.
+              </p>
+              <Link href="/login" className={mainCls}>
+                Entrar
+              </Link>
+              <ResendConfirmation />
+            </>
           )}
-          <Link
-            href="/esqueci-senha"
-            className="press grid h-14 place-items-center rounded-xl bg-acc text-lg font-bold text-on-acc"
-          >
-            Pedir link de senha nova
-          </Link>
-          <Link href="/login" className={linkCls}>
-            Entrar
-          </Link>
         </div>
       </AuthCard>
     );

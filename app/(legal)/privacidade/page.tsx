@@ -15,6 +15,10 @@ export default function Privacidade() {
         <li>
           Conta: nome, usuário, e-mail e senha (a senha é guardada cifrada; ninguém consegue lê-la).
         </li>
+        <li>
+          Se você entrar com o Google: ele nos passa seu nome, seu e-mail e o endereço da sua foto
+          (a foto não é usada). O Brasa não vê sua senha nem mais nada da sua conta Google.
+        </li>
         <li>Foto de perfil, se você enviar, e o que você publicar para os amigos.</li>
         <li>Treinos, cargas, refeições, água, passos, recordes, vitórias e check-ins.</li>
         <li>

@@ -4,6 +4,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { loginAllowed, loginKeys, loginResult } from "@/lib/loginGuard";
+import { buildReport, sendReport } from "@/lib/errorReport";
 import { claimInvite } from "@/lib/claimInvite";
 import { inviteCode } from "@/lib/invite";
 import { safeNext } from "@/lib/safeNext";
@@ -11,7 +12,15 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export type FormState =
-  { error?: string; ok?: string; login?: string; fields?: Record<string, string> } | undefined;
+  | {
+      error?: string;
+      ok?: string;
+      login?: string;
+      fields?: Record<string, string>;
+      /** Senha certa, mas o e-mail do cadastro ainda não foi confirmado. */
+      unconfirmed?: boolean;
+    }
+  | undefined;
 
 const GENERIC = "Usuário ou senha incorretos.";
 
@@ -46,8 +55,12 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   const supabase = await supabaseServer();
   const { error } = email
     ? await supabase.auth.signInWithPassword({ email, password })
-    : { error: true };
-  await loginResult(keys, !error);
+    : { error: { code: "sem_conta" } };
+  // O Supabase só diz isso com a senha certa: não revela nada a quem não é o dono, e não conta
+  // como tentativa errada.
+  const unconfirmed = error?.code === "email_not_confirmed";
+  await loginResult(keys, !error || unconfirmed);
+  if (unconfirmed) return { unconfirmed, login };
   if (error) return { error: GENERIC, login };
   redirect(safeNext(form.get("de")));
 }
@@ -78,6 +91,33 @@ export async function requestPasswordReset(_: FormState, form: FormData): Promis
     redirectTo: `${await origin()}/auth/callback?next=/redefinir-senha`,
   });
   return done;
+}
+
+/** Manda de novo o e-mail de confirmação do cadastro. A resposta é a mesma, exista a conta ou não. */
+export async function resendConfirmation(_: FormState, form: FormData): Promise<FormState> {
+  const login = String(form.get("login") ?? "");
+  const email = await resolveEmail(login);
+  if (email) {
+    const supabase = await supabaseServer();
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email,
+      options: { emailRedirectTo: `${await origin()}/auth/callback?next=/` },
+    });
+    if (error && error.status !== 429) await reportEmail("reenvio", error.code);
+  }
+  return {
+    login,
+    ok: "Se esse cadastro ainda espera confirmação, mandamos outro e-mail. Vale só o mais recente; confira também o spam. Não chegou em alguns minutos? O envio tem limite por hora: espere 1 hora e peça de novo.",
+  };
+}
+
+/** Falha no envio vira aviso de erro (sem dizer de quem): sem isso, o cadastro pararia calado. */
+async function reportEmail(where: string, code: string | undefined) {
+  const report = buildReport("servidor", new Error(`${where}: ${code ?? "sem código"}`), {
+    path: "/cadastro",
+  });
+  if (report) await sendReport(report);
 }
 
 /** Gasta o link do e-mail (só aqui, com o toque da pessoa) e abre a sessão. */
@@ -141,7 +181,10 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
     .select("id")
     .eq("username", fields.username)
     .maybeSingle();
-  if (taken) return back("Esse usuário já existe. Escolha outro.");
+  if (taken)
+    return back(
+      "Esse usuário já existe. Escolha outro. Se a conta é sua, toque em Entrar: dá para pedir outro e-mail de confirmação por lá.",
+    );
 
   const convite = inviteCode(form.get("convite"));
   const supabase = await supabaseServer();
@@ -159,9 +202,16 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
     },
   });
   if (error) {
+    if (error.code === "over_email_send_rate_limit")
+      return back("O limite de e-mails por hora acabou. Espere 1 hora e tente de novo.");
     if (error.status === 429)
       return back("Muitos cadastros agora. Espere alguns minutos e tente de novo.");
     if (/password/i.test(error.message)) return back("Escolha uma senha mais forte.");
+    await reportEmail("cadastro", error.code);
+    if (error.code === "email_address_not_authorized")
+      return back(
+        "Não conseguimos mandar o e-mail de confirmação para esse endereço. Avise quem te chamou para o Brasa.",
+      );
     return back("Não deu para criar a conta agora. Tente de novo em instantes.");
   }
   // Sem confirmação de e-mail (banco local, por exemplo) a sessão já vem pronta.
@@ -171,6 +221,7 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   }
   // Mesma resposta se o e-mail já tinha conta: não revela quem está cadastrado.
   return {
+    fields,
     ok: `Pronto! Mandamos um link de confirmação para ${fields.email}. Abra o e-mail neste aparelho para entrar. Confira também o spam.`,
   };
 }
