@@ -4,17 +4,19 @@ import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
 import { Field, FormMessage, SubmitButton } from "@/components/auth/AuthCard";
 import { GoogleButton } from "@/components/auth/GoogleButton";
+import { inviteFromPath, invitePath } from "@/lib/invite";
 import { signIn } from "../actions";
 
 export function LoginForm() {
   const params = useSearchParams();
   const [state, action, pending] = useActionState(signIn, undefined);
   const linkError = params.get("erro") === "link";
+  const convite = inviteFromPath(params.get("de"));
   const deleted = params.get("conta") === "excluida";
 
   return (
     <form action={action} className="grid gap-4">
-      <GoogleButton />
+      <GoogleButton next={convite ? invitePath(convite) : "/"} />
       <input type="hidden" name="de" value={params.get("de") ?? "/"} />
       <Field
         label="E-mail ou usuário"
@@ -48,7 +50,10 @@ export function LoginForm() {
       </Link>
       <p className="justify-self-center text-sm text-mute">
         Não tem conta?{" "}
-        <Link href="/cadastro" className="font-semibold text-acc-2">
+        <Link
+          href={convite ? `/cadastro?convite=${convite}` : "/cadastro"}
+          className="font-semibold text-acc-2"
+        >
           Criar conta
         </Link>
       </p>

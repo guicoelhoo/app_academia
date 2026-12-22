@@ -12,6 +12,7 @@ import { addDays, programDow } from "@/domain/dates";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Training } from "@/store/useTraining";
 import { Feed, type Avatars } from "./Feed";
+import { InviteSheet } from "./InviteSheet";
 
 /** name vem vazio em pedido enviado e ainda não aceito (o banco não revela o nome antes). */
 type Friend = { user_id: string; name: string | null; username: string; kind: string };
@@ -53,6 +54,7 @@ export function Amigos({ t }: { t: Training }) {
   const [scope, setScope] = useState<Scope>("semana");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const [inviting, setInviting] = useState(false);
 
   // /amigos?aba=amigos vem dos primeiros passos e ?publicar=1, do resumo do treino (quem abre a
   // folha é o Feed). Num efeito, porque a aba pode já estar montada.
@@ -238,6 +240,17 @@ export function Amigos({ t }: { t: Training }) {
 
       {tab === "amigos" ? (
         <>
+          <section className="grid gap-3">
+            <SectionTitle title="Convidar" />
+            <p className="text-mute">
+              Mande um link. Quem aceitar já vira seu amigo, mesmo que ainda não tenha conta.
+            </p>
+            <Button className="justify-self-start" onClick={() => setInviting(true)}>
+              <Icon name="share" size={18} />
+              Convidar por link
+            </Button>
+            <InviteSheet open={inviting} onClose={() => setInviting(false)} />
+          </section>
           <AddFriend
             busy={busy}
             onSend={async (raw) => {
@@ -374,7 +387,8 @@ function Ranking({
       )}
       {rows && !hasFriends ? (
         <p className="text-sm text-mute">
-          Adicione amigos pelo @ para comparar. Só aparece quem também participa do ranking.
+          Convide amigos por link ou pelo @ para comparar. Só aparece quem também participa do
+          ranking.
         </p>
       ) : null}
     </section>
@@ -391,7 +405,7 @@ function AddFriend({ busy, onSend }: { busy: boolean; onSend: (u: string) => Pro
         if (await onSend(u)) setU("");
       }}
     >
-      <SectionTitle title="Adicionar amigo" />
+      <SectionTitle title="Adicionar pelo @" />
       <div className="grid grid-cols-[1fr_auto] gap-2">
         <label className="flex h-12 items-center gap-1 rounded-xl border border-transparent bg-card-2 px-3.5 focus-within:border-acc">
           <span className="text-mute">@</span>

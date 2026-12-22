@@ -1,19 +1,23 @@
 "use client";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
 import { Field, FormMessage, SubmitButton } from "@/components/auth/AuthCard";
 import { GoogleButton } from "@/components/auth/GoogleButton";
+import { inviteCode, invitePath } from "@/lib/invite";
 import { signUp } from "../actions";
 
 export function SignUpForm() {
   const [state, action, pending] = useActionState(signUp, undefined);
   const f = state?.fields;
+  const convite = inviteCode(useSearchParams().get("convite"));
+  const login = convite ? `/login?de=${encodeURIComponent(invitePath(convite))}` : "/login";
 
   if (state?.ok)
     return (
       <div className="grid gap-4">
         <FormMessage ok={state.ok} />
-        <Link href="/login" className="justify-self-center py-2 text-sm font-semibold text-acc-2">
+        <Link href={login} className="justify-self-center py-2 text-sm font-semibold text-acc-2">
           Voltar para entrar
         </Link>
       </div>
@@ -21,7 +25,13 @@ export function SignUpForm() {
 
   return (
     <form action={action} className="grid gap-4">
-      <GoogleButton />
+      <GoogleButton next={convite ? invitePath(convite) : "/"} />
+      {convite ? (
+        <>
+          <input type="hidden" name="convite" value={convite} />
+          <FormMessage ok="Ao confirmar o e-mail, você e quem te chamou já ficam amigos." />
+        </>
+      ) : null}
       <Field
         label="Nome"
         name="name"
@@ -86,7 +96,7 @@ export function SignUpForm() {
       <SubmitButton pending={pending}>Criar conta</SubmitButton>
       <p className="justify-self-center py-2 text-sm text-mute">
         Já tem conta?{" "}
-        <Link href="/login" className="font-semibold text-acc-2">
+        <Link href={login} className="font-semibold text-acc-2">
           Entrar
         </Link>
       </p>

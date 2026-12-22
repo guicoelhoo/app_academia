@@ -493,6 +493,95 @@ describe("amigos e ranking", () => {
   });
 });
 
+describe("convite por link", () => {
+  const anon = () => createClient(url, publishable, { auth: { persistSession: false } });
+  const code = async (u: User, p_new = false) =>
+    (await u.db.rpc("my_invite", { p_new })).data?.[0].code as string;
+  const accept = async (u: User, p_code: string) =>
+    (await u.db.rpc("accept_invite", { p_code })).data;
+  const kinds = async (u: User) =>
+    ((await u.db.rpc("my_friends")).data ?? []).map((f: { kind: string }) => f.kind);
+  const info = async (p_code: string, p_viewer?: string) =>
+    (await admin.rpc("invite_info", { p_code, p_viewer })).data?.[0];
+  const uses = async (u: User) =>
+    (await admin.from("friend_invites").select("uses").eq("user_id", u.id).single()).data?.uses;
+  // Limpa sem passar por remove_friend, que derruba o convite.
+  const unfriend = () => admin.from("friendships").delete().in("requester", [A.id, B.id]);
+  beforeAll(async () => void (await unfriend()));
+  afterAll(async () => void (await unfriend()));
+
+  it("ninguém lê a tabela; sem login não gera, não aceita e não descobre o nome", async () => {
+    const c = await code(A);
+    expect(c).toMatch(/^[0-9a-f]{32}$/);
+    for (const db of [anon(), A.db, B.db]) {
+      expect((await db.from("friend_invites").select("*")).data ?? []).toEqual([]);
+      expect((await db.rpc("invite_info", { p_code: c })).error).not.toBeNull();
+    }
+    expect((await anon().rpc("my_invite")).error).not.toBeNull();
+    expect((await anon().rpc("accept_invite", { p_code: c })).error).not.toBeNull();
+  });
+
+  it("o mesmo link até trocar; trocado, o antigo não vale", async () => {
+    const old = await code(A);
+    expect(await code(A)).toBe(old);
+    const fresh = await code(A, true);
+    expect(fresh).not.toBe(old);
+    expect(await accept(B, old)).toBe("invalid");
+    expect(await info(old)).toBeUndefined();
+    expect(await kinds(B)).toEqual([]);
+  });
+
+  it("aceitar vira amizade dos dois lados e conta um uso só", async () => {
+    await admin.from("profiles").update({ name: "Ana Souza" }).eq("id", A.id);
+    const c = await code(A);
+    // Só o primeiro nome vai para quem tem o link.
+    expect(await info(c, B.id)).toEqual({ name: "Ana", username: `rls_a_${tag}`, state: "ok" });
+    await admin.from("profiles").update({ name: "A" }).eq("id", A.id);
+    expect(await accept(A, c)).toBe("self");
+    expect(await accept(B, c)).toBe("accepted");
+    expect(await accept(B, c)).toBe("already");
+    expect([await kinds(A), await kinds(B)]).toEqual([["friend"], ["friend"]]);
+    expect(await uses(A)).toBe(1);
+    expect((await info(c, B.id))?.state).toBe("friend");
+    expect((await info(c, A.id))?.state).toBe("self");
+  });
+
+  it("quem foi removido não volta pelo link antigo", async () => {
+    const c = await code(A);
+    await A.db.rpc("remove_friend", { p_other: B.id });
+    expect(await accept(B, c)).toBe("invalid");
+    expect(await kinds(A)).toEqual([]);
+  });
+
+  it("pedido parado, nas duas direções, vira amizade; cancelar pedido não derruba o link", async () => {
+    const c = await code(A);
+    for (const [from, to] of [
+      [A, "b"],
+      [B, "a"],
+    ] as const) {
+      const p_username = `rls_${to}_${tag}`;
+      await from.db.rpc("send_friend_request", { p_username });
+      await A.db.rpc("remove_friend", { p_other: B.id });
+      expect(await code(A)).toBe(c);
+      await from.db.rpc("send_friend_request", { p_username });
+      expect(await accept(B, c)).toBe("accepted");
+      expect(await kinds(A)).toEqual(["friend"]);
+      await unfriend();
+    }
+  });
+
+  it("vencido ou esgotado não vale, e o próximo pedido já traz outro", async () => {
+    for (const patch of [{ expires_at: "2025-01-01" }, { uses: 20 }]) {
+      const c = await code(A);
+      await admin.from("friend_invites").update(patch).eq("user_id", A.id);
+      expect(await accept(B, c)).toBe("invalid");
+      expect(await info(c)).toBeUndefined();
+      expect(await code(A)).not.toBe(c);
+    }
+    expect(await kinds(B)).toEqual([]);
+  });
+});
+
 describe("publicações entre amigos", () => {
   // C é amigo de A; B não é amigo de ninguém.
   const C = {} as User;

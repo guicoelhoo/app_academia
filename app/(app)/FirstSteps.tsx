@@ -78,8 +78,8 @@ export function FirstSteps({ t, trainHint }: { t: Training; trainHint: string })
           : "Um aviso no horário que você escolher",
     },
     amigo: {
-      title: "Adicionar um amigo",
-      sub: `Peça o @ dele ou passe o seu: @${profile.username}`,
+      title: "Chamar um amigo",
+      sub: `Mande um convite por link ou passe o seu @${profile.username}`,
     },
   };
 

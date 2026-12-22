@@ -7,7 +7,8 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 
 export const googleEnabled = process.env.NEXT_PUBLIC_GOOGLE_LOGIN === "1";
 
-export function GoogleButton() {
+/** `next`: para onde ir depois de entrar (ex.: o convite que trouxe a pessoa). */
+export function GoogleButton({ next = "/" }: { next?: string }) {
   const [busy, setBusy] = useState(false);
   if (!googleEnabled) return null;
   return (
@@ -19,7 +20,9 @@ export function GoogleButton() {
           setBusy(true);
           const { error } = await supabaseBrowser().auth.signInWithOAuth({
             provider: "google",
-            options: { redirectTo: `${window.location.origin}/auth/callback?next=/` },
+            options: {
+              redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+            },
           });
           if (error) setBusy(false);
         }}

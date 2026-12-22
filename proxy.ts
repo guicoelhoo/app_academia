@@ -11,6 +11,7 @@ const PUBLIC_PATHS = [
   "/termos",
   "/privacidade",
   "/auth/",
+  "/convite/",
   // vitrine de componentes: só existe fora de produção (a página dá 404 lá)
   ...(process.env.NODE_ENV === "production" ? [] : ["/dev/"]),
 ];

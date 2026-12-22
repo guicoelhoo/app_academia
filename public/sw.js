@@ -44,7 +44,7 @@ self.addEventListener("notificationclick", (event) => {
   );
 });
 
-const SKIP = ["/auth/", "/api/", "/dev/", "/sw.js"];
+const SKIP = ["/auth/", "/convite/", "/api/", "/dev/", "/sw.js"];
 const NAV_TIMEOUT_MS = 4000;
 
 self.addEventListener("install", (event) => {
