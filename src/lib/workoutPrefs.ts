@@ -27,3 +27,7 @@ export function setWorkoutPrefs(patch: Partial<WorkoutPrefs>): WorkoutPrefs {
   } catch {}
   return next;
 }
+
+/** Barra usada no exercício: a escolhida ou a mais comum para ele. */
+export const barFor = (prefs: WorkoutPrefs, id: string, name: string) =>
+  prefs.bars[id] ?? (/barra w/i.test(name) ? 10 : 20);

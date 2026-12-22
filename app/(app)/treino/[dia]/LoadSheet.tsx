@@ -5,7 +5,7 @@ import { useState } from "react";
 import { cx } from "@/components/ui/primitives";
 import { nf, parseNumber } from "@/domain/format";
 import { BARS, PLATES, platesFor, warmupSets } from "@/domain/loads";
-import { getWorkoutPrefs, setWorkoutPrefs } from "@/lib/workoutPrefs";
+import { barFor, getWorkoutPrefs, setWorkoutPrefs } from "@/lib/workoutPrefs";
 
 const kgText = (v: number) => nf(v, Number.isInteger(v) ? 0 : Number.isInteger(v * 10) ? 1 : 2);
 /** Altura de cada anilha no desenho, em px. */
@@ -27,7 +27,7 @@ export function LoadSheet({
 }) {
   const [prefs, setPrefs] = useState(getWorkoutPrefs);
   const [raw, setRaw] = useState(initial ? String(initial).replace(".", ",") : "");
-  const bar = prefs.bars[id] ?? (/barra w/i.test(name) ? 10 : 20);
+  const bar = barFor(prefs, id, name);
   const work = parseNumber(raw) ?? 0;
   const sets = warmupSets(work, barbell ? bar : null, dumbbell ? 1 : 2.5);
   const mount = platesFor(work, bar, prefs.plates);
