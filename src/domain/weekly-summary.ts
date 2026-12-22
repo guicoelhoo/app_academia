@@ -2,6 +2,7 @@
 import { codeAt, dateOfIndex } from "./program/calendar";
 import type { Program } from "./program/schema";
 import { proteinHit } from "./nutrition";
+import { beforeJoining } from "./schedule";
 import type { DailyFlags, MealsDay, PrRecord, Sessions } from "./types";
 import { dayIndex } from "./program/calendar";
 
@@ -44,15 +45,18 @@ export function weeklySummary(opts: {
     .map(([k, s]) => ({ i: Number(k), s }))
     .filter((x) => codeAt(program, x.i) && x.s?.doneOn && dates.includes(x.s.doneOn));
   const done = trained.filter((x) => codeAt(program, x.i) !== "EX");
-  const missed = mains
+  // Quem entrou no meio da semana não deve os treinos de antes da entrada.
+  const before = beforeJoining(program, sessions, startDate);
+  const undone = mains
     .filter((i) => i < todayIdx && !sessions[i]?.doneOn)
     .map((i) => ({ i, name: program.templates[codeAt(program, i)!].name }));
+  const missed = undone.slice(0, Math.max(0, undone.length - before));
   const feels = { easy: 0, right: 0, brutal: 0 };
   for (const { s } of trained) if (s?.feel) feels[s.feel]++;
   const sv = dates.map((d) => flags.soreness[d]).filter((v): v is number => v != null);
   return {
     week: w,
-    mainsTotal: Math.max(mains.length, done.length),
+    mainsTotal: Math.max(mains.length - (w === 0 ? before : 0), done.length),
     mainsDone: done.length,
     missed,
     todayPending,

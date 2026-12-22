@@ -1,5 +1,6 @@
 "use client";
-// Montar o treino: modelo → dias → fichas (exercícios, séries × reps da semana 1) → início.
+// Montar o treino. No primeiro acesso ele já vem pronto numa tela só: a pessoa usa assim ou abre o
+// que quiser ajustar. No próximo bloco é passo a passo: modelo → dias → fichas → início.
 // A progressão das 4 semanas é gerada sozinha; o servidor monta e valida de novo ao salvar.
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -10,7 +11,8 @@ import { cx } from "@/components/ui/primitives";
 import { generateBase, resolve, type Plan, type PlanExercise } from "@/domain/builder/generate";
 import { LIBRARY, searchLibrary, type Equip } from "@/domain/builder/library";
 import { TEMPLATE, TEMPLATES, planFromTemplate, suggestTemplate } from "@/domain/builder/templates";
-import { addDays, parseISO } from "@/domain/dates";
+import { addDays, diffDays, parseISO } from "@/domain/dates";
+import { planDraftSchema, type PlanDraft } from "@/domain/firstAccess";
 import { DOW_P, fmt } from "@/domain/format";
 import { onboardingFor, startOptions } from "@/domain/nextBlock";
 import { estimateMinutes } from "@/domain/program/build";
@@ -18,10 +20,11 @@ import { MUSCLE_GROUPS, type Exercise } from "@/domain/program/schema";
 import { onboardingSchema, type Onboarding } from "@/domain/targets";
 import { useAccount } from "@/lib/session/useAccount";
 import { todayISO } from "@/lib/today";
+import { DRAFT, dropDevice, readDevice, writeDevice } from "@/offline/device";
 import { startNextBlock } from "../../(app)/proximo-bloco/actions";
 import { saveMyProgram } from "./actions";
 
-type Step = "modelo" | "dias" | "fichas" | "inicio";
+type Step = "pronto" | "modelo" | "dias" | "fichas" | "inicio";
 const STEPS: Step[] = ["modelo", "dias", "fichas", "inicio"];
 
 export function BuilderPage() {
@@ -45,33 +48,72 @@ export function BuilderPage() {
     else if (!onboarding) router.replace("/bem-vindo");
   }, [account, nextBlock, onboarding, router]);
 
+  // Ajustes do primeiro treino que ficaram pela metade neste aparelho.
+  const [draft, setDraft] = useState<PlanDraft | null | undefined>(undefined);
+  const uid = account.status === "ready" ? account.profile.id : null;
+  useEffect(() => {
+    if (!uid) return;
+    let alive = true;
+    void readDevice(uid, DRAFT.plan).then((v) => {
+      const p = planDraftSchema.safeParse(v);
+      if (alive) setDraft(p.success ? p.data : null);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [uid]);
+
   if (account.status === "error") return <p className="p-6 text-mute">{account.message}</p>;
-  if (account.status !== "ready" || (account.program && !nextBlock) || !onboarding)
+  if (
+    account.status !== "ready" ||
+    (account.program && !nextBlock) ||
+    !onboarding ||
+    draft === undefined
+  )
     return <div className="min-h-dvh bg-bg" aria-busy="true" aria-label="Carregando" />;
-  return <Builder onboarding={onboarding} replaces={current?.id ?? null} />;
+  return (
+    <Builder
+      uid={account.profile.id}
+      onboarding={onboarding}
+      replaces={current?.id ?? null}
+      draft={current ? null : draft}
+    />
+  );
 }
 
 function Builder({
+  uid,
   onboarding,
   replaces,
+  draft,
 }: {
+  uid: string;
   onboarding: Onboarding;
   /** Programa que termina quando este começa; null no primeiro treino da pessoa. */
   replaces: string | null;
+  draft: PlanDraft | null;
 }) {
   const { body, targets } = onboarding;
-  const [step, setStep] = useState<Step>("modelo");
-  const [templateId, setTemplateId] = useState(() => suggestTemplate(body));
-  const [days, setDays] = useState(body.days);
-  const [plan, setPlan] = useState<Plan>(() =>
-    planFromTemplate(templateId, body.days, body.sessionMin, targets),
+  const first = !replaces;
+  const [step, setStep] = useState<Step>(first ? "pronto" : "modelo");
+  const [templateId, setTemplateId] = useState(() => draft?.templateId ?? suggestTemplate(body));
+  const [days, setDays] = useState(draft?.days ?? body.days);
+  // Dias que a pessoa pediu; um modelo que não aceita esse número usa o mais próximo.
+  const [wantDays, setWantDays] = useState(days);
+  const [plan, setPlan] = useState<Plan>(
+    () => draft?.plan ?? planFromTemplate(templateId, body.days, body.sessionMin, targets),
   );
+  // O primeiro treino começa hoje: o bloco abre na segunda desta semana e a fila anda daqui.
   const [start, setStart] = useState(() =>
-    replaces ? startOptions(todayISO())[0] : mondays(todayISO())[1],
+    replaces ? startOptions(todayISO())[0] : mondays(todayISO())[0],
   );
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const si = STEPS.indexOf(step);
+
+  useEffect(() => {
+    if (first && !busy) void writeDevice(uid, DRAFT.plan, { templateId, days, plan });
+  }, [first, busy, uid, templateId, days, plan]);
 
   const daysOptions = Object.keys(TEMPLATE[templateId].patterns).map(Number);
   const applyTemplate = (id: string, d: number) => {
@@ -81,6 +123,8 @@ function Builder({
     setDays(near);
     setPlan(planFromTemplate(id, near, body.sessionMin, targets));
   };
+
+  const empty = plan.sessions.some((s) => !s.exercises.length);
 
   async function save() {
     setErr("");
@@ -100,6 +144,7 @@ function Builder({
       setBusy(false);
       return setErr(r.error);
     }
+    await dropDevice(uid, DRAFT.plan);
     // Recarrega inteiro: a conta e os registros passam a ler o programa novo.
     window.location.replace("/");
   }
@@ -107,17 +152,32 @@ function Builder({
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-[520px] grid-rows-[auto_1fr_auto] gap-5 px-5 pt-[calc(var(--safe-t)+16px)] pb-[calc(var(--safe-b)+20px)]">
       <div className="grid gap-3">
-        <div className="grid grid-cols-4 gap-1.5" aria-hidden="true">
-          {STEPS.map((s, n) => (
-            <i key={s} className={cx("h-1.5 rounded-full", n <= si ? "bg-acc" : "bg-card-3")} />
-          ))}
-        </div>
-        <small className="text-sm font-semibold text-mute">
-          Montar treino · {si + 1} de {STEPS.length}
-        </small>
+        {first ? null : (
+          <div className="grid grid-cols-4 gap-1.5" aria-hidden="true">
+            {STEPS.map((s, n) => (
+              <i key={s} className={cx("h-1.5 rounded-full", n <= si ? "bg-acc" : "bg-card-3")} />
+            ))}
+          </div>
+        )}
+        {first && step === "pronto" ? null : (
+          <small className="text-sm font-semibold text-mute">
+            {first ? "Ajustar treino" : `Montar treino · ${si + 1} de ${STEPS.length}`}
+          </small>
+        )}
       </div>
 
       <section className="grid content-start gap-5">
+        {step === "pronto" ? (
+          <Ready
+            plan={plan}
+            targets={targets}
+            templateName={TEMPLATE[templateId].name}
+            start={start}
+            setStart={setStart}
+            onEdit={setStep}
+          />
+        ) : null}
+
         {step === "modelo" ? (
           <Head title="Escolha um modelo" lead="Dá para trocar os exercícios depois.">
             <div className="grid gap-2.5" role="radiogroup">
@@ -131,7 +191,10 @@ function Builder({
                     key={t.id}
                     role="radio"
                     aria-checked={templateId === t.id}
-                    onClick={() => applyTemplate(t.id, body.days)}
+                    onClick={() => {
+                      // Tocar no modelo já escolhido não desfaz os ajustes das fichas.
+                      if (t.id !== templateId) applyTemplate(t.id, wantDays);
+                    }}
                     className={cx(
                       "press grid gap-1 rounded-xl border p-4 text-left",
                       templateId === t.id
@@ -163,7 +226,7 @@ function Builder({
             lead={
               replaces
                 ? `Hoje você treina ${body.days} dias.`
-                : `No primeiro acesso você disse ${body.days}.`
+                : `Opções do modelo ${TEMPLATE[templateId].name}. Mudar os dias refaz as fichas.`
             }
           >
             <div className="grid grid-cols-5 gap-2" role="radiogroup">
@@ -173,7 +236,9 @@ function Builder({
                   role="radio"
                   aria-checked={days === d}
                   onClick={() => {
+                    if (d === days) return;
                     setDays(d);
+                    setWantDays(d);
                     setPlan(planFromTemplate(templateId, d, body.sessionMin, targets));
                   }}
                   className={cx(
@@ -208,46 +273,23 @@ function Builder({
         {step === "inicio" ? (
           <Head
             title="Quando você começa?"
-            lead={
-              replaces
-                ? "Ao salvar, o bloco atual é encerrado e fica guardado no Progresso."
-                : "O bloco tem 4 semanas e começa sempre numa segunda-feira."
-            }
+            lead="Ao salvar, o bloco atual é encerrado e fica guardado no Progresso."
           >
             <div className="grid gap-2.5" role="radiogroup">
-              {(replaces ? startOptions(todayISO()) : mondays(todayISO())).map((m, n) => (
-                <button
+              {startOptions(todayISO()).map((m) => (
+                <StartOption
                   key={m}
-                  role="radio"
-                  aria-checked={start === m}
-                  onClick={() => setStart(m)}
-                  className={cx(
-                    "press grid gap-0.5 rounded-xl border p-4 text-left",
-                    start === m ? "border-acc bg-acc-soft" : "border-transparent bg-card-2",
-                  )}
-                >
-                  <b className="text-lg">
-                    {replaces
-                      ? "Segunda"
-                      : n === 0
-                        ? "Esta semana · segunda"
-                        : "Próxima semana · segunda"}
-                    , {fmt(m)}
-                  </b>
-                  <small className="text-sm text-mute">
-                    {m === todayISO()
+                  on={start === m}
+                  onPick={() => setStart(m)}
+                  title={`Segunda, ${fmt(m)}`}
+                  sub={
+                    m === todayISO()
                       ? "Começa hoje."
-                      : n === 0 && !replaces
-                        ? "Os treinos de dias que já passaram entram na fila, a partir de hoje."
-                        : "Até lá o app mostra a contagem e uma lista de preparação."}
-                  </small>
-                </button>
+                      : "Até lá o app mostra a contagem e uma lista de preparação."
+                  }
+                />
               ))}
             </div>
-            <p className={cx("text-xs text-mute", replaces && "hidden")}>
-              Metas do primeiro acesso: {targets.kcal.toLocaleString("pt-BR")} kcal, {targets.p} g
-              de proteína e {targets.water} copos de água por dia.
-            </p>
           </Head>
         ) : null}
       </section>
@@ -258,33 +300,163 @@ function Builder({
             {err}
           </p>
         ) : null}
-        <div className={cx("grid gap-2.5", si > 0 ? "grid-cols-2" : "grid-cols-1")}>
-          {si > 0 ? (
-            <button
-              onClick={() => (setErr(""), setStep(STEPS[si - 1]))}
-              disabled={busy}
-              className="press h-14 rounded-xl border border-transparent bg-card-2 text-lg font-bold"
-            >
-              Voltar
-            </button>
-          ) : null}
+        {first ? (
           <button
-            onClick={() => (step === "inicio" ? save() : setStep(STEPS[si + 1]))}
-            disabled={busy || plan.sessions.some((s) => !s.exercises.length)}
+            onClick={() => (step === "pronto" ? save() : setStep("pronto"))}
+            disabled={busy || empty}
             className="press h-14 rounded-xl bg-acc text-lg font-bold text-on-acc disabled:opacity-40"
           >
-            {step === "inicio"
-              ? busy
-                ? "Salvando…"
-                : replaces
-                  ? "Começar bloco"
-                  : "Salvar treino"
-              : "Continuar"}
+            {step !== "pronto" ? "Pronto" : busy ? "Salvando…" : "Usar este treino"}
           </button>
-        </div>
+        ) : (
+          <div className={cx("grid gap-2.5", si > 0 ? "grid-cols-2" : "grid-cols-1")}>
+            {si > 0 ? (
+              <button
+                onClick={() => (setErr(""), setStep(STEPS[si - 1]))}
+                disabled={busy}
+                className="press h-14 rounded-xl border border-transparent bg-card-2 text-lg font-bold"
+              >
+                Voltar
+              </button>
+            ) : null}
+            <button
+              onClick={() => (step === "inicio" ? save() : setStep(STEPS[si + 1]))}
+              disabled={busy || empty}
+              className="press h-14 rounded-xl bg-acc text-lg font-bold text-on-acc disabled:opacity-40"
+            >
+              {step === "inicio" ? (busy ? "Salvando…" : "Começar bloco") : "Continuar"}
+            </button>
+          </div>
+        )}
       </div>
     </main>
   );
+}
+
+/** O treino montado numa tela: a semana, quando começar e atalhos para ajustar. */
+function Ready({
+  plan,
+  targets,
+  templateName,
+  start,
+  setStart,
+  onEdit,
+}: {
+  plan: Plan;
+  targets: Onboarding["targets"];
+  templateName: string;
+  start: string;
+  setStart: (iso: string) => void;
+  onEdit: (s: Step) => void;
+}) {
+  const minutes = useMemo(() => sessionMinutes(plan, targets), [plan, targets]);
+  const today = todayISO();
+  const [thisWeek, nextWeek] = mondays(today);
+  const firstCode = plan.weekPattern.find((c) => c && c !== "EX");
+  const firstName = plan.sessions.find((s) => s.code === firstCode)?.name;
+  const n = plan.weekPattern.filter(Boolean).length;
+  return (
+    <>
+      <Head
+        title="Seu treino está pronto"
+        lead={`${templateName}, ${n} dias por semana, montado pelas suas respostas.`}
+      >
+        <ul className="grid">
+          {plan.weekPattern.map((c, slot) => {
+            const s = c && plan.sessions.find((x) => x.code === c);
+            if (!s) return null;
+            return (
+              <li
+                key={slot}
+                className="flex items-center justify-between gap-3 border-t border-line py-3"
+              >
+                <span className="grid">
+                  <b>{s.name}</b>
+                  <small className="text-xs text-mute">
+                    {s.exercises.length} exercícios, ~{minutes[s.code]} min
+                  </small>
+                </span>
+                <span className="text-mute capitalize">{DOW_P[slot]}</span>
+              </li>
+            );
+          })}
+        </ul>
+        <div className="grid grid-cols-3 gap-2">
+          {(
+            [
+              ["modelo", "Modelo"],
+              ["dias", "Dias"],
+              ["fichas", "Exercícios"],
+            ] as const
+          ).map(([to, text]) => (
+            <button
+              key={to}
+              onClick={() => onEdit(to)}
+              aria-label={`Ajustar ${text.toLowerCase()}`}
+              className="press min-h-11 rounded-xl bg-card-2 px-2 text-sm font-bold"
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      </Head>
+      <div className="grid gap-3">
+        <h2 className="text-lg">Quando você começa?</h2>
+        <div className="grid gap-2.5" role="radiogroup" aria-label="Quando você começa?">
+          <StartOption
+            on={start === thisWeek}
+            onPick={() => setStart(thisWeek)}
+            title="Hoje"
+            sub={`O primeiro é ${firstName}. Se hoje não der, ele espera o próximo dia de treino.`}
+          />
+          <StartOption
+            on={start === nextWeek}
+            onPick={() => setStart(nextWeek)}
+            title={`${diffDays(today, nextWeek) === 1 ? "Amanhã" : "Segunda"}, ${fmt(nextWeek)}`}
+            sub="Até lá o app mostra a contagem e uma lista de preparação."
+          />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function StartOption({
+  on,
+  onPick,
+  title,
+  sub,
+}: {
+  on: boolean;
+  onPick: () => void;
+  title: string;
+  sub: string;
+}) {
+  return (
+    <button
+      role="radio"
+      aria-checked={on}
+      onClick={onPick}
+      className={cx(
+        "press grid gap-0.5 rounded-xl border p-4 text-left",
+        on ? "border-acc bg-acc-soft" : "border-transparent bg-card-2",
+      )}
+    >
+      <b className="text-lg">{title}</b>
+      <small className="text-sm text-mute">{sub}</small>
+    </button>
+  );
+}
+
+/** Duração da semana mais longa de cada ficha. */
+function sessionMinutes(plan: Plan, targets: Onboarding["targets"]) {
+  const base = generateBase(plan, targets);
+  return Object.fromEntries(
+    plan.sessions.map((x) => [
+      x.code,
+      Math.max(...[0, 1, 2, 3].map((w) => estimateMinutes(base.templates[x.code], w))),
+    ]),
+  ) as Record<string, number>;
 }
 
 /** Segunda desta semana e a da próxima. */
@@ -321,15 +493,7 @@ function Sessions({
   const [tab, setTab] = useState(0);
   const [adding, setAdding] = useState(false);
   const s = plan.sessions[tab] ?? plan.sessions[0];
-  const minutes = useMemo(() => {
-    const base = generateBase(plan, targets);
-    return Object.fromEntries(
-      plan.sessions.map((x) => [
-        x.code,
-        Math.max(...[0, 1, 2, 3].map((w) => estimateMinutes(base.templates[x.code], w))),
-      ]),
-    ) as Record<string, number>;
-  }, [plan, targets]);
+  const minutes = useMemo(() => sessionMinutes(plan, targets), [plan, targets]);
 
   const update = (exercises: PlanExercise[]) =>
     setPlan({

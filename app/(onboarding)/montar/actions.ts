@@ -69,11 +69,20 @@ export async function saveMyProgram(input: {
     return { ok: false, error: "Não deu para montar esse treino. Revise as fichas." };
   }
 
-  const { error } = await admin.rpc("activate_program", {
+  const { data: programId, error } = await admin.rpc("activate_program", {
     p_user: uid,
     p_data: built.program,
     p_start: start,
   });
   if (error) return { ok: false, error: "Não deu para salvar agora. Tente de novo em instantes." };
+  // Quem começa hoje abre o app com o primeiro treino pronto, mesmo que hoje fosse descanso. Se
+  // isto falhar nada se perde: o Início ainda oferece "Treinar hoje".
+  if (start <= input.today) {
+    const idx = built.program.weekPattern.findIndex((c) => c && c !== "EX");
+    await admin
+      .from("program_state")
+      .update({ makeup: { date: input.today, idx } })
+      .eq("program_id", programId);
+  }
   return { ok: true, warnings: built.warnings };
 }

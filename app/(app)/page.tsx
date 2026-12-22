@@ -110,7 +110,9 @@ function InicioView({ t }: { t: Training }) {
   // Próximo treino ainda não feito (fora o de hoje)
   const next = schedule.pending.find((x) => x !== t.activeIdx);
 
-  const isSunday = parseISO(today).getDay() === 0 && i >= 0 && i < BLOCK_DAYS;
+  // Quem entrou hoje ainda não tem semana para contar.
+  const isSunday =
+    parseISO(today).getDay() === 0 && i >= 0 && i < BLOCK_DAYS && program.joinedDate !== today;
   const bws = Object.entries(logs.weights).sort(([a], [b]) => a.localeCompare(b));
   const lastBw = bws.length
     ? { d: bws[bws.length - 1][0], kg: bws[bws.length - 1][1] }

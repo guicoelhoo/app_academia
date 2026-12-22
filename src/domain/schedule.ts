@@ -6,6 +6,9 @@
 //   * pendente   → na ordem do bloco, no próximo dia de treino livre, nunca antes da data original.
 // Faltar empurra a fila: a semana 3 só vem depois da 2, e o bloco termina mais tarde. O Extra é
 // bônus: ele só existe na data original; se a fila atrasou, o dia dele vira dia de recuperar.
+//
+// Quem cria a conta no meio da semana começa num bloco que abriu na segunda (`joinedDate`). A fila
+// anda igual, mas os treinos de antes da entrada não são falta nem "ficaram para trás".
 import { addDays } from "./dates";
 import { BLOCK_DAYS, codeAt, dateOfIndex, dayIndex, weekOf } from "./program/calendar";
 import type { Program } from "./program/schema";
@@ -21,7 +24,7 @@ export type Schedule = {
   trainedToday: boolean;
   /** Treinos por fazer que têm data, em ordem. */
   pending: number[];
-  /** Principais cuja data original já passou e ainda não foram feitos. */
+  /** Principais que ficaram para trás por falta, começando pelo próximo da fila. */
   overdue: number[];
   /** Semana do bloco (0..3) em que a pessoa está, pelo que falta fazer. */
   week: number;
@@ -41,6 +44,20 @@ const patternOn = (program: Program, start: string, iso: string) => {
   const i = dayIndex(start, iso);
   return i < 0 ? null : program.weekPattern[i % 7];
 };
+
+/**
+ * Principais que já tinham passado quando a pessoa entrou no bloco: não são falta. O dia da entrada
+ * também não conta se ela não treinou nele, porque pode ter criado a conta à noite.
+ */
+export function beforeJoining(program: Program, sessions: Sessions, start: string): number {
+  const joined = program.joinedDate;
+  if (!joined) return 0;
+  const trained = Object.values(sessions).some((s) => s?.doneOn === joined);
+  return [...Array(BLOCK_DAYS).keys()].filter((i) => {
+    const d = dateOfIndex(start, i);
+    return isMain(program, i) && (d < joined || (d === joined && !trained));
+  }).length;
+}
 
 export function buildSchedule(opts: {
   program: Program;
@@ -94,8 +111,12 @@ export function buildSchedule(opts: {
 
   const pending = [...dates.keys()].filter((i) => !sessions[i]?.doneOn);
   pending.sort((a, b) => dates.get(a)!.localeCompare(dates.get(b)!));
-  const overdue = [...Array(BLOCK_DAYS).keys()].filter(
+  const behind = [...Array(BLOCK_DAYS).keys()].filter(
     (i) => isMain(program, i) && !sessions[i]?.doneOn && dateOfIndex(start, i) < today,
+  );
+  const overdue = behind.slice(
+    0,
+    Math.max(0, behind.length - beforeJoining(program, sessions, start)),
   );
   const finished = !pending.length;
   const calendarWeek = Math.max(0, Math.min(3, weekOf(dayIndex(start, today))));
@@ -106,11 +127,12 @@ export function buildSchedule(opts: {
     trainedToday,
     pending,
     overdue,
-    week: overdue.length ? weekOf(overdue[0]) : calendarWeek,
+    week: behind.length ? weekOf(behind[0]) : calendarWeek,
     end: [...dates.values()].reduce((a, b) => (b > a ? b : a), dateOfIndex(start, BLOCK_DAYS - 1)),
     finished,
     missedOn: (iso) => {
       if (iso >= today || byDate.has(iso) || finished) return false;
+      if (program.joinedDate && iso <= program.joinedDate) return false;
       const i = dayIndex(start, iso);
       if (i < 0 || !isMain(program, i % 7)) return false;
       // O treino desse dia já tinha sido adiantado: não é falta.

@@ -3,8 +3,12 @@
 //   <uid>:account  perfil e programa ativo (para abrir sem internet)
 //   <uid>:logs     cópia dos registros (a tela aparece na hora, antes da rede)
 //   <uid>:outbox   gravações que ainda não chegaram ao Supabase
+//   <uid>:primeiro-acesso, <uid>:montar   respostas pela metade (apagadas ao terminar)
 // Ao sair da conta, tudo é apagado.
 import { clear, createStore, del, get, set, type UseStore } from "idb-keyval";
+
+/** Respostas ainda não salvas do primeiro acesso e do montador. */
+export const DRAFT = { answers: "primeiro-acesso", plan: "montar" } as const;
 
 let db: UseStore | null = null;
 const store = () => (db ??= createStore("brasa", "kv"));

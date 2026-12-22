@@ -121,7 +121,7 @@ export default function Conheca() {
               "Conte sobre você",
               "Sexo, idade, altura, peso, objetivo e nível. O app calcula as metas.",
             ],
-            ["Escolha os dias", "Confira as fichas, troque o que quiser e comece na segunda."],
+            ["Comece hoje", "O treino já vem montado. Use assim ou troque o que quiser."],
           ].map(([t, b], n) => (
             <li key={t} className="grid content-start gap-2 border-t border-line-2 pt-4">
               <span className="display text-[44px]">{n + 1}</span>

@@ -44,5 +44,6 @@ export function composeProgram(input: {
     prs: [],
   };
   const warnings = checkProgram(base, body.sessionMin).soft;
-  return { program: buildProgram(base, profile, { faithful: true }), warnings };
+  const program = buildProgram(base, profile, { faithful: true });
+  return { program: { ...program, joinedDate: today }, warnings };
 }

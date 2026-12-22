@@ -1,11 +1,12 @@
 "use client";
-// Primeiro acesso: uma pergunta por tela, depois as metas sugeridas (editáveis). Também é onde
-// quem entrou pelo Google aceita os termos e escolhe o @usuário (uma vez).
+// Primeiro acesso: poucas perguntas, depois as metas sugeridas (editáveis). Também é onde quem
+// entrou pelo Google aceita os termos e escolhe o @usuário (uma vez). As respostas ficam no
+// aparelho até o fim: fechar o app no meio não perde nada.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { cx } from "@/components/ui/primitives";
-import { nf, parseNumber } from "@/domain/format";
+import { nf } from "@/domain/format";
 import {
   GOALS,
   GOAL_LABEL,
@@ -15,85 +16,92 @@ import {
   SEX_LABEL,
   bodySchema,
   onboardingSchema,
+  parseMeasures,
   suggestTargets,
-  type Body,
   type Targets,
 } from "@/domain/targets";
+import { answersSchema, NO_ANSWERS, type Answers, type StepId } from "@/domain/firstAccess";
+import { todayISO } from "@/lib/today";
+import { DRAFT, dropDevice, readDevice, writeDevice } from "@/offline/device";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { useAccount, type Profile } from "@/lib/session/useAccount";
 import { usernameAvailable } from "../../(auth)/actions";
 
-type Draft = Partial<Body>;
-type StepId =
-  | "terms"
-  | "username"
-  | "sex"
-  | "age"
-  | "height"
-  | "weight"
-  | "goal"
-  | "level"
-  | "days"
-  | "session"
-  | "targets";
-
 export function OnboardingFlow() {
   const [account, patchProfile] = useAccount();
-  if (account.status === "loading")
-    return <div className="min-h-dvh bg-bg" aria-busy="true" aria-label="Carregando" />;
+  const [saved, setSaved] = useState<Answers | null>(null);
+  const uid = account.status === "ready" ? account.profile.id : null;
+  useEffect(() => {
+    if (!uid) return;
+    let alive = true;
+    void readDevice(uid, DRAFT.answers).then((v) => {
+      const p = answersSchema.safeParse(v);
+      if (alive) setSaved(p.success ? p.data : NO_ANSWERS);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [uid]);
   if (account.status === "error") return <p className="p-6 text-mute">{account.message}</p>;
-  return <Flow profile={account.profile} patchProfile={patchProfile} />;
+  if (account.status === "loading" || !saved)
+    return <div className="min-h-dvh bg-bg" aria-busy="true" aria-label="Carregando" />;
+  return <Flow profile={account.profile} patchProfile={patchProfile} saved={saved} />;
 }
 
 function Flow({
   profile,
   patchProfile,
+  saved,
 }: {
   profile: Profile;
   patchProfile: (p: Partial<Profile>) => void;
+  saved: Answers;
 }) {
   const router = useRouter();
   const steps: StepId[] = [
     ...(profile.terms_accepted_at ? [] : (["terms"] as const)),
     ...(profile.username_chosen === false ? (["username"] as const) : []),
     "sex",
-    "age",
-    "height",
-    "weight",
+    "measures",
     "goal",
     "level",
-    "days",
-    "session",
+    "routine",
     "targets",
   ];
-  const [i, setI] = useState(0);
-  const [d, setD] = useState<Draft>({
-    age: 25,
-    heightCm: 170,
-    weightKg: 70,
-    days: 4,
-    sessionMin: 60,
-  });
-  const [terms, setTerms] = useState(false);
-  const [username, setUsername] = useState(profile.username);
-  const [targets, setTargets] = useState<Targets | null>(null);
+  const [i, setI] = useState(() => (saved.step ? Math.max(0, steps.indexOf(saved.step)) : 0));
+  const [d, setD] = useState(saved.body);
+  const [terms, setTerms] = useState(saved.terms);
+  const [username, setUsername] = useState(saved.username ?? profile.username);
+  const [targets, setTargets] = useState<Targets | null>(saved.targets);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const step = steps[i];
-  const set = (patch: Draft) => setD((x) => ({ ...x, ...patch }));
+  const set = (patch: Answers["body"]) => {
+    setErr("");
+    setD((x) => ({ ...x, ...patch }));
+  };
+
+  useEffect(() => {
+    if (busy) return; // ao terminar, quem salva apaga o rascunho
+    const draft: Answers = { step, body: d, terms, username, targets };
+    void writeDevice(profile.id, DRAFT.answers, draft);
+  }, [profile.id, step, d, terms, username, targets, busy]);
 
   const ready: Record<StepId, boolean> = {
     terms,
     username: /^[a-z0-9._]{3,30}$/.test(username),
     sex: !!d.sex,
-    age: !!d.age,
-    height: !!d.heightCm,
-    weight: !!d.weightKg,
+    measures: !!(d.age && d.heightCm && d.weightKg),
     goal: !!d.goal,
     level: !!d.level,
-    days: !!d.days,
-    session: !!d.sessionMin,
+    routine: !!(d.days && d.sessionMin),
     targets: !!targets,
+  };
+
+  /** Respostas com as medidas digitadas já convertidas em números. */
+  const answers = () => {
+    const m = parseMeasures(d);
+    return bodySchema.safeParse({ ...d, ...(m.ok ? m.value : {}) });
   };
 
   async function next() {
@@ -104,8 +112,12 @@ function Flow({
       setBusy(false);
       if (!free) return setErr("Esse usuário já existe. Escolha outro.");
     }
-    if (step === "session") {
-      const body = bodySchema.safeParse(d);
+    if (step === "measures") {
+      const m = parseMeasures(d);
+      if (!m.ok) return setErr(m.error);
+    }
+    if (step === "routine") {
+      const body = answers();
       if (!body.success) return setErr("Confira as respostas anteriores.");
       setTargets(suggestTargets(body.data));
     }
@@ -114,7 +126,7 @@ function Flow({
   }
 
   async function finish() {
-    const parsed = onboardingSchema.safeParse({ body: d, targets });
+    const parsed = onboardingSchema.safeParse({ body: answers().data, targets });
     if (!parsed.success) return setErr("Confira as metas: algum valor está fora do normal.");
     setBusy(true);
     const db = supabaseBrowser();
@@ -132,8 +144,8 @@ function Flow({
       }
       return setErr("Não deu para salvar. Confira a conexão e tente de novo.");
     }
-    // O peso de hoje vira o primeiro registro de peso.
-    const today = now.slice(0, 10);
+    // O peso de hoje vira o primeiro registro de peso ("hoje" no fuso da pessoa, não em UTC).
+    const today = todayISO();
     await db
       .from("body_weights")
       .upsert(
@@ -147,6 +159,7 @@ function Flow({
       ...(patch.username ? { username: String(patch.username), username_chosen: true } : {}),
       ...(patch.terms_accepted_at ? { terms_accepted_at: now } : {}),
     });
+    await dropDevice(profile.id, DRAFT.answers);
     // Sem programa ainda: o próximo passo é montar o treino (quem já tem volta ao início).
     router.replace("/montar");
   }
@@ -235,43 +248,32 @@ function Flow({
           </Q>
         ) : null}
 
-        {step === "age" ? (
-          <Q title="Quantos anos você tem?">
-            <Stepper
-              value={d.age!}
-              unit="anos"
-              step={1}
-              min={13}
-              max={100}
-              onChange={(age) => set({ age })}
-            />
-          </Q>
-        ) : null}
-
-        {step === "height" ? (
-          <Q title="Qual sua altura?">
-            <Stepper
-              value={d.heightCm!}
-              unit="cm"
-              step={1}
-              min={120}
-              max={230}
-              onChange={(heightCm) => set({ heightCm })}
-            />
-          </Q>
-        ) : null}
-
-        {step === "weight" ? (
-          <Q title="Qual seu peso hoje?" lead="Vira o primeiro registro do seu gráfico de peso.">
-            <Stepper
-              value={d.weightKg!}
-              unit="kg"
-              step={0.5}
-              digits={1}
-              min={30}
-              max={250}
-              onChange={(weightKg) => set({ weightKg })}
-            />
+        {step === "measures" ? (
+          <Q
+            title="Suas medidas"
+            lead="Calculam suas metas. O peso vira o primeiro registro do seu gráfico."
+          >
+            <div className="grid">
+              <Measure
+                label="Idade"
+                unit="anos"
+                value={d.age}
+                onChange={(age) => set({ age })}
+                autoFocus
+              />
+              <Measure
+                label="Altura"
+                unit="cm"
+                value={d.heightCm}
+                onChange={(heightCm) => set({ heightCm })}
+              />
+              <Measure
+                label="Peso hoje"
+                unit="kg"
+                value={d.weightKg}
+                onChange={(weightKg) => set({ weightKg })}
+              />
+            </div>
           </Q>
         ) : null}
 
@@ -295,25 +297,28 @@ function Flow({
           </Q>
         ) : null}
 
-        {step === "days" ? (
-          <Q title="Quantos dias por semana você pode treinar?">
-            <Options
-              options={[2, 3, 4, 5, 6].map((n) => [n, `${n} dias`])}
-              value={d.days}
-              onPick={(days) => set({ days })}
-              cols={3}
-            />
-          </Q>
-        ) : null}
-
-        {step === "session" ? (
-          <Q title="Quanto tempo por treino?">
-            <Options
-              options={[30, 45, 60, 75, 90].map((n) => [n, `${n} min`])}
-              value={d.sessionMin}
-              onPick={(sessionMin) => set({ sessionMin })}
-              cols={3}
-            />
+        {step === "routine" ? (
+          <Q title="Sua rotina de treino">
+            <div className="grid gap-3">
+              <h2 className="text-lg">Dias por semana</h2>
+              <Options
+                label="Dias por semana"
+                options={[2, 3, 4, 5, 6].map((n) => [n, `${n} dias`])}
+                value={d.days}
+                onPick={(days) => set({ days })}
+                cols={3}
+              />
+            </div>
+            <div className="grid gap-3">
+              <h2 className="text-lg">Tempo por treino</h2>
+              <Options
+                label="Tempo por treino"
+                options={[30, 45, 60, 75, 90].map((n) => [n, `${n} min`])}
+                value={d.sessionMin}
+                onPick={(sessionMin) => set({ sessionMin })}
+                cols={3}
+              />
+            </div>
           </Q>
         ) : null}
 
@@ -397,7 +402,7 @@ function Flow({
             disabled={!ready[step] || busy}
             className="press h-14 rounded-xl bg-acc text-lg font-bold text-on-acc disabled:opacity-40"
           >
-            {step === "targets" ? (busy ? "Salvando…" : "Começar") : "Continuar"}
+            {step === "targets" ? (busy ? "Salvando…" : "Ver meu treino") : "Continuar"}
           </button>
         </div>
       </div>
@@ -422,16 +427,19 @@ function Options<T extends string | number>({
   value,
   onPick,
   cols = 1,
+  label,
 }: {
   options: [T, string][];
   value: T | undefined;
   onPick: (v: T) => void;
   cols?: 1 | 3;
+  label?: string;
 }) {
   return (
     <div
       className={cx("grid gap-2.5", cols === 3 ? "grid-cols-3" : "grid-cols-1")}
       role="radiogroup"
+      aria-label={label}
     >
       {options.map(([v, label]) => (
         <button
@@ -452,65 +460,37 @@ function Options<T extends string | number>({
   );
 }
 
-/** Número grande com − e +, e digitável. */
-function Stepper({
-  value,
+/** Uma medida por linha, vazia até a pessoa digitar: valor pronto viraria meta de outra pessoa. */
+function Measure({
+  label,
   unit,
-  step,
-  min,
-  max,
-  digits = 0,
+  value,
   onChange,
+  autoFocus,
 }: {
-  value: number;
+  label: string;
   unit: string;
-  step: number;
-  min: number;
-  max: number;
-  digits?: number;
-  onChange: (v: number) => void;
+  value: string | undefined;
+  onChange: (v: string) => void;
+  autoFocus?: boolean;
 }) {
-  const [text, setText] = useState(nf(value, digits));
-  const clamp = (v: number) => Math.min(max, Math.max(min, Math.round(v / step) * step));
-  const push = (v: number) => {
-    const c = clamp(v);
-    onChange(c);
-    setText(nf(c, digits));
-  };
-  const btn =
-    "press grid size-14 place-items-center rounded-full border border-line-2 bg-card text-2xl font-bold";
   return (
-    <div className="grid grid-cols-[56px_1fr_56px] items-center gap-3">
-      <button
-        className={btn}
-        onClick={() => push(value - step)}
-        aria-label={`Menos ${nf(step, digits)}`}
-      >
-        −
-      </button>
-      <label className="grid justify-items-center">
+    <label className="flex items-center justify-between gap-4 border-t border-line py-4">
+      <b className="text-lg">{label}</b>
+      <span className="flex items-baseline gap-2">
         <input
-          value={text}
+          value={value ?? ""}
+          onChange={(e) => onChange(e.target.value)}
           inputMode="decimal"
-          onChange={(e) => {
-            setText(e.target.value);
-            const n = parseNumber(e.target.value);
-            if (n != null && n >= min && n <= max) onChange(n);
-          }}
-          onBlur={() => push(parseNumber(text) ?? value)}
-          aria-label={unit}
-          className="display w-full bg-transparent text-center text-[72px] tabular-nums outline-none"
+          autoComplete="off"
+          maxLength={6}
+          autoFocus={autoFocus}
+          aria-label={`${label}, em ${unit}`}
+          className="display h-16 w-32 rounded-xl border border-transparent bg-card-2 px-3 text-center text-[40px] tabular-nums outline-none focus:border-acc"
         />
-        <span className="font-semibold text-mute">{unit}</span>
-      </label>
-      <button
-        className={btn}
-        onClick={() => push(value + step)}
-        aria-label={`Mais ${nf(step, digits)}`}
-      >
-        +
-      </button>
-    </div>
+        <span className="w-10 font-semibold text-mute">{unit}</span>
+      </span>
+    </label>
   );
 }
 
