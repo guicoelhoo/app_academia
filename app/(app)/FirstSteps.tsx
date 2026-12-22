@@ -14,7 +14,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import { readSeen, writeSeen, type Seen } from "@/offline/device";
 import type { Training } from "@/store/useTraining";
 
-export function FirstSteps({ t, ctaLabel }: { t: Training; ctaLabel: string }) {
+export function FirstSteps({ t, trainHint }: { t: Training; trainHint: string }) {
   const { logs, program, profile } = t;
   // O último resultado conhecido: a lista já abre certa, e continua certa sem internet.
   const [seen, setSeen] = useState<Seen>(() => readSeen(profile.id));
@@ -68,7 +68,7 @@ export function FirstSteps({ t, ctaLabel }: { t: Training; ctaLabel: string }) {
   });
 
   const text: Record<StepId, { title: string; sub: string }> = {
-    treino: { title: "Fazer o primeiro treino", sub: `Toque em ${ctaLabel}, aqui em cima` },
+    treino: { title: "Fazer o primeiro treino", sub: trainHint },
     instalar: { title: "Pôr o Brasa na tela inicial", sub: "Abre em tela cheia, como um app" },
     lembrete: {
       title: "Ligar o lembrete de treino",

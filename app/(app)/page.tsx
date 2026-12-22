@@ -109,6 +109,14 @@ function InicioView({ t }: { t: Training }) {
     }
   }
 
+  // Primeiros passos: só manda tocar no botão quando ele leva a um treino que dá para fazer agora.
+  const trainHint =
+    i < 0
+      ? `Seu bloco começa ${DOW_P[programDow(t.start)]}, ${fmt(t.start)}`
+      : hero >= 0 && (hero === t.activeIdx || canDo(hero))
+        ? `Toque em ${cta.label}, aqui em cima`
+        : "No seu próximo dia de treino";
+
   // Próximo treino ainda não feito (fora o de hoje)
   const next = schedule.pending.find((x) => x !== t.activeIdx);
 
@@ -144,7 +152,7 @@ function InicioView({ t }: { t: Training }) {
           {groups.length ? (
             <MusclePair
               groups={groups}
-              className="h-[148px] flex-none max-[379px]:h-[116px] max-[339px]:hidden"
+              className="h-[148px] flex-none max-[369px]:h-[116px] max-[339px]:hidden"
             />
           ) : null}
         </div>
@@ -183,7 +191,7 @@ function InicioView({ t }: { t: Training }) {
       </section>
 
       {showsFirstSteps(program, logs.prep, t.start, today) ? (
-        <FirstSteps t={t} ctaLabel={cta.label} />
+        <FirstSteps t={t} trainHint={trainHint} />
       ) : null}
 
       {inBlock ? <WeekBars t={t} /> : null}
