@@ -61,7 +61,7 @@ export function Amigos({ t }: { t: Training }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- lê a URL ao voltar para a aba
     if (q.has("publicar")) setTab("feed");
     if (q.get("aba") !== "amigos") return;
-     
+
     setTab("amigos");
     window.history.replaceState(null, "", "/amigos");
   }, []);
