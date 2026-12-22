@@ -84,23 +84,39 @@ Para abrir em produção (ao fim da fase 11):
 Quem entra sem ter feito o primeiro acesso (`profiles.onboarded_at` vazio) vai para `/bem-vindo`.
 Contas antigas foram marcadas como feitas na migração `20261202140000_onboarding.sql`.
 
-O botão "Continuar com Google" só aparece com `NEXT_PUBLIC_GOOGLE_LOGIN=1`. Para ligar:
+O botão "Continuar com Google" só aparece com `NEXT_PUBLIC_GOOGLE_LOGIN=1`. Ligue nesta ordem (a
+variável por último: antes disso o botão levaria a uma página de erro):
 
-1. [Google Cloud Console](https://console.cloud.google.com) → crie um projeto "Brasa" →
-   **APIs e serviços → Tela de consentimento OAuth** (Externo; nome Brasa; seu e-mail de suporte).
-2. **Credenciais → Criar credenciais → ID do cliente OAuth** → tipo **Aplicativo da Web** →
-   em **URIs de redirecionamento autorizados**, coloque
-   `https://voennmanemokeylunexk.supabase.co/auth/v1/callback`.
-3. Copie o **ID do cliente** e a **chave secreta** para o painel do Supabase → **Authentication →
-   Sign In / Providers → Google** → ligue e salve.
+1. **Endereço de retorno.** Painel do Supabase → **Authentication → Sign In / Providers → Google** →
+   copie o **Callback URL** (termina em `/auth/v1/callback`). Deixe a página aberta.
+2. **Google Auth Platform** ([console.cloud.google.com/auth](https://console.cloud.google.com/auth/overview))
+   → crie um projeto "Brasa" e preencha:
+   - **Branding**: nome Brasa, e-mail de suporte (pode aparecer para quem entra), página inicial
+     `https://<site>/conheca`, privacidade `https://<site>/privacidade` e termos `https://<site>/termos`.
+   - Não envie logo por enquanto: pode exigir a verificação da marca pelo Google.
+   - **Audience**: **External** e depois **Publish app**.
+   - **Data Access**: só `openid`, `userinfo.email` e `userinfo.profile`. Nada além disso: outros
+     pedem verificação demorada.
+   - **Clients** → **Create client** → **Web application** → em **Authorized redirect URIs**, cole o
+     endereço do passo 1; em **Authorized JavaScript origins**, `https://<site>`.
+3. Cole o **Client ID** e o **Client Secret** na página do Supabase do passo 1, ligue e salve. O
+   segredo não vai para o repositório nem para conversas.
 4. Vercel → **Settings → Environment Variables** → `NEXT_PUBLIC_GOOGLE_LOGIN` = `1` (Production) →
-   faça um novo deploy.
+   **Redeploy**. Teste no site de produção, não numa prévia, e também no app instalado no iPhone.
 
 Quem entra pelo Google ganha um @usuário gerado e escolhe o dele (uma vez) no primeiro acesso, onde
-também aceita os termos. Uma conta Google com o mesmo e-mail de uma conta existente entra nela.
+também aceita os termos. Uma conta Google com o mesmo e-mail de uma conta existente entra nela; com
+outro e-mail, nasce uma conta nova e vazia. A tela do Google pode mostrar o endereço `supabase.co` em
+vez de "Brasa" até a marca ser verificada por eles.
 
-O SMTP padrão do Supabase manda poucos e-mails por hora (confirmação e "esqueci minha senha"). Para
-um grupo de amigos basta; se travar, o caminho é um SMTP próprio (ex.: Resend com domínio).
+### E-mails de confirmação e de senha
+
+O envio padrão do Supabase é só para teste: **manda apenas para e-mails da equipe do projeto**
+(os outros falham com `email_address_not_authorized`) e no máximo **2 por hora**
+([documentação](https://supabase.com/docs/guides/auth/auth-smtp)). Para o cadastro por e-mail
+funcionar com qualquer pessoa, ligue um SMTP próprio em **Authentication → Emails → SMTP Settings** e
+depois ajuste o limite em **Authentication → Rate Limits**. Falha de envio no cadastro vira aviso de
+erro (`app_errors`, origem `servidor`).
 
 Se o `npx supabase start` falhar pedindo uma imagem que não existe (ex.: `postgrest:v17.1`), é porque
 a CLI copia as versões do projeto de produção ligado (`supabase/.temp/*-version`). Renomeie o arquivo

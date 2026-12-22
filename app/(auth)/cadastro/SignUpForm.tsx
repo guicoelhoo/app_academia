@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { useActionState } from "react";
 import { Field, FormMessage, SubmitButton } from "@/components/auth/AuthCard";
 import { GoogleButton } from "@/components/auth/GoogleButton";
+import { ResendConfirmation } from "@/components/auth/ResendConfirmation";
 import { inviteCode, invitePath } from "@/lib/invite";
 import { signUp } from "../actions";
 
@@ -17,6 +18,7 @@ export function SignUpForm() {
     return (
       <div className="grid gap-4">
         <FormMessage ok={state.ok} />
+        <ResendConfirmation login={f?.email} justSent />
         <Link href={login} className="justify-self-center py-2 text-sm font-semibold text-acc-2">
           Voltar para entrar
         </Link>

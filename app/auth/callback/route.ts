@@ -18,6 +18,9 @@ export async function GET(request: NextRequest) {
       return NextResponse.redirect(`${origin}${next}`);
     }
   }
+  // Desistiu no Google ou a troca falhou: volta ao login, sem perder o convite.
+  if (searchParams.get("via") === "google")
+    return NextResponse.redirect(`${origin}/login?erro=google&de=${encodeURIComponent(next)}`);
   const type = next === "/redefinir-senha" ? "&type=recovery" : "";
   return NextResponse.redirect(`${origin}/auth/confirm?erro=${code ? "navegador" : "link"}${type}`);
 }

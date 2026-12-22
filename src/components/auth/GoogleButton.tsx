@@ -2,7 +2,8 @@
 // "Continuar com Google". Só aparece com NEXT_PUBLIC_GOOGLE_LOGIN=1 (depois de configurar o
 // provedor no Supabase: ver docs/OPERACAO.md). Quem entra pelo Google escolhe o @usuário e aceita
 // os termos no primeiro acesso.
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { FormMessage } from "./AuthCard";
 import { supabaseBrowser } from "@/lib/supabase/client";
 
 export const googleEnabled = process.env.NEXT_PUBLIC_GOOGLE_LOGIN === "1";
@@ -10,6 +11,13 @@ export const googleEnabled = process.env.NEXT_PUBLIC_GOOGLE_LOGIN === "1";
 /** `next`: para onde ir depois de entrar (ex.: o convite que trouxe a pessoa). */
 export function GoogleButton({ next = "/" }: { next?: string }) {
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // Voltar da página do Google pode devolver esta tela congelada, com o botão ainda ocupado.
+  useEffect(() => {
+    const back = () => setBusy(false);
+    window.addEventListener("pageshow", back);
+    return () => window.removeEventListener("pageshow", back);
+  }, []);
   if (!googleEnabled) return null;
   return (
     <>
@@ -18,13 +26,18 @@ export function GoogleButton({ next = "/" }: { next?: string }) {
         disabled={busy}
         onClick={async () => {
           setBusy(true);
+          setFailed(false);
           const { error } = await supabaseBrowser().auth.signInWithOAuth({
             provider: "google",
             options: {
-              redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
+              redirectTo: `${window.location.origin}/auth/callback?via=google&next=${encodeURIComponent(next)}`,
+              // Quem tem mais de uma conta no aparelho escolhe com qual entrar.
+              queryParams: { prompt: "select_account" },
             },
           });
-          if (error) setBusy(false);
+          if (!error) return;
+          setBusy(false);
+          setFailed(true);
         }}
         className="press flex h-14 items-center justify-center gap-3 rounded-xl border border-transparent bg-card-2 text-lg font-bold disabled:opacity-60"
       >
@@ -45,6 +58,7 @@ export function GoogleButton({ next = "/" }: { next?: string }) {
         </svg>
         {busy ? "Abrindo o Google…" : "Continuar com Google"}
       </button>
+      <FormMessage error={failed ? "Não deu para abrir o Google. Tente de novo." : undefined} />
       <div className="flex items-center gap-3 text-sm text-mute" aria-hidden="true">
         <span className="h-px flex-1 bg-line-2" />
         ou
