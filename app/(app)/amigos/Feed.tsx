@@ -157,9 +157,9 @@ export function Feed({
           <p className="text-mute">
             {hasFriends
               ? "A primeira foto pode ser a sua. Seus amigos veem, reagem e comentam."
-              : "Adicione um amigo pelo @ para ver as fotos dele e mostrar as suas."}
+              : "Convide um amigo para ver as fotos dele e mostrar as suas."}
           </p>
-          {hasFriends ? null : <Button onClick={onAddFriend}>Adicionar amigo</Button>}
+          {hasFriends ? null : <Button onClick={onAddFriend}>Convidar amigo</Button>}
         </div>
       ) : (
         <div className="grid gap-8">

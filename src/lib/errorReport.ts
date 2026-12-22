@@ -77,7 +77,11 @@ export function buildReport(
     p_source: source,
     p_message: scrub(text + extra).slice(0, 300),
     p_stack: clue || stack ? (clue + scrub(stack)).slice(0, 2000) : null,
-    p_path: where.path?.split(/[?#]/)[0].slice(0, 120) ?? null,
+    p_path:
+      where.path
+        ?.split(/[?#]/)[0]
+        .replace(/^(\/convite\/).+/, "$1")
+        .slice(0, 120) ?? null,
     p_agent: where.agent?.slice(0, 200) ?? null,
     p_version: process.env.NEXT_PUBLIC_VERSION ?? null,
   };

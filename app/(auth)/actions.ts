@@ -4,6 +4,8 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { loginAllowed, loginKeys, loginResult } from "@/lib/loginGuard";
+import { claimInvite } from "@/lib/claimInvite";
+import { inviteCode } from "@/lib/invite";
 import { safeNext } from "@/lib/safeNext";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -83,11 +85,12 @@ export async function confirmLink(_: FormState, form: FormData): Promise<FormSta
   const token_hash = String(form.get("token_hash") ?? "");
   const recovery = form.get("type") === "recovery";
   const supabase = await supabaseServer();
-  const { error } = await supabase.auth.verifyOtp({
+  const { data, error } = await supabase.auth.verifyOtp({
     token_hash,
     type: recovery ? "recovery" : "email",
   });
   if (error) return { error: "link" };
+  if (!recovery) await claimInvite(supabase, data.user);
   redirect(recovery ? "/redefinir-senha" : "/");
 }
 
@@ -140,12 +143,18 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
     .maybeSingle();
   if (taken) return back("Esse usuário já existe. Escolha outro.");
 
+  const convite = inviteCode(form.get("convite"));
   const supabase = await supabaseServer();
   const { data, error } = await supabase.auth.signUp({
     email: fields.email,
     password,
     options: {
-      data: { name: fields.name, username: fields.username, terms: TERMS_VERSION },
+      data: {
+        name: fields.name,
+        username: fields.username,
+        terms: TERMS_VERSION,
+        ...(convite ? { convite } : {}),
+      },
       emailRedirectTo: `${await origin()}/auth/callback?next=/`,
     },
   });
@@ -156,7 +165,10 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
     return back("Não deu para criar a conta agora. Tente de novo em instantes.");
   }
   // Sem confirmação de e-mail (banco local, por exemplo) a sessão já vem pronta.
-  if (data.session) redirect("/");
+  if (data.session) {
+    await claimInvite(supabase, data.user);
+    redirect("/");
+  }
   // Mesma resposta se o e-mail já tinha conta: não revela quem está cadastrado.
   return {
     ok: `Pronto! Mandamos um link de confirmação para ${fields.email}. Abra o e-mail neste aparelho para entrar. Confira também o spam.`,

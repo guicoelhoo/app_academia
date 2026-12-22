@@ -42,6 +42,11 @@ export default function Privacidade() {
         Sair do ranking para de mostrar sua contagem na hora, e desfazer uma amizade vale para os
         dois lados.
       </p>
+      <p>
+        <b>Convite por link</b>: quem abre o link que você mandou vê seu primeiro nome e seu
+        @usuário e, se aceitar, vira seu amigo na hora. O link vale por 14 dias, para até 20
+        pessoas, e você pode trocá-lo quando quiser: o antigo para de funcionar.
+      </p>
 
       <p>
         <b>Publicações</b>: só vai para os amigos o que você publica, com a foto, a legenda e, se
