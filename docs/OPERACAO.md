@@ -93,6 +93,7 @@ variável por último: antes disso o botão levaria a uma página de erro):
    → crie um projeto "Brasa" e preencha:
    - **Branding**: nome Brasa, e-mail de suporte (pode aparecer para quem entra), página inicial
      `https://<site>/conheca`, privacidade `https://<site>/privacidade` e termos `https://<site>/termos`.
+   - Não envie logo por enquanto: pode exigir a verificação da marca pelo Google.
    - **Audience**: **External** e depois **Publish app**.
    - **Data Access**: só `openid`, `userinfo.email` e `userinfo.profile`. Nada além disso: outros
      pedem verificação demorada.

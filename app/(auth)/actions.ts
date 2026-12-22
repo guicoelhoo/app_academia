@@ -53,15 +53,18 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
 
   const email = await resolveEmail(login);
   const supabase = await supabaseServer();
-  const { error } = email
+  const { data, error } = email
     ? await supabase.auth.signInWithPassword({ email, password })
-    : { error: { code: "sem_conta" } };
+    : { data: null, error: { code: "sem_conta" } };
   // O Supabase só diz isso com a senha certa: não revela nada a quem não é o dono, e não conta
   // como tentativa errada.
   const unconfirmed = error?.code === "email_not_confirmed";
   await loginResult(keys, !error || unconfirmed);
   if (unconfirmed) return { unconfirmed, login };
   if (error) return { error: GENERIC, login };
+  // O link do e-mail pode confirmar a conta sem abrir a sessão (outro navegador, link trocado): o
+  // convite do cadastro é usado aqui, na primeira entrada.
+  await claimInvite(supabase, data?.user ?? null);
   redirect(safeNext(form.get("de")));
 }
 
