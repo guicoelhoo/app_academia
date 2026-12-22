@@ -66,6 +66,10 @@ const rejected = (e: unknown) =>
   isAuthSessionMissingError(e) ||
   (isAuthApiError(e) && (e.status ?? 0) >= 400 && (e.status ?? 0) <= 403);
 
+/** Apaga as cópias e os rascunhos de um usuário; a fila de envio fica. */
+const dropCopies = (uid: string) =>
+  Promise.all(["account", "logs", DRAFT.answers, DRAFT.plan].map((k) => dropDevice(uid, k)));
+
 /** Conta carregada e uma função para atualizar o perfil na memória depois de salvar. */
 export function useAccount(): [Account, (patch: Partial<Profile>) => void] {
   const [state, setState] = useState<Account>({ status: "loading" });
@@ -77,7 +81,7 @@ export function useAccount(): [Account, (patch: Partial<Profile>) => void] {
       const supabase = supabaseBrowser();
       // Apaga as cópias deste usuário, mas não a fila: ela sobe quando ele entrar de novo.
       const toLogin = async (who: string | null) => {
-        if (who) await Promise.all([dropDevice(who, "account"), dropDevice(who, "logs")]);
+        if (who) await dropCopies(who);
         await supabase.auth.signOut({ scope: "local" }).catch(() => {});
         router.replace("/login");
       };
@@ -117,9 +121,7 @@ export function useAccount(): [Account, (patch: Partial<Profile>) => void] {
       }
       if (auth.user.id !== uid) {
         // Outra conta neste aparelho: some a cópia da anterior (a fila dela fica guardada).
-        await Promise.all(
-          ["account", "logs", DRAFT.answers, DRAFT.plan].map((k) => dropDevice(uid, k)),
-        );
+        await dropCopies(uid);
       }
       rememberUser(auth.user.id);
 

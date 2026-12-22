@@ -45,6 +45,20 @@ const patternOn = (program: Program, start: string, iso: string) => {
   return i < 0 ? null : program.weekPattern[i % 7];
 };
 
+/**
+ * Principais que já tinham passado quando a pessoa entrou no bloco: não são falta. O dia da entrada
+ * também não conta se ela não treinou nele, porque pode ter criado a conta à noite.
+ */
+export function beforeJoining(program: Program, sessions: Sessions, start: string): number {
+  const joined = program.joinedDate;
+  if (!joined) return 0;
+  const trained = Object.values(sessions).some((s) => s?.doneOn === joined);
+  return [...Array(BLOCK_DAYS).keys()].filter((i) => {
+    const d = dateOfIndex(start, i);
+    return isMain(program, i) && (d < joined || (d === joined && !trained));
+  }).length;
+}
+
 export function buildSchedule(opts: {
   program: Program;
   sessions: Sessions;
@@ -100,15 +114,10 @@ export function buildSchedule(opts: {
   const behind = [...Array(BLOCK_DAYS).keys()].filter(
     (i) => isMain(program, i) && !sessions[i]?.doneOn && dateOfIndex(start, i) < today,
   );
-  // O dia da entrada também não conta: a pessoa pode ter criado a conta à noite.
-  const joined = program.joinedDate ?? start;
-  const beforeJoining = [...Array(BLOCK_DAYS).keys()].filter((i) => {
-    const d = dateOfIndex(start, i);
-    return (
-      program.joinedDate && isMain(program, i) && (d < joined || (d === joined && !byDate.has(d)))
-    );
-  }).length;
-  const overdue = behind.slice(0, Math.max(0, behind.length - beforeJoining));
+  const overdue = behind.slice(
+    0,
+    Math.max(0, behind.length - beforeJoining(program, sessions, start)),
+  );
   const finished = !pending.length;
   const calendarWeek = Math.max(0, Math.min(3, weekOf(dayIndex(start, today))));
   return {
@@ -123,7 +132,7 @@ export function buildSchedule(opts: {
     finished,
     missedOn: (iso) => {
       if (iso >= today || byDate.has(iso) || finished) return false;
-      if (program.joinedDate && iso <= joined) return false;
+      if (program.joinedDate && iso <= program.joinedDate) return false;
       const i = dayIndex(start, iso);
       if (i < 0 || !isMain(program, i % 7)) return false;
       // O treino desse dia já tinha sido adiantado: não é falta.

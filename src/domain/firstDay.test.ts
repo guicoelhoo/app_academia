@@ -7,6 +7,7 @@ import { nextProgram } from "./nextBlock";
 import { buildSchedule, streak } from "./schedule";
 import { parseMeasures, suggestTargets, type Body } from "./targets";
 import type { Makeup, Sessions } from "./types";
+import { weeklySummary } from "./weekly-summary";
 
 const MONDAY = "2026-12-21";
 const body: Body = {
@@ -49,6 +50,26 @@ describe("começar no dia em que criou a conta", () => {
             const s = at(today);
             expect(s.overdue).toEqual([]);
             for (let d = MONDAY; d < today; d = addDays(d, 1)) expect(s.missedOn(d)).toBe(false);
+            if (programDow(today) === 6 && n < 28 - joinedDay) {
+              // Check-in de domingo, depois do treino do dia (se houver).
+              const after = { ...sessions };
+              if (s.today != null && !s.trainedToday)
+                after[s.today] = { checked: {}, weights: {}, doneOn: today };
+              const idx = joinedDay + n;
+              const r = weeklySummary({
+                program,
+                startDate: MONDAY,
+                sessions: after,
+                flags: { sleep: {}, protein: {}, soreness: {} },
+                meals: {},
+                prs: {},
+                week: Math.floor(idx / 7),
+                todayIdx: idx,
+                todayPending: false,
+              });
+              expect(r.missed).toEqual([]);
+              expect(r.mainsDone).toBe(r.mainsTotal);
+            }
             if (s.today != null && !s.trainedToday) {
               sessions[s.today] = { checked: {}, weights: {}, doneOn: today };
               done++;
