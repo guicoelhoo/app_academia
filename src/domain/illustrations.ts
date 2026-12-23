@@ -1,8 +1,10 @@
 // Qual desenho e qual vídeo mostram cada exercício, em public/exercicios:
 //   <id>.webp        desenho do acervo do Everkinetic (scripts/ilustracoes.mts)
 //   video/<id>.mp4   vídeo de Goulart no wger.de, com capa .webp (scripts/videos.mts)
+// O modelo 3D, que aparece primeiro, está em ./models3d.
 // Só entra quando mostra o mesmo movimento no mesmo tipo de aparelho: imagem errada ensina errado.
 // Sem par, o app mostra o músculo.
+import { type Body, MODEL, MODEL_BY_NAME, modelPoster } from "./models3d";
 import { LIB, LIBRARY } from "./builder/library";
 import type { Program } from "./program/schema";
 
@@ -200,39 +202,50 @@ const byName = (ids: Record<string, string>) =>
   ]);
 const DRAWINGS = byName(BY_KEY).set("abdominal bicicleta", BICYCLE);
 const VIDEOS = byName(VIDEO);
+const MODELS = new Map([...byName(MODEL), ...Object.entries(MODEL_BY_NAME)]);
 
 export const ILLUSTRATION_IDS: ReadonlySet<string> = new Set(DRAWINGS.values());
 export const VIDEO_IDS: ReadonlySet<string> = new Set(VIDEOS.values());
 
 export type ExerciseMedia = {
+  /** Id do modelo 3D. */
+  model: string | null;
   /** Desenho com dois quadros lado a lado (início | fim). */
   drawing: string | null;
   video: { src: string; poster: string } | null;
 };
 
-/** Desenho e vídeo do exercício pelo nome, ou null se não houver nenhum dos dois. */
+/** Modelo 3D, vídeo e desenho do exercício pelo nome, ou null se não houver nenhum. */
 export function mediaFor(name: string): ExerciseMedia | null {
   const n = norm(name);
   const d = DRAWINGS.get(n);
   const v = VIDEOS.get(n);
-  if (!d && !v) return null;
+  const model = MODELS.get(n) ?? null;
+  if (!d && !v && !model) return null;
   return {
+    model,
     drawing: d ? `/exercicios/${d}.webp` : null,
     video: v ? { src: `/exercicios/video/${v}.mp4`, poster: `/exercicios/video/${v}.webp` } : null,
   };
 }
 
-/** Imagens de todos os exercícios de uma ficha, sem repetir (os vídeos não ficam offline). */
-export const programImages = (p: Pick<Program, "templates">): string[] => [
+/**
+ * Imagens de todos os exercícios de uma ficha, sem repetir. Os vídeos não ficam offline, e o modelo
+ * 3D fica depois de aberto uma vez.
+ */
+export const programImages = (p: Pick<Program, "templates">, body: Body): string[] => [
   ...new Set(
     Object.values(p.templates)
       .flatMap((t) => [...t.main, ...t.acc])
       .map((e) => mediaFor(e.name))
-      .flatMap((m) => [m?.drawing, m?.video?.poster])
-      .filter((x) => x != null),
+      .flatMap((m) => [m?.model && modelPoster(m.model, body), m?.drawing, m?.video?.poster])
+      .filter((x) => typeof x === "string"),
   ),
 ];
 
 /** Chaves ligadas que não existem na biblioteca (conferido no teste). */
 export const unknownKeys = () =>
-  [...Object.keys(BY_KEY), ...Object.keys(VIDEO), ...Object.values(ALIAS)].filter((k) => !LIB[k]);
+  [BY_KEY, VIDEO, MODEL]
+    .flatMap((m) => Object.keys(m))
+    .concat(Object.values(ALIAS))
+    .filter((k) => !LIB[k]);

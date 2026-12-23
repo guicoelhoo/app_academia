@@ -1,10 +1,13 @@
 "use client";
-// Imagem do exercício. O desenho tem dois quadros lado a lado (início | fim): a miniatura mostra o
-// primeiro e a versão grande alterna os dois. Sem desenho, a miniatura usa a capa do vídeo; sem
-// nenhum dos dois (ou sem o arquivo, offline), volta a figura do músculo.
+// Imagem do exercício: modelo 3D, vídeo ou desenho, nesta ordem. O desenho tem dois quadros lado a
+// lado (início | fim): a miniatura mostra o primeiro e a versão grande alterna os dois. Sem imagem
+// (ou sem o arquivo, offline), a miniatura volta para a figura do músculo.
 import { useRef, useState } from "react";
 import { mediaFor } from "@/domain/illustrations";
+import { modelPoster } from "@/domain/models3d";
 import type { MuscleGroup } from "@/domain/program/schema";
+import { useFigure } from "@/lib/session/AccountContext";
+import { Exercise3D } from "./Exercise3D";
 import { MuscleThumb } from "./MuscleFigure";
 import { cx, Tabs } from "./ui/primitives";
 
@@ -21,7 +24,10 @@ export function ExerciseThumb({
   size?: "sm" | "md";
 }) {
   const media = mediaFor(name);
-  const src = media?.drawing ?? media?.video?.poster;
+  const body = useFigure();
+  const src = media?.model
+    ? modelPoster(media.model, body)
+    : (media?.drawing ?? media?.video?.poster);
   const [failed, setFailed] = useState<string | null>(null);
   const box = size === "md" ? "size-16" : "size-12";
   if (!src || failed === src)
@@ -38,43 +44,60 @@ export function ExerciseThumb({
         alt=""
         loading="lazy"
         onError={() => setFailed(src)}
-        className={media?.drawing ? cx(LINE, "h-full w-[200%]") : "size-full object-cover"}
+        className={src === media?.drawing ? cx(LINE, "h-full w-[200%]") : "size-full object-cover"}
       />
     </span>
   );
 }
 
-/** Movimento em tamanho grande: vídeo quando houver, com o desenho como opção e reserva offline. */
+type View = "model" | "video" | "drawing";
+const VIEW_LABEL: Record<View, string> = { model: "3D", video: "Vídeo", drawing: "Desenho" };
+
+/** Movimento em tamanho grande. O que não abrir (sem internet, por exemplo) dá lugar ao desenho. */
 export function ExerciseArt({ name }: { name: string }) {
   const media = mediaFor(name);
-  const [view, setView] = useState<"video" | "drawing">(media?.video ? "video" : "drawing");
-  const [videoFailed, setVideoFailed] = useState(false);
-  if (!media) return null;
-  const { video, drawing } = media;
-  const showVideo = video && (view === "video" || !drawing);
+  const body = useFigure();
+  const views = (["model", "video", "drawing"] as const).filter((v) => media?.[v]);
+  const [chosen, setView] = useState<View | undefined>(views[0]);
+  const [failed, setFailed] = useState<View[]>([]);
+  if (!media || !chosen) return null;
+  const { model, video, drawing } = media;
+  const fail = (v: View) => setFailed((f) => [...f, v]);
+  const broken = failed.includes(chosen);
   return (
     <div className="grid gap-3">
-      {video && drawing ? (
+      {views.length > 1 ? (
         <Tabs
           label="Como ver o movimento"
-          value={view}
-          onChange={setView}
-          options={[
-            ["video", "Vídeo"],
-            ["drawing", "Desenho"],
-          ]}
+          value={chosen}
+          onChange={(v) => {
+            setView(v);
+            setFailed([]); // voltar à aba tenta de novo
+          }}
+          options={views.map((v) => [v, VIEW_LABEL[v]] as const)}
         />
       ) : null}
-      {showVideo && !videoFailed ? (
-        <Video name={name} {...video} onFail={() => setVideoFailed(true)} />
-      ) : (
-        <>
-          {showVideo ? (
-            <p className="text-center text-sm text-mute">O vídeo aparece quando houver internet.</p>
-          ) : null}
-          {drawing ? <Drawing name={name} src={drawing} /> : null}
-        </>
-      )}
+      {broken ? (
+        <p className="text-center text-sm text-mute">
+          {chosen === "model"
+            ? "O modelo 3D não abriu. Confira a internet e tente de novo."
+            : "O vídeo aparece quando houver internet."}
+        </p>
+      ) : null}
+      {chosen === "model" && model && !broken ? (
+        <Exercise3D key={model} id={model} body={body} name={name} onFail={() => fail("model")} />
+      ) : chosen === "video" && video && !broken ? (
+        <Video name={name} {...video} onFail={() => fail("video")} />
+      ) : drawing ? (
+        <Drawing name={name} src={drawing} />
+      ) : model ? (
+        // eslint-disable-next-line @next/next/no-img-element -- arquivo estático já no tamanho certo
+        <img
+          src={modelPoster(model, body)}
+          alt={`Movimento: ${name}`}
+          className="mx-auto aspect-square w-full max-w-80 rounded-xl bg-card-2 object-contain"
+        />
+      ) : null}
     </div>
   );
 }

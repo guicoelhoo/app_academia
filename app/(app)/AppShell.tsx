@@ -16,6 +16,7 @@ import { useAccount } from "@/lib/session/useAccount";
 import { signOutSafely } from "@/offline/signOut";
 import { cacheIllustrations, registerServiceWorker } from "@/offline/register";
 import { programImages } from "@/domain/illustrations";
+import { bodyFor } from "@/domain/models3d";
 import { useLogs } from "@/store/logs";
 
 export { useReadyAccount } from "@/lib/session/AccountContext";
@@ -58,9 +59,10 @@ export function AppShell({ children }: { children: ReactNode }) {
     if (userId) void registerServiceWorker();
   }, [userId]);
   const programData = ready?.program.data;
+  const figure = bodyFor(ready?.profile.onboarding);
   useEffect(() => {
-    if (programData) void cacheIllustrations(programImages(programData));
-  }, [programData]);
+    if (programData) void cacheIllustrations(programImages(programData, figure));
+  }, [programData, figure]);
 
   // Quem ainda não fez o primeiro acesso vai para as perguntas.
   // null = o servidor diz que não fez; ausente (cópia antiga do aparelho) conta como feito.

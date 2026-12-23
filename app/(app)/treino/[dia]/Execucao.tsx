@@ -466,7 +466,7 @@ function plannedLoad(
 /** O que fazer no primeiro treino da vida no app. Some quando ele é concluído. */
 function FirstWorkoutGuide() {
   const steps = [
-    ["Veja o movimento", "Toque em Ver vídeo ou Ver movimento antes de começar cada exercício."],
+    ["Veja o movimento", "Toque em Ver movimento antes de começar cada exercício."],
     [
       "Ache a sua carga",
       "Comece leve e toque em Achar minha carga. O app calcula o próximo peso para testar.",
@@ -629,9 +629,9 @@ function ExerciseCard({
             <Button
               size="sm"
               onClick={() => openSheet("art", e)}
-              aria-label={`${media.video ? "Ver vídeo" : "Ver movimento"}: ${shortName}`}
+              aria-label={`Ver movimento: ${shortName}`}
             >
-              <Icon name="play" size={18} /> {media.video ? "Ver vídeo" : "Ver movimento"}
+              <Icon name="play" size={18} /> Ver movimento
             </Button>
           ) : null}
           {canFind ? (
