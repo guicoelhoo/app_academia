@@ -1,4 +1,13 @@
-# Desenhos e vídeos dos exercícios
+# Modelos 3D, desenhos e vídeos dos exercícios
+
+## Modelos 3D (`3d/`)
+
+Adaptados do projeto [talktofit-3d-exercises](https://github.com/cihataykas/talktofit-3d-exercises), de Mustafa
+Cihat Aykaş, sob licença MIT (texto completo em `3d/LICENSE.txt`). O programa que os mostra (`src/player3d/`) vem do
+mesmo projeto, com a mesma licença.
+
+**Mudanças:** só o movimento certo de cada exercício, com os corpos divididos em partes comuns, os números guardados
+em 16 bits e tudo comprimido (`scripts/modelos3d.mts`). As capas são imagens tiradas dos modelos (`scripts/capas3d.mts`).
 
 ## Desenhos
 
@@ -18,4 +27,5 @@ em WebP (`scripts/videos.mts`). O número do arquivo é o do vídeo no wger (`ht
 
 ## Alcance
 
-Os arquivos desta pasta continuam sob a CC BY-SA 4.0. Ela vale só para eles, não para o código do app.
+Os desenhos e os vídeos continuam sob a CC BY-SA 4.0, e a pasta `3d/` sob a MIT. Elas valem só para esses arquivos,
+não para o código do app.

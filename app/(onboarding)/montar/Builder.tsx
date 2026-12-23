@@ -12,6 +12,8 @@ import { generateBase, resolve, type Plan, type PlanExercise } from "@/domain/bu
 import { LIBRARY, searchLibrary, type Equip } from "@/domain/builder/library";
 import { TEMPLATE, TEMPLATES, planFromTemplate, suggestTemplate } from "@/domain/builder/templates";
 import { addDays, diffDays, parseISO } from "@/domain/dates";
+import { bodyFor } from "@/domain/models3d";
+import { FigureContext } from "@/lib/session/AccountContext";
 import { planDraftSchema, type PlanDraft } from "@/domain/firstAccess";
 import { DOW_P, fmt } from "@/domain/format";
 import { onboardingFor, startOptions } from "@/domain/nextBlock";
@@ -72,12 +74,14 @@ export function BuilderPage() {
   )
     return <div className="min-h-dvh bg-bg" aria-busy="true" aria-label="Carregando" />;
   return (
-    <Builder
-      uid={account.profile.id}
-      onboarding={onboarding}
-      replaces={current?.id ?? null}
-      draft={current ? null : draft}
-    />
+    <FigureContext value={bodyFor(onboarding)}>
+      <Builder
+        uid={account.profile.id}
+        onboarding={onboarding}
+        replaces={current?.id ?? null}
+        draft={current ? null : draft}
+      />
+    </FigureContext>
   );
 }
 

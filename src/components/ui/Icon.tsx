@@ -48,6 +48,7 @@ const PATHS = {
     </>
   ),
   play: <path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none" />,
+  pause: <path d="M7 5.5h3.5v13H7zM13.5 5.5H17v13h-3.5z" fill="currentColor" stroke="none" />,
   share: (
     <>
       <circle cx="18" cy="5.5" r="2.5" />

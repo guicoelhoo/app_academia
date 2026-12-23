@@ -1,5 +1,6 @@
 "use client";
 import { createContext, use } from "react";
+import { type Body, bodyFor } from "@/domain/models3d";
 import type { Program } from "@/domain/program/schema";
 import type { Profile } from "./useAccount";
 
@@ -13,4 +14,13 @@ export const AccountContext = createContext<ReadyAccount | null>(null);
 /** Perfil e programa do usuário logado, ou null enquanto carrega. */
 export function useReadyAccount(): ReadyAccount | null {
   return use(AccountContext);
+}
+
+/** Corpo dos modelos 3D onde a conta não está no contexto (o montador de treino). */
+export const FigureContext = createContext<Body | null>(null);
+
+/** Corpo masculino ou feminino, pelo sexo que a pessoa respondeu. */
+export function useFigure(): Body {
+  const account = useReadyAccount();
+  return use(FigureContext) ?? bodyFor(account?.profile.onboarding);
 }

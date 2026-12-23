@@ -2,7 +2,7 @@
 // Escrito à mão (o Serwist para Turbopack ainda não suporta cacheComponents).
 //   páginas (HTML)      rede primeiro; sem rede, a última cópia boa daquela página
 //   /_next/static       cache primeiro (os nomes têm hash, nunca mudam)
-//   ícones e manifest   cópia na hora e atualiza por trás
+//   ícones, manifest e modelos 3D   cópia na hora e atualiza por trás
 // Dados (Supabase) não passam por aqui: ficam no IndexedDB, cuidados pelo próprio app.
 const CACHE = "brasa-v1";
 const PAGES = [
@@ -71,7 +71,11 @@ self.addEventListener("message", (event) => {
 async function cacheArt(paths) {
   const cache = await caches.open(CACHE);
   for (const path of paths) {
-    if (!/^\/exercicios\/(video\/)?\d+\.webp$/.test(path) || (await cache.match(path))) continue;
+    if (
+      !/^\/exercicios\/((video\/)?\d+|3d\/capas\/[a-z0-9-]+)\.webp$/.test(path) ||
+      (await cache.match(path))
+    )
+      continue;
     const res = await fetch(path);
     if (cacheable(res)) await cache.put(path, res);
   }
@@ -118,7 +122,9 @@ self.addEventListener("fetch", (event) => {
   if (isRsc) return event.respondWith(rsc(req, url));
   if (
     /\.(png|svg|webp|ico|webmanifest|woff2?)$/.test(url.pathname) ||
-    url.pathname === "/manifest.webmanifest"
+    url.pathname === "/manifest.webmanifest" ||
+    // Modelo 3D já aberto uma vez continua abrindo na academia sem sinal.
+    /^\/exercicios\/3d\/.+\.gz$/.test(url.pathname)
   )
     return event.respondWith(staleWhileRevalidate(req));
 });

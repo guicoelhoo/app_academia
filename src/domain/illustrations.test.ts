@@ -32,7 +32,7 @@ describe("ilustrações dos exercícios", () => {
     expect(video("Cadeira extensora")).toBeUndefined();
   });
   it("sem imagem do mesmo movimento, não mostra uma parecida", () => {
-    for (const n of ["Prancha", "Búlgaro no Smith", "Exercício meu"])
-      expect(mediaFor(n)).toBeNull();
+    expect(mediaFor("Exercício meu")).toBeNull();
+    expect(mediaFor("Prancha")).toMatchObject({ video: null, drawing: null });
   });
 });
