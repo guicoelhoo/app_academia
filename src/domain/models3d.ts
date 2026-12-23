@@ -4,7 +4,10 @@
 
 export type Body = "male" | "female";
 
-/** Corpo mostrado, pelo sexo respondido no primeiro acesso (profiles.onboarding). */
+/**
+ * Corpo mostrado, pelo sexo respondido no primeiro acesso (profiles.onboarding). Sem resposta, como
+ * em quem entrou com ficha de treinador, ou com "outro", fica o masculino.
+ */
 export function bodyFor(onboarding: unknown): Body {
   const sex = (onboarding as { body?: { sex?: unknown } } | null | undefined)?.body?.sex;
   return sex === "f" ? "female" : "male";

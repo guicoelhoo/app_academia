@@ -233,7 +233,7 @@ export class ExercisePlayer {
   private tick(time: number) {
     this.raf = 0;
     // Voltar de outra aba não pode pular o movimento.
-    const dt = Math.min(1 / 12, this.last ? (time - this.last) / 1000 : 0);
+    const dt = Math.min(1 / 4, this.last ? (time - this.last) / 1000 : 0);
     this.last = time;
     if (!this.loaded) return;
     const { skin } = this.loaded;
