@@ -2,7 +2,7 @@
 //
 // O tempo conta da primeira marcação até "Concluir treino". Quem marca algo e sai sem concluir
 // deixa o treino aberto: passado o limite e virado o dia, ele não está mais em andamento.
-import { isoOf } from "./dates";
+import { isoOf, parseISO } from "./dates";
 import { codeAt } from "./program/calendar";
 import type { Program } from "./program/schema";
 import { progressOf } from "./training";
@@ -67,6 +67,16 @@ export function finishPatch(s: SessionLog, today: string, now: number): Partial<
   if (isLeftOpen(s, today, now)) return { doneOn: startDay(s), finishedAt: null };
   return { doneOn: today, finishedAt: now, startedAt: s.startedAt ?? now };
 }
+
+/** Início de um treino registrado depois: meio-dia daquele dia, já que a hora não é conhecida. */
+export const noonOf = (day: string) => parseISO(day).getTime();
+
+/** O que gravar ao concluir um treino registrado num dia passado: sem duração. */
+export const finishPastPatch = (day: string): Partial<SessionLog> => ({
+  doneOn: day,
+  startedAt: noonOf(day),
+  finishedAt: null,
+});
 
 /**
  * Concluído num dia, mas começado em outro bem antes (o treino ficou aberto e foi finalizado

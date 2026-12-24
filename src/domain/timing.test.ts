@@ -5,8 +5,10 @@ import { fullSession, program, sessionsOf, START } from "./test-fixtures";
 import {
   durationMin,
   elapsedSec,
+  finishPastPatch,
   finishPatch,
   isLeftOpen,
+  noonOf,
   realDay,
   sortLeftOpen,
   startAfter,
@@ -97,6 +99,18 @@ describe("treino deixado aberto", () => {
     expect(p.doneOn).toBe(d0);
     expect(durationMin({ ...s, ...p })).toBe(65);
     expect(finishPatch(log(), d0, 9000)).toEqual({ doneOn: d0, finishedAt: 9000, startedAt: 9000 });
+  });
+
+  it("registro de outro dia: sem duração, e largado no meio fica aberto naquele dia", () => {
+    const next = addDays(d0, 1);
+    const done = log(finishPastPatch(d0));
+    expect(done.doneOn).toBe(d0);
+    expect(durationMin(done)).toBeNull();
+    expect(realDay(done)).toBeNull();
+    const half = { ...fullSession(0), startedAt: noonOf(d0) };
+    const r = sortLeftOpen(program, sessionsOf([[0, half]]), next, at(next, "00:10"));
+    expect(r.open).toEqual([0]);
+    expect(finishPatch(half, next, at(next, "00:10")).doneOn).toBe(d0);
   });
 
   it("concluído dias depois de começar: aponta o dia certo", () => {

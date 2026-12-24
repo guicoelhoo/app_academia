@@ -3,7 +3,8 @@
 import { Button, CheckRow, cx } from "@/components/ui/primitives";
 import { finishAlerts } from "@/domain/alerts";
 import { missingLoads } from "@/domain/firstWorkout";
-import { finishPatch } from "@/domain/timing";
+import { fmt } from "@/domain/format";
+import { finishPastPatch, finishPatch } from "@/domain/timing";
 import { progressOf } from "@/domain/training";
 import { substituteOf } from "@/domain/substitutes";
 import type { PlannedExercise } from "@/domain/program/calendar";
@@ -19,7 +20,18 @@ const FEELS: [Feel, string][] = [
 const shortName = (s: SessionLog, e: PlannedExercise) =>
   (substituteOf(s, e.id) ?? e).name.split(" (")[0];
 
-export function FinishSheet({ t, i, onDone }: { t: Training; i: number; onDone: () => void }) {
+export function FinishSheet({
+  t,
+  i,
+  past,
+  onDone,
+}: {
+  t: Training;
+  i: number;
+  /** Dia passado em que o treino está sendo registrado; null no treino de hoje. */
+  past: string | null;
+  onDone: () => void;
+}) {
   const { logs, program, today } = t;
   const s = logs.sessions[i] ?? { checked: {}, weights: {} };
   const left = progressOf(program, logs.sessions, i).setsLeft;
@@ -27,7 +39,7 @@ export function FinishSheet({ t, i, onDone }: { t: Training; i: number; onDone: 
   const noLoad = missingLoads(program, logs.sessions, i);
 
   function complete() {
-    logs.updateSession(i, finishPatch(s, today, Date.now()));
+    logs.updateSession(i, past ? finishPastPatch(past) : finishPatch(s, today, Date.now()));
     // A troca/recuperação do dia continua marcada: o Início mostra o treino feito hoje como concluído.
     onDone();
   }
@@ -80,7 +92,7 @@ export function FinishSheet({ t, i, onDone }: { t: Training; i: number; onDone: 
         </p>
       ))}
       <Button variant="primary" size="lg" block onClick={complete}>
-        Concluir treino
+        {past ? `Concluir em ${fmt(past)}` : "Concluir treino"}
       </Button>
     </div>
   );

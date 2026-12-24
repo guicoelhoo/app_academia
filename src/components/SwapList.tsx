@@ -1,19 +1,31 @@
 "use client";
 // Lista "Fazer outro treino hoje": troca o treino ativo do dia por outro da semana que ainda não
-// foi feito. O do dia continua na fila, no próximo dia de treino.
+// foi feito. O do dia continua na fila, no próximo dia de treino. Com `past`, registra um treino feito
+// num dia que já passou.
 import { useRouter } from "next/navigation";
 import { programDow } from "@/domain/dates";
 import { codeAt, weekOf } from "@/domain/program/calendar";
 import { DOW_P, fmt } from "@/domain/format";
-import { swapOptions } from "@/domain/schedule";
+import { pastOptions, swapOptions } from "@/domain/schedule";
 import { startDay } from "@/domain/timing";
 import type { Training } from "@/store/useTraining";
 import { Icon } from "./ui/Icon";
 
-export function SwapList({ t, onPick }: { t: Training; onPick: () => void }) {
+export function SwapList({
+  t,
+  past,
+  onPick,
+}: {
+  t: Training;
+  /** Registrar num dia passado, em vez de trocar o treino de hoje. */
+  past?: string;
+  onPick: () => void;
+}) {
   const router = useRouter();
   const { program, logs, today } = t;
-  const opts = swapOptions(program, logs.sessions, t.schedule, t.todayIdx >= 0);
+  const opts = past
+    ? pastOptions(program, logs.sessions, t.week)
+    : swapOptions(program, logs.sessions, t.schedule, t.todayIdx >= 0);
   if (!opts.length)
     return (
       <p className="text-mute">
@@ -35,7 +47,9 @@ export function SwapList({ t, onPick }: { t: Training; onPick: () => void }) {
   return (
     <div className="grid gap-2">
       <p className="text-sm text-mute">
-        Um treino por dia. O que estava previsto para hoje passa para o próximo dia de treino.
+        {past
+          ? "Qual treino você fez? Na próxima tela, marque as séries e anote as cargas."
+          : "Um treino por dia. O que estava previsto para hoje passa para o próximo dia de treino."}
       </p>
       {opts.map((i) => {
         const tpl = program.templates[codeAt(program, i)!];
@@ -43,9 +57,9 @@ export function SwapList({ t, onPick }: { t: Training; onPick: () => void }) {
           <button
             key={i}
             onClick={() => {
-              logs.setMakeup({ date: today, idx: i });
+              if (!past) logs.setMakeup({ date: today, idx: i });
               onPick();
-              router.push(`/treino/${i}`);
+              router.push(past ? `/treino/${i}?em=${past}` : `/treino/${i}`);
             }}
             className="press grid w-full grid-cols-[1fr_auto] items-center gap-3 border-t border-line py-3 text-left"
           >

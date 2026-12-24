@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
-import { buildSchedule, streak, swapOptions, weekCount } from "./schedule";
+import {
+  buildSchedule,
+  canRegisterOn,
+  pastOptions,
+  streak,
+  swapOptions,
+  weekCount,
+} from "./schedule";
+import { finishPastPatch } from "./timing";
 import { fullSession, program, START } from "./test-fixtures";
 import type { Makeup, Sessions } from "./types";
 
@@ -124,6 +132,46 @@ describe("trocar o treino de hoje", () => {
     const done = { ...sessions, ...did({ 7: 12 }) };
     expect(swapOptions(program, done, at(12, done), true)).toEqual([]);
     expect(swapOptions(program, {}, at(-1, {}), false)).toEqual([]);
+  });
+});
+
+describe("registrar treino em dia passado", () => {
+  const can = (day: number, iso: string, sessions: Sessions = {}, p = program) =>
+    canRegisterOn(p, START, d(day), at(day, sessions), iso);
+
+  it("só dia do bloco que já passou, sem outro treino", () => {
+    const s = did({ 0: 0 });
+    expect(can(3, d(1), s)).toBe(true);
+    expect(can(3, d(2), s)).toBe(true);
+    expect(can(3, d(0), s)).toBe(false);
+    expect(can(3, d(3), s)).toBe(false);
+    expect(can(3, d(4), s)).toBe(false);
+    expect(can(3, addDays(START, -1), s)).toBe(false);
+    expect(can(3, "ontem", s)).toBe(false);
+  });
+
+  it("não antes de a pessoa entrar, e continua valendo depois de treinar hoje", () => {
+    const joined = { ...program, joinedDate: d(2) };
+    expect(can(4, d(1), {}, joined)).toBe(false);
+    expect(can(4, d(2), {}, joined)).toBe(true);
+    expect(can(3, d(1), did({ 0: 3 }))).toBe(true);
+  });
+
+  it("oferece o que falta até a semana atual, com o de hoje e o Extra atrasado", () => {
+    const s = did({ 0: 0 });
+    expect(at(8, s).today).toBe(1);
+    expect(pastOptions(program, s, at(8, s).week)).toEqual([1, 2, 5, 6]);
+    const week = did(WEEK1);
+    expect(pastOptions(program, week, 0).every((i) => i >= 7 && i < 14)).toBe(true);
+  });
+
+  it("registrar ontem o que estava na vez de hoje passa hoje para o próximo", () => {
+    const s: Sessions = { ...did({ 0: 0 }) };
+    s[1] = { ...fullSession(1), ...finishPastPatch(d(4)) };
+    const q = at(5, s);
+    expect(q.dateOf(1)).toBe(d(4));
+    expect(q.today).toBe(5);
+    expect(q.trainedToday).toBe(false);
   });
 });
 

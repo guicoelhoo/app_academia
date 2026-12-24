@@ -7,6 +7,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { BottomSheet } from "@/components/BottomSheet";
 import { MusclePair } from "@/components/MuscleFigure";
 import { QuickActions } from "@/components/QuickActions";
+import { SwapList } from "@/components/SwapList";
 import { WeeklyCalendar } from "@/components/WeeklyCalendar";
 import { HowToButton, HowToRow, useHowTo } from "@/components/HowTo";
 import { WorkoutCard } from "@/components/WorkoutCard";
@@ -17,6 +18,7 @@ import { DOW_P, fmt } from "@/domain/format";
 import { codeAt, groupsOf, weekOf } from "@/domain/program/calendar";
 import { PREP } from "@/domain/program/prep";
 import type { WorkoutCode } from "@/domain/program/schema";
+import { canRegisterOn, pastOptions } from "@/domain/schedule";
 import { doneList, weekMainProgress } from "@/domain/training";
 import { useTraining, type Training } from "@/store/useTraining";
 
@@ -39,6 +41,7 @@ function TreinosView({ t }: { t: Training }) {
   const [sunday, setSunday] = useState(sundayOf(today));
   // Dia do bloco do card cujo menu "…" está aberto.
   const [menu, setMenu] = useState<number | null>(null);
+  const [registering, setRegistering] = useState(false);
   const router = useRouter();
 
   const { schedule } = t;
@@ -59,6 +62,10 @@ function TreinosView({ t }: { t: Training }) {
               ? "depois do bloco."
               : "descanso."
         }`;
+
+  const canRegister =
+    canRegisterOn(program, t.start, today, schedule, sel) &&
+    pastOptions(program, logs.sessions, t.week).length > 0;
 
   /** Abre uma semana do bloco: a atual volta para hoje; outra vai ao primeiro treino dela. */
   function openWeek(n: number) {
@@ -92,9 +99,16 @@ function TreinosView({ t }: { t: Training }) {
         }}
       />
       {empty ? (
-        <p className="-mt-4 text-ink-2" role="status">
-          {empty[0].toUpperCase() + empty.slice(1)}
-        </p>
+        <div className="-mt-4 grid gap-3">
+          <p className="text-ink-2" role="status">
+            {empty[0].toUpperCase() + empty.slice(1)}
+          </p>
+          {canRegister ? (
+            <Button block onClick={() => setRegistering(true)}>
+              Registrar treino deste dia
+            </Button>
+          ) : null}
+        </div>
       ) : null}
       {t.todayIdx < 0 ? <BeforeBlock t={t} /> : null}
       {schedule.finished ? (
@@ -191,6 +205,13 @@ function TreinosView({ t }: { t: Training }) {
         </Fold>
       </div>
 
+      <BottomSheet
+        open={registering}
+        onClose={() => setRegistering(false)}
+        title={`Treino de ${DOW_P[programDow(sel)]}, ${fmt(sel)}`}
+      >
+        {registering ? <SwapList t={t} past={sel} onPick={() => setRegistering(false)} /> : null}
+      </BottomSheet>
       <BottomSheet
         open={menu != null}
         onClose={() => setMenu(null)}

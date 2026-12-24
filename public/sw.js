@@ -150,6 +150,13 @@ async function staleWhileRevalidate(req) {
   return hit || net;
 }
 
+/**
+ * Cópia sem o endereço de quando foi guardada: assim vale o endereço pedido, com os parâmetros
+ * (/treino/3?em=2026-12-23). Com o original, o app abria a página sem eles.
+ */
+const asAsked = (hit) =>
+  new Response(hit.body, { status: hit.status, statusText: hit.statusText, headers: hit.headers });
+
 /** Página: rede primeiro (com limite de tempo); sem rede, a cópia daquela página. */
 async function page(req, url) {
   const cache = await caches.open(CACHE);
@@ -159,7 +166,7 @@ async function page(req, url) {
     return res;
   } catch {
     const hit = await cache.match(url.pathname);
-    if (hit) return hit;
+    if (hit) return asAsked(hit);
     const home = await cache.match("/");
     return home || Response.error();
   }
@@ -175,7 +182,7 @@ async function rsc(req, url) {
   } catch {
     const cache = await caches.open(CACHE);
     const hit = await cache.match(url.pathname);
-    if (hit) return hit;
+    if (hit) return asAsked(hit);
     return Response.error();
   }
 }

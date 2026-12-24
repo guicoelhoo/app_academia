@@ -165,6 +165,35 @@ export function swapOptions(
 }
 
 /**
+ * Dia passado em que dá para registrar um treino que ficou sem marcar: dentro do bloco, a partir da
+ * entrada da pessoa, e sem outro treino (um por dia).
+ */
+export function canRegisterOn(
+  program: Program,
+  start: string,
+  today: string,
+  s: Schedule,
+  iso: string,
+): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso >= today || iso < start) return false;
+  if (program.joinedDate && iso < program.joinedDate) return false;
+  return s.slotOn(iso) == null && !(s.finished && iso > s.end);
+}
+
+/**
+ * Treinos que podem ter sido feitos num dia passado: tudo que falta até a semana atual, mesmo o
+ * Extra atrasado e o previsto para hoje (a fila empurra para hoje o que não foi marcado ontem).
+ * Se não falta nada, os da próxima semana.
+ */
+export function pastOptions(program: Program, sessions: Sessions, week: number): number[] {
+  const left = [...Array(BLOCK_DAYS).keys()].filter(
+    (i) => codeAt(program, i) && !sessions[i]?.doneOn,
+  );
+  const now = left.filter((i) => weekOf(i) <= week);
+  return now.length ? now : left.filter((i) => weekOf(i) === week + 1);
+}
+
+/**
  * "n de N treinos" da semana do calendário que começa em `monday`: os feitos, os marcados e os dias
  * que passaram sem treino. Um treino em dia de folga repõe uma falta, em vez de somar outro.
  */
