@@ -103,6 +103,22 @@ export function ExerciseArt({ name }: { name: string }) {
   );
 }
 
+/** Modelo 3D pelo id do acervo; sem internet, fica a capa. */
+export function MoveArt({ model, name }: { model: string; name: string }) {
+  const body = useFigure();
+  const [failed, setFailed] = useState(false);
+  if (!failed)
+    return <Exercise3D id={model} body={body} name={name} onFail={() => setFailed(true)} />;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- arquivo estático já no tamanho certo
+    <img
+      src={modelPoster(model, body)}
+      alt={`Movimento: ${name}`}
+      className="mx-auto aspect-square w-full max-w-80 rounded-xl bg-card-2 object-contain"
+    />
+  );
+}
+
 function Video({
   name,
   src,

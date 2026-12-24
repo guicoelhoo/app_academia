@@ -8,6 +8,7 @@ import { ExerciseArt, ExerciseThumb } from "@/components/ExerciseArt";
 import { RestTimer, type Rest } from "@/components/RestTimer";
 import { Celebrate, type Party } from "@/components/Celebrate";
 import { WorkoutRecapView } from "@/components/Recap";
+import { HowToRow, Steps, useHowTo } from "@/components/HowTo";
 import { Icon } from "@/components/ui/Icon";
 import { Button, CheckRow, Chip, cx } from "@/components/ui/primitives";
 import { executionAlerts } from "@/domain/alerts";
@@ -24,7 +25,9 @@ import {
   type PlannedExercise,
 } from "@/domain/program/calendar";
 import { effortText, isFirstWorkout, needsLoad, withLoad } from "@/domain/firstWorkout";
+import { lightSets, lightSetsTarget, muscleGroups } from "@/domain/howTo";
 import { mediaFor } from "@/domain/illustrations";
+import { warmupText } from "@/domain/loads";
 import {
   durationMin,
   loadHint,
@@ -195,6 +198,33 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
 
   const openSheet = (kind: SheetKind, e: PlannedExercise) => setSheet({ kind, e });
 
+  /** Séries leves que o aquecimento da ficha pede para este exercício. */
+  const askedFor = (e: PlannedExercise) =>
+    tpl.warmup.map(lightSets).find((l) => l?.plan && lightSetsTarget(l.name, exs)?.id === e.id)
+      ?.plan ?? null;
+  const how = useHowTo(muscleGroups(exs), (text) => {
+    const light = lightSets(text);
+    if (!light) return null;
+    const e = lightSetsTarget(light.name, exs);
+    const used = e && (substituteOf(s, e.id) ?? e);
+    const name = used?.name.split(" (")[0] ?? light.name;
+    const sub =
+      e && used
+        ? warmupText(
+            plannedLoad(program, e, s, logs.sessions, i, tr),
+            used.ico,
+            barFor(getWorkoutPrefs(), "key" in used ? used.key : e.id, used.name),
+            light.plan,
+          )
+        : "Com metade da carga de hoje, sem cansar";
+    return {
+      label: light.name ? `Séries leves: ${name}` : "Séries leves antes do 1º exercício",
+      sub,
+      title: "Séries leves",
+      body: <LightSetsHelp name={name} sets={sub} />,
+    };
+  });
+
   function undo() {
     logs.updateSession(i, { doneOn: null, skipAck: false, finishedAt: null });
     setOpen(upNext(s, null));
@@ -322,11 +352,11 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
               onToggle={() => openItem(open === "warm" ? null : "warm")}
             >
               {tpl.warmup.map((x, n) => (
-                <CheckRow
+                <HowToRow
                   key={n}
+                  {...how.row(x)}
                   checked={!!s.checked[`w${n}`]}
                   onToggle={() => toggle(`w${n}`)}
-                  label={x}
                   disabled={!editable}
                 />
               ))}
@@ -351,11 +381,11 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
               onToggle={() => openItem(open === "cool" ? null : "cool")}
             >
               {tpl.cooldown.map((x, n) => (
-                <CheckRow
+                <HowToRow
                   key={n}
+                  {...how.row(x)}
                   checked={!!s.checked[`c${n}`]}
                   onToggle={() => toggle(`c${n}`)}
-                  label={x}
                   disabled={!editable}
                 />
               ))}
@@ -422,6 +452,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
             barbell={(sheetSub ?? sheet.e).ico === "barbell"}
             dumbbell={(sheetSub ?? sheet.e).ico === "dumbbell"}
             initial={plannedLoad(program, sheet.e, s, logs.sessions, i, tr)}
+            asked={askedFor(sheet.e)}
           />
         ) : sheet?.kind === "art" ? (
           <div className="grid gap-3">
@@ -470,6 +501,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
           />
         ) : null}
       </BottomSheet>
+      {how.sheet}
       <Celebrate party={party} setParty={setParty} />
       <BottomSheet open={recap} onClose={() => setRecap(false)} title="Treino concluído">
         {recap ? (
@@ -525,6 +557,28 @@ function plannedLoad(
 function canPlates(s: SessionLog, e: PlannedExercise) {
   const ico = (substituteOf(s, e.id) ?? e).ico;
   return !e.cardio && ico !== "body" && (e.main || ico === "barbell");
+}
+
+/** O que são as séries leves antes do exercício. */
+function LightSetsHelp({ name, sets }: { name: string | null; sets: string }) {
+  return (
+    <div className="grid gap-4">
+      <p>
+        {name ? <b className="block">{name}</b> : null}
+        {sets}
+      </p>
+      <Steps
+        steps={[
+          "Faça o mesmo movimento do exercício, com pouco peso, para o corpo se preparar.",
+          "Suba o peso aos poucos e pare bem antes de cansar.",
+          "Entre elas, descanse só o tempo de trocar o peso.",
+        ]}
+      />
+      <p className="text-sm text-mute">
+        Elas não contam como séries do treino. Não precisa anotar a carga.
+      </p>
+    </div>
+  );
 }
 
 /** Com série marcada, trocar misturaria cargas de dois exercícios. */

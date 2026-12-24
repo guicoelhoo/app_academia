@@ -6,6 +6,7 @@
 // Sem par, o app mostra o músculo.
 import { type Body, MODEL, MODEL_BY_NAME, modelPoster } from "./models3d";
 import { LIB, LIBRARY } from "./builder/library";
+import { howTo, muscleGroups } from "./howTo";
 import type { Program } from "./program/schema";
 
 /** Chave da biblioteca → número no acervo. */
@@ -233,14 +234,21 @@ export function mediaFor(name: string): ExerciseMedia | null {
  * Imagens de todos os exercícios de uma ficha, sem repetir. Os vídeos não ficam offline, e o modelo
  * 3D fica depois de aberto uma vez.
  */
-export const programImages = (p: Pick<Program, "templates">, body: Body): string[] => [
-  ...new Set(
-    Object.values(p.templates)
+export const programImages = (p: Pick<Program, "templates" | "recovery">, body: Body): string[] => [
+  ...new Set([
+    ...Object.values(p.templates)
       .flatMap((t) => [...t.main, ...t.acc])
       .map((e) => mediaFor(e.name))
       .flatMap((m) => [m?.model && modelPoster(m.model, body), m?.drawing, m?.video?.poster])
       .filter((x) => typeof x === "string"),
-  ),
+    // Aquecimento, desaquecimento e mobilidade: a capa do modelo.
+    ...[
+      ...Object.values(p.templates).flatMap((t) =>
+        [...t.warmup, ...t.cooldown].flatMap((x) => howTo(x, muscleGroups([...t.main, ...t.acc]))),
+      ),
+      ...p.recovery.flows.flatMap((f) => f.items.flatMap((x) => howTo(x))),
+    ].flatMap((m) => (m.model ? [modelPoster(m.model, body)] : [])),
+  ]),
 ];
 
 /** Chaves ligadas que não existem na biblioteca (conferido no teste). */

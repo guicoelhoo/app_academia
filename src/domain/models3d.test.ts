@@ -38,7 +38,7 @@ describe("modelos 3D", () => {
     expect(dir("capas")).toHaveLength(MODEL_IDS.size * 2);
     expect(new Set(dir("corpos"))).toEqual(bodies);
     expect(dir("aparelhos")).toHaveLength(equipment.size);
-  });
+  }, 20_000); // descompacta centenas de arquivos: com a máquina ocupada, passa dos 5 s padrão
   it("acha pelo nome da ficha, e o que tem modelo próprio não usa o parecido", () => {
     const model = (n: string) => mediaFor(n)?.model;
     expect(model("Supino reto com barra")).toBe("barbell-bench-press");
