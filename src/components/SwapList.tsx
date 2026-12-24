@@ -6,6 +6,7 @@ import { programDow } from "@/domain/dates";
 import { codeAt, weekOf } from "@/domain/program/calendar";
 import { DOW_P, fmt } from "@/domain/format";
 import { swapOptions } from "@/domain/schedule";
+import { startDay } from "@/domain/timing";
 import type { Training } from "@/store/useTraining";
 import { Icon } from "./ui/Icon";
 
@@ -22,6 +23,8 @@ export function SwapList({ t, onPick }: { t: Training; onPick: () => void }) {
     );
 
   const sub = (i: number) => {
+    if (t.leftOpen.includes(i))
+      return `Semana ${weekOf(i) + 1} · Ficou sem concluir em ${fmt(startDay(logs.sessions[i])!)}`;
     const when = t.schedule.dateOf(i);
     const wk = `Semana ${weekOf(i) + 1}`;
     return when

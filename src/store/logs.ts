@@ -40,7 +40,7 @@ export type Checkin = {
 };
 export type SyncStatus = "synced" | "saving" | "local";
 
-type LogState = {
+export type LogState = {
   ready: boolean;
   userId: string | null;
   programId: string | null;

@@ -23,6 +23,7 @@ import { PREP } from "@/domain/program/prep";
 import { workoutRecap } from "@/domain/recap";
 import { swapOptions, weekCount } from "@/domain/schedule";
 import { substituteOf } from "@/domain/substitutes";
+import { startDay } from "@/domain/timing";
 import { doneList, progressOf } from "@/domain/training";
 import { readSeen } from "@/offline/device";
 import { useTraining, type Training } from "@/store/useTraining";
@@ -141,6 +142,7 @@ function InicioView({ t }: { t: Training }) {
     state,
     first: isFirstWorkout(program, logs.sessions),
     blockOver: schedule.finished,
+    open: t.leftOpen[0] ?? null,
     checkin: isSunday && !logs.checkins[checkinWeek],
     prep: PREP.some((_, n) => !logs.prep[n]),
     step: !!step && !skipped,
@@ -165,7 +167,9 @@ function InicioView({ t }: { t: Training }) {
   else if (state === "todo")
     actions = (
       <Link href={`/treino/${slot}`} className={primary}>
-        {progressOf(program, logs.sessions, slot!).done ? "Continuar treino" : "Começar treino"}
+        {progressOf(program, logs.sessions, slot!).done && !t.leftOpen.includes(slot!)
+          ? "Continuar treino"
+          : "Começar treino"}
       </Link>
     );
   else if (state === "done")
@@ -216,6 +220,18 @@ function InicioView({ t }: { t: Training }) {
         />
       );
       break;
+    case "open": {
+      const x = reminder.slot;
+      const p = progressOf(program, logs.sessions, x);
+      note = (
+        <Reminder
+          title={`${program.templates[codeAt(program, x)!].name} ficou sem concluir`}
+          sub={`Você fez ${p.setsDone} de ${p.setsTotal} séries em ${fmt(startDay(logs.sessions[x])!)}. Toque para resolver.`}
+          href={`/treino/${x}`}
+        />
+      );
+      break;
+    }
     case "prep":
       note = (
         <Reminder

@@ -6,6 +6,9 @@ import { isoOf } from "@/domain/dates";
 
 const KEY = "brasa:dia";
 
+/** Hora atual, lida só no navegador, junto com o "hoje". */
+export const nowMs = () => Date.now();
+
 export function todayISO(): string {
   if (process.env.NODE_ENV !== "production" && typeof window !== "undefined") {
     const q = new URLSearchParams(window.location.search).get("dia");

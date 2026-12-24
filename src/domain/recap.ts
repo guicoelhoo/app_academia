@@ -11,14 +11,8 @@ import {
   weekOf,
 } from "./program/calendar";
 import type { MuscleGroup, Program } from "./program/schema";
-import {
-  doneList,
-  durationMin,
-  previousVolume,
-  progressOf,
-  sessionVolume,
-  weekMainProgress,
-} from "./training";
+import { durationMin } from "./timing";
+import { doneList, previousVolume, progressOf, sessionVolume, weekMainProgress } from "./training";
 import type { PrRecord, Sessions } from "./types";
 
 type Prs = Record<string, PrRecord | undefined>;
@@ -59,7 +53,7 @@ export function workoutRecap(
     volume,
     volumeDiff: volume && before ? volume - before : null,
     sets: { done: pr.setsDone, total: pr.setsTotal },
-    minutes: min != null && min >= 5 && min <= 240 ? min : null,
+    minutes: min != null && min >= 5 ? min : null,
     groups: groupsOf(program, c),
     records: program.prs
       .filter((p) => own.has(p.key) && prs[p.key]?.d === s.doneOn)

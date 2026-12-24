@@ -6,6 +6,7 @@ const base: Opts = {
   state: "todo",
   first: false,
   blockOver: false,
+  open: null,
   checkin: false,
   prep: false,
   step: false,
@@ -22,6 +23,13 @@ describe("lembrete do Início", () => {
     expect(kind({ state: "before", first: true, prep: true, step: true })).toBe("prep");
     expect(kind({ state: "before", first: true, step: true })).toBe("step");
     expect(kind({ state: "before", first: true, weightDays: 9, next: false })).toBeNull();
+  });
+  it("treino deixado aberto vem antes de tudo, menos do fim do bloco", () => {
+    expect(homeReminder({ ...base, open: 9, first: true, checkin: true })).toEqual({
+      kind: "open",
+      slot: 9,
+    });
+    expect(kind({ open: 9, state: "done", blockOver: true })).toBe("nextBlock");
   });
   it("domingo: o check-in vem antes dos passos e do peso", () =>
     expect(kind({ checkin: true, step: true, weightDays: 9 })).toBe("checkin"));

@@ -26,7 +26,8 @@ import {
 } from "@/domain/program/calendar";
 import type { WorkoutCode } from "@/domain/program/schema";
 import { mealsTotals } from "@/domain/nutrition";
-import { bestPr, doneList, durationMin, sessionVolume } from "@/domain/training";
+import { durationMin } from "@/domain/timing";
+import { bestPr, doneList, sessionVolume } from "@/domain/training";
 import { mealsDayOf } from "@/store/logs";
 import { useTraining, type Training } from "@/store/useTraining";
 import { CheckinSheet } from "../CheckinSheet";
@@ -378,9 +379,7 @@ function TreinoStats({
   const topM = Object.entries(musc)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3);
-  const durs = sess
-    .map((x) => ({ x: X(x.d), y: durationMin(x.s) ?? 0 }))
-    .filter((p) => p.y >= 5 && p.y <= 240);
+  const durs = sess.map((x) => ({ x: X(x.d), y: durationMin(x.s) ?? 0 })).filter((p) => p.y >= 5);
   const avgD = durs.length ? Math.round(durs.reduce((a, p) => a + p.y, 0) / durs.length) : null;
 
   const lead = parseISO(st).getDay();

@@ -1,8 +1,9 @@
 "use client";
 // Folha "Finalizar treino": como foi, dor, notas e os avisos neutros. Porte de finishSheet().
 import { Button, CheckRow, cx } from "@/components/ui/primitives";
-import { finishAlerts, finishDecision } from "@/domain/alerts";
+import { finishAlerts } from "@/domain/alerts";
 import { missingLoads } from "@/domain/firstWorkout";
+import { finishPatch } from "@/domain/timing";
 import { progressOf } from "@/domain/training";
 import { substituteOf } from "@/domain/substitutes";
 import type { PlannedExercise } from "@/domain/program/calendar";
@@ -26,12 +27,7 @@ export function FinishSheet({ t, i, onDone }: { t: Training; i: number; onDone: 
   const noLoad = missingLoads(program, logs.sessions, i);
 
   function complete() {
-    if (finishDecision(s, left.length) === "ask-reason") {
-      logs.updateSession(i, { skipAck: true });
-      return;
-    }
-    const now = Date.now();
-    logs.updateSession(i, { doneOn: today, finishedAt: now, startedAt: s.startedAt ?? now });
+    logs.updateSession(i, finishPatch(s, today, Date.now()));
     // A troca/recuperação do dia continua marcada: o Início mostra o treino feito hoje como concluído.
     onDone();
   }
@@ -39,8 +35,7 @@ export function FinishSheet({ t, i, onDone }: { t: Training; i: number; onDone: 
   return (
     <div className="grid gap-3.5">
       <p className="text-mute">
-        {left.length ? `${left.length} séries ainda sem marcar.` : "Todas as séries marcadas."} Como
-        foi?
+        {left.length ? "Como foi?" : "Todas as séries marcadas. Como foi?"}
       </p>
       <div className="grid grid-cols-3 gap-2" role="group" aria-label="Como foi">
         {FEELS.map(([v, label]) => (
@@ -85,7 +80,7 @@ export function FinishSheet({ t, i, onDone }: { t: Training; i: number; onDone: 
         </p>
       ))}
       <Button variant="primary" size="lg" block onClick={complete}>
-        {s.skipAck ? "Concluir mesmo assim" : "Concluir treino"}
+        Concluir treino
       </Button>
     </div>
   );
