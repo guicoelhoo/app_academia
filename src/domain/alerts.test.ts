@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
-import { executionAlerts, finishAlerts, finishDecision } from "./alerts";
+import { executionAlerts, finishAlerts } from "./alerts";
 import { mealsTotals, proteinHit } from "./nutrition";
 import { fullSession, program, sessionsOf, START } from "./test-fixtures";
 import { weeklySummary } from "./weekly-summary";
@@ -38,20 +38,24 @@ describe("avisos da execução", () => {
 });
 
 describe("finalizar com séries puladas", () => {
-  it("primeira tentativa pede o motivo; com nota ou na segunda, conclui", () => {
-    expect(finishDecision({ checked: {}, weights: {} }, 3)).toBe("ask-reason");
-    expect(finishDecision({ checked: {}, weights: {}, skipAck: true }, 3)).toBe("complete");
-    expect(finishDecision({ checked: {}, weights: {}, notes: "aparelho ocupado" }, 3)).toBe(
-      "complete",
+  const text = (checked: Record<string, boolean>) =>
+    finishAlerts(program, sessionsOf([[0, { checked, weights: {} }]]), 0).map((a) => a.text);
+  const all = fullSession(0).checked;
+  const sets = Object.keys(all).filter((k) => !/^[wc]\d/.test(k));
+
+  it("diz quantas faltam, de quais exercícios, e que o treino conta", () => {
+    const some = Object.fromEntries(sets.slice(-3).map((k) => [k, true]));
+    expect(text(some)[0]).toMatch(
+      /^Faltam 15 séries \(Puxada frente pegada aberta.*conta como feito/,
     );
-    expect(finishDecision({ checked: {}, weights: {} }, 0)).toBe("complete");
+    const one = { ...all };
+    delete one[sets[0]];
+    expect(text(one)[0]).toMatch(/^Falta 1 série \(/);
   });
 
-  it("lista os exercícios que ficaram", () => {
-    const s = sessionsOf([[0, { checked: {}, weights: {}, skipAck: true }]]);
-    expect(finishAlerts(program, s, 0)[0].text).toMatch(
-      /^Ficaram 18 séries sem marcar \(Puxada frente pegada aberta/,
-    );
+  it("nenhuma marcada, ou todas", () => {
+    expect(text({})[0]).toMatch(/^Você não marcou nenhuma série\./);
+    expect(text(all)).toEqual([]);
   });
 });
 

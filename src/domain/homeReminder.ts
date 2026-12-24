@@ -5,7 +5,8 @@ export type HomeState = "before" | "todo" | "done" | "rest" | "over";
 
 export type HomeReminder =
   | { kind: "nextBlock" | "checkin" | "prep" | "guide" | "step" | "next" }
-  | { kind: "weight" | "scan"; days: number };
+  | { kind: "weight" | "scan"; days: number }
+  | { kind: "open"; slot: number };
 
 /** Passado o segundo número, a pessoa já mostrou que não quer: para de insistir. */
 export const WEIGHT_DAYS = [7, 30] as const;
@@ -20,6 +21,8 @@ export function homeReminder(o: {
   first: boolean;
   /** O bloco acabou com o treino de hoje. */
   blockOver: boolean;
+  /** Treino de outro dia com séries feitas e não concluído. */
+  open: number | null;
   /** Domingo com check-in por fazer. */
   checkin: boolean;
   /** Falta algo da lista de antes do bloco. */
@@ -33,6 +36,7 @@ export function homeReminder(o: {
   next: boolean;
 }): HomeReminder | null {
   if (o.state === "done" && o.blockOver) return { kind: "nextBlock" };
+  if (o.open != null) return { kind: "open", slot: o.open };
   if (o.state === "before" && o.prep) return { kind: "prep" };
   if (o.state === "todo" && o.first) return { kind: "guide" };
   if (o.checkin) return { kind: "checkin" };

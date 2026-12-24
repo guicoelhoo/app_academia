@@ -28,14 +28,8 @@ import { effortText, isFirstWorkout, needsLoad, withLoad } from "@/domain/firstW
 import { lightSets, lightSetsTarget, muscleGroups } from "@/domain/howTo";
 import { mediaFor } from "@/domain/illustrations";
 import { warmupText } from "@/domain/loads";
-import {
-  durationMin,
-  loadHint,
-  prRepsFor,
-  prUpdateFor,
-  progressOf,
-  trend,
-} from "@/domain/training";
+import { durationMin, elapsedSec, realDay, startAfter, startDay } from "@/domain/timing";
+import { loadHint, prRepsFor, prUpdateFor, progressOf, trend } from "@/domain/training";
 import { swapOptions } from "@/domain/schedule";
 import {
   alternativesFor,
@@ -92,7 +86,9 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
   const wk = weekOf(i);
   const W = program.weeks[wk];
   const s: SessionLog = logs.sessions[i] ?? { checked: {}, weights: {} };
-  const editable = i === t.activeIdx && !s.doneOn;
+  // Feito em parte num outro dia e nunca concluído: antes de marcar mais nada, a pessoa resolve.
+  const leftOpen = t.leftOpen.includes(i);
+  const editable = i === t.activeIdx && !s.doneOn && !leftOpen;
   const pr = progressOf(program, logs.sessions, i);
   const tr = editable ? trend(program, logs.sessions, i) : null;
   const alerts = editable
@@ -161,7 +157,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
     const checked = { ...s.checked };
     if (on) checked[key] = true;
     else delete checked[key];
-    logs.updateSession(i, { checked, startedAt: s.startedAt ?? (on ? clock() : null) });
+    logs.updateSession(i, { checked, startedAt: startAfter(s, checked, clock()) });
     if (on && restSec && prefs.sound) unlockSound();
     // Carga posta por "Achar minha carga" vira recorde quando a série é feita, não antes.
     if (on && e && !substituteOf(s, e.id)) checkPr(e, s.weights[key] ?? "");
@@ -230,6 +226,19 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
     setOpen(upNext(s, null));
   }
 
+  /** Conclui, ou corrige, no dia em que o treino foi feito. Sem duração: o relógio não vale. */
+  function doneOnDay(day: string) {
+    logs.updateSession(i, { doneOn: day, finishedAt: null });
+    setOpen(null);
+  }
+
+  /** Apaga o que ficou marcado do outro dia. As cargas digitadas ficam. */
+  function restart() {
+    const blank = { checked: {}, startedAt: null, feel: null, pain: false, skipAck: false };
+    logs.updateSession(i, blank);
+    if (i === t.activeIdx) setOpen(upNext({ ...s, ...blank }, null));
+  }
+
   function makeup() {
     logs.setMakeup({ date: today, idx: i });
     setOpen(upNext(s, null));
@@ -240,24 +249,57 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
   let foot: React.ReactNode;
   if (s.doneOn) {
     const dur = durationMin(s);
+    const day = realDay(s);
+    // Concluído depois, no dia em que foi feito: ainda dá para voltar atrás.
+    const late = !!s.startedAt && !s.finishedAt;
     foot = (
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <Chip>
-          <Icon name="check" size={18} className="text-acc" />
-          Concluído em {fmt(s.doneOn)}
-          {s.feel ? ` · ${FEEL_LABEL[s.feel]}` : ""}
-          {dur ? ` · ${dur} min` : ""}
-        </Chip>
-        <span className="flex flex-none gap-2">
-          {i === t.activeIdx || s.doneOn === today ? (
-            <Button size="sm" variant="ghost" onClick={undo}>
-              Desfazer
+      <div className="grid gap-3">
+        {day ? (
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm text-ink-2">
+              Você começou este treino em {fmt(day)}. Foi nesse dia que treinou?
+            </p>
+            <Button size="sm" className="flex-none" onClick={() => doneOnDay(day)}>
+              Passar para {fmt(day)}
             </Button>
-          ) : null}
-          <Button size="sm" onClick={() => setRecap(true)}>
-            Resumo
-          </Button>
-        </span>
+          </div>
+        ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Chip>
+            <Icon name="check" size={18} className="text-acc" />
+            Concluído em {fmt(s.doneOn)}
+            {s.feel ? ` · ${FEEL_LABEL[s.feel]}` : ""}
+            {dur ? ` · ${dur} min` : ""}
+          </Chip>
+          <span className="flex flex-none gap-2">
+            {i === t.activeIdx || s.doneOn === today || late ? (
+              <Button size="sm" variant="ghost" onClick={undo}>
+                Desfazer
+              </Button>
+            ) : null}
+            <Button size="sm" onClick={() => setRecap(true)}>
+              Resumo
+            </Button>
+          </span>
+        </div>
+      </div>
+    );
+  } else if (leftOpen) {
+    const day = startDay(s)!;
+    foot = (
+      <div className="grid gap-2">
+        <p className="text-center text-sm text-ink-2">
+          Você fez {pr.setsDone} de {pr.setsTotal} séries em {fmt(day)} e não concluiu.
+        </p>
+        <Button variant="primary" size="lg" block onClick={() => doneOnDay(day)}>
+          Concluir em {fmt(day)}
+        </Button>
+        <Button block onClick={restart}>
+          Começar do zero
+        </Button>
+        <p className="text-center text-sm text-mute">
+          Começar do zero apaga as marcações e mantém as cargas.
+        </p>
       </div>
     );
   } else if (editable) {
@@ -289,12 +331,24 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
       </div>
     );
   } else {
-    foot = (
-      <p className="text-center font-semibold text-mute">
-        {t.schedule.trainedToday ? "Você já treinou hoje. Este fica para " : "Disponível "}
-        {DOW_P[programDow(when)]}, {fmt(when)}
-      </p>
-    );
+    const wait = `${DOW_P[programDow(when)]}, ${fmt(when)}`;
+    foot =
+      t.schedule.trainedToday && activeCode ? (
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm text-mute">
+            Você já concluiu o {program.templates[activeCode].name} hoje. Este fica para {wait}.
+          </p>
+          <Link
+            href={`/treino/${t.activeIdx}`}
+            replace
+            className="press inline-flex min-h-11 flex-none items-center rounded-xl bg-card-2 px-4 font-bold"
+          >
+            Ver {program.templates[activeCode].name}
+          </Link>
+        </div>
+      ) : (
+        <p className="text-center font-semibold text-mute">Disponível {wait}</p>
+      );
   }
 
   return (
@@ -702,7 +756,7 @@ function Item({
 
 function Elapsed({ s, fallback }: { s: SessionLog; fallback: number }) {
   const [now, setNow] = useState(0);
-  const running = !!s.startedAt && !s.doneOn;
+  const running = elapsedSec(s, now) != null;
   useEffect(() => {
     if (!running) return;
     const tick = () => setNow(Date.now());
@@ -713,11 +767,13 @@ function Elapsed({ s, fallback }: { s: SessionLog; fallback: number }) {
       clearInterval(id);
     };
   }, [running]);
-  const secs = running && now ? Math.max(0, Math.floor((now - s.startedAt!) / 1000)) : 0;
+  const secs = now ? elapsedSec(s, now) : null;
   return (
     <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-ink-2 tabular-nums">
       <Icon name="timer" size={18} />
-      {running ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}` : `~${fallback}′`}
+      {secs != null
+        ? `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`
+        : `~${fallback}′`}
     </span>
   );
 }

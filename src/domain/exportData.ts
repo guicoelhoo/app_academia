@@ -8,7 +8,8 @@ import { exerciseList, setKeys, weekOf } from "./program/calendar";
 import type { Program } from "./program/schema";
 import { isTimed, typedReps } from "./reps";
 import { loadKey, repsFor, substituteOf } from "./substitutes";
-import { doneList, durationMin, progressOf, sessionVolume } from "./training";
+import { durationMin } from "./timing";
+import { doneList, progressOf, sessionVolume } from "./training";
 import type { MealsDay, PrRecord, Sessions } from "./types";
 
 export type ExportInput = {

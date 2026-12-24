@@ -32,9 +32,6 @@ export function progressOf(program: Program, sessions: Sessions, i: number) {
   };
 }
 
-export const durationMin = (s: Sessions[number]) =>
-  s?.startedAt && s?.finishedAt ? Math.round((s.finishedAt - s.startedAt) / 60000) : null;
-
 /** Treinos concluídos, em ordem de data. */
 export function doneList(program: Program, sessions: Sessions) {
   return Object.entries(sessions)
