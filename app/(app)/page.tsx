@@ -21,7 +21,7 @@ import { homeReminder, type HomeState } from "@/domain/homeReminder";
 import { BLOCK_DAYS, codeAt, exerciseList, groupsOf, weekOf } from "@/domain/program/calendar";
 import { PREP } from "@/domain/program/prep";
 import { workoutRecap } from "@/domain/recap";
-import { swapOptions } from "@/domain/schedule";
+import { swapOptions, weekCount } from "@/domain/schedule";
 import { substituteOf } from "@/domain/substitutes";
 import { doneList, progressOf } from "@/domain/training";
 import { readSeen } from "@/offline/device";
@@ -472,11 +472,9 @@ function WeekBars({ t }: { t: Training }) {
         : t.schedule.missedOn(iso)
           ? "sem treino"
           : "descanso";
-    return { name, iso, done, planned: slot != null, missed: t.schedule.missedOn(iso), label };
+    return { name, iso, done, planned: slot != null, label };
   });
-  const n = days.filter((d) => d.done).length;
-  // Previstos da semana: os feitos, os que faltam e os que passaram sem treino.
-  const total = days.filter((d) => d.done || d.planned || d.missed).length;
+  const { done: n, total } = weekCount(t.program, t.start, monday, t.schedule, t.logs.sessions);
   return (
     <section className="grid gap-4">
       <SectionTitle

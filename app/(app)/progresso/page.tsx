@@ -833,7 +833,7 @@ function Wins({ t }: { t: Training }) {
 
 function Checkins({ t }: { t: Training }) {
   const [open, setOpen] = useState(false);
-  // No domingo dá para rever e corrigir o da semana; o Início só lembra de quem ainda não fez.
+  // Sempre aqui no domingo: o Início mostra um lembrete só, e outro pode ter passado na frente.
   const i = t.todayIdx;
   const sunday = parseISO(t.today).getDay() === 0 && i >= 0 && i < BLOCK_DAYS;
   const week = Math.max(0, Math.min(3, weekOf(i)));
@@ -843,9 +843,9 @@ function Checkins({ t }: { t: Training }) {
   return (
     <Card>
       <SectionTitle title="Check-ins semanais" aside="todo domingo" />
-      {sunday && t.logs.checkins[week] ? (
+      {sunday ? (
         <Button className="justify-self-start" onClick={() => setOpen(true)}>
-          Rever o de hoje
+          {t.logs.checkins[week] ? "Rever o de hoje" : "Fazer o de hoje"}
         </Button>
       ) : null}
       {ks.length ? (
