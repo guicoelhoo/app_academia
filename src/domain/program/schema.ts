@@ -118,7 +118,7 @@ export const nutritionSchema = z.object({
 });
 
 export const recoverySchema = z.object({
-  sleep: z.string(),
+  sleep: z.string(), // não aparece mais no app; fica pelas fichas já gravadas
   offDay: z.string(),
   flows: z
     .array(z.object({ name: z.string(), min: z.number(), items: z.array(z.string()) }))

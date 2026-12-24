@@ -2,7 +2,7 @@
 // Execução do treino em tela cheia. Porte de Execucao(), finishSheet() e do cronômetro do legado.
 import Link from "next/link";
 import { notFound, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ExerciseArt, ExerciseThumb } from "@/components/ExerciseArt";
 import { RestTimer, type Rest } from "@/components/RestTimer";
@@ -43,11 +43,22 @@ import {
   swapTargets,
 } from "@/domain/substitutes";
 import { isTimed, repsKey } from "@/domain/reps";
+import {
+  canAdvance,
+  effortLabel,
+  exerciseDone,
+  nextItem,
+  splitReps,
+  topLoad,
+  wantsLoad,
+  type FlowItem,
+} from "@/domain/workoutFlow";
 import type { SessionLog } from "@/domain/types";
 import { useTraining, type Training } from "@/store/useTraining";
 import { unlockSound } from "@/lib/beep";
 import { useWakeLock } from "@/lib/useWakeLock";
 import { barFor, getWorkoutPrefs } from "@/lib/workoutPrefs";
+import { EffortSheet } from "./EffortSheet";
 import { FindLoadSheet } from "./FindLoadSheet";
 import { FinishSheet } from "./FinishSheet";
 import { LoadSheet } from "./LoadSheet";
@@ -58,7 +69,7 @@ const clock = () => Date.now();
 
 const FEEL_LABEL = { easy: "Fácil", right: "Na medida", brutal: "Brutal" } as const;
 
-type SheetKind = "load" | "find" | "swap" | "art";
+type SheetKind = "load" | "find" | "swap" | "art" | "rpe" | "menu";
 
 export function Execucao({ dia }: { dia: number }) {
   const t = useTraining();
@@ -94,6 +105,26 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
     !s.doneOn &&
     swapOptions(program, logs.sessions, t.schedule, t.todayIdx >= 0, "block").includes(i);
   const activeCode = codeAt(program, t.activeIdx);
+  const exs = exerciseList(program, c, wk);
+  const upNext = (log: SessionLog, from: FlowItem | null) =>
+    nextItem(log, exs, tpl.cooldown.length, from);
+
+  // Item aberto na lista: só um por vez. Treino concluído ou de outro dia abre tudo fechado.
+  const [open, setOpen] = useState<FlowItem | null>(() => (editable ? upNext(s, null) : null));
+  // O guia não some no meio do treino: a lista pularia debaixo do dedo.
+  const [guide] = useState(first && pr.setsDone === 0);
+  // Item para onde a tela rola quando ele abre. Ao voltar a um treino começado, vai direto.
+  const jump = useRef<{ to: FlowItem; focus: boolean; smooth: boolean } | null>(null);
+  const [resumeAt] = useState(pr.setsDone > 0 ? open : null);
+  useEffect(() => {
+    const j = jump.current ?? (resumeAt ? { to: resumeAt, focus: false, smooth: false } : null);
+    jump.current = null;
+    if (!j || j.to !== open) return;
+    const el = document.getElementById(`item-${j.to}`);
+    const calm = !j.smooth || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+    if (j.focus) el?.querySelector("button")?.focus({ preventScroll: true });
+  }, [open, resumeAt]);
 
   const [rest, setRest] = useState<Rest>(null);
   const [finishing, setFinishing] = useState(false);
@@ -114,6 +145,14 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
     };
   }, []);
 
+  /** Abre um item e fecha o outro. `auto`: foi o app que passou adiante, não um toque na linha. */
+  function openItem(item: FlowItem | null, auto = false) {
+    // Sair do campo antes de ele sumir: é ao sair que a carga vira recorde.
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+    jump.current = item ? { to: item, focus: auto, smooth: true } : null;
+    setOpen(item);
+  }
+
   function toggle(key: string, restLabel?: string, restSec?: number, e?: PlannedExercise) {
     const on = !s.checked[key];
     const checked = { ...s.checked };
@@ -124,6 +163,11 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
     // Carga posta por "Achar minha carga" vira recorde quando a série é feita, não antes.
     if (on && e && !substituteOf(s, e.id)) checkPr(e, s.weights[key] ?? "");
     if (on && restSec) setRest({ endsAt: clock() + restSec * 1000, label: restLabel ?? "" });
+    if (!on) return;
+    const log = { ...s, checked };
+    const warmDone = key.startsWith("w") && !e && tpl.warmup.every((_, n) => checked[`w${n}`]);
+    if (warmDone) openItem(upNext(log, "warm"), true);
+    else if (e && canAdvance(log, e, key)) openItem(upNext(log, e.id), true);
   }
 
   function setWeight(key: string, value: string) {
@@ -153,16 +197,15 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
 
   function undo() {
     logs.updateSession(i, { doneOn: null, skipAck: false, finishedAt: null });
+    setOpen(upNext(s, null));
   }
 
   function makeup() {
     logs.setMakeup({ date: today, idx: i });
+    setOpen(upNext(s, null));
   }
 
-  const exs = exerciseList(program, c, wk);
   const sheetSub = sheet ? substituteOf(s, sheet.e.id) : null;
-  const main = exs.filter((e) => e.main),
-    acc = exs.filter((e) => !e.main);
 
   let foot: React.ReactNode;
   if (s.doneOn) {
@@ -267,63 +310,57 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
               {a.text}
             </p>
           ))}
-          {first ? (
-            <FirstWorkoutGuide />
-          ) : (
-            <details className="group">
-              <summary className="cursor-pointer list-none text-sm text-ink-2 underline decoration-dim underline-offset-4">
-                O que é RPE? RPE 7 = sobraram 3 repetições
-              </summary>
-              <p className="mt-1.5 text-sm text-mute">{program.rpeExplain}</p>
-            </details>
-          )}
-          <p className="text-sm text-mute">{W.note}</p>
+          {guide ? <FirstWorkoutGuide /> : <p className="text-sm text-mute">{W.note}</p>}
 
-          <Block title="Aquecimento · 5 a 8 min">
-            {tpl.warmup.map((x, n) => (
-              <CheckRow
-                key={n}
-                checked={!!s.checked[`w${n}`]}
-                onToggle={() => toggle(`w${n}`)}
-                label={x}
-                disabled={!editable}
-              />
-            ))}
-          </Block>
-          <Block title="Principais">
-            {editable ? (
-              <p className="text-sm text-mute">
-                Anote sempre o peso. As repetições, só quando fizer mais ou menos que a ficha.
-              </p>
-            ) : null}
-            {main.map((e) => (
-              <ExerciseCard
+          <div className="grid border-b border-line">
+            <Item
+              id="warm"
+              title="Aquecimento"
+              sub={checksText(s, "w", tpl.warmup.length) ?? "5 a 8 min"}
+              done={tpl.warmup.every((_, n) => s.checked[`w${n}`])}
+              open={open === "warm"}
+              onToggle={() => openItem(open === "warm" ? null : "warm")}
+            >
+              {tpl.warmup.map((x, n) => (
+                <CheckRow
+                  key={n}
+                  checked={!!s.checked[`w${n}`]}
+                  onToggle={() => toggle(`w${n}`)}
+                  label={x}
+                  disabled={!editable}
+                />
+              ))}
+            </Item>
+            {exs.map((e) => (
+              <ExerciseItem
                 key={e.id}
                 e={e}
+                open={open === e.id}
+                onToggle={() => openItem(open === e.id ? null : e.id)}
+                next={upNext(s, e.id)}
+                onNext={(item) => openItem(item, true)}
                 {...{ t, i, s, editable, tr, toggle, setWeight, checkPr, checkPrReps, openSheet }}
               />
             ))}
-          </Block>
-          <Block title="Acessórios">
-            {acc.map((e) => (
-              <ExerciseCard
-                key={e.id}
-                e={e}
-                {...{ t, i, s, editable, tr, toggle, setWeight, checkPr, checkPrReps, openSheet }}
-              />
-            ))}
-          </Block>
-          <Block title="Desaquecimento">
-            {tpl.cooldown.map((x, n) => (
-              <CheckRow
-                key={n}
-                checked={!!s.checked[`c${n}`]}
-                onToggle={() => toggle(`c${n}`)}
-                label={x}
-                disabled={!editable}
-              />
-            ))}
-          </Block>
+            <Item
+              id="cool"
+              title="Desaquecimento"
+              sub={checksText(s, "c", tpl.cooldown.length) ?? "para terminar"}
+              done={tpl.cooldown.every((_, n) => s.checked[`c${n}`])}
+              open={open === "cool"}
+              onToggle={() => openItem(open === "cool" ? null : "cool")}
+            >
+              {tpl.cooldown.map((x, n) => (
+                <CheckRow
+                  key={n}
+                  checked={!!s.checked[`c${n}`]}
+                  onToggle={() => toggle(`c${n}`)}
+                  label={x}
+                  disabled={!editable}
+                />
+              ))}
+            </Item>
+          </div>
 
           {s.doneOn && (s.feel || s.notes) ? (
             <section className="grid gap-1.5 border-t border-line pt-4">
@@ -353,7 +390,9 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
         title={
           sheet?.kind === "swap"
             ? "Trocar exercício"
-            : (sheetSub?.name ?? sheet?.e.name.split(" (")[0] ?? "")
+            : sheet?.kind === "rpe"
+              ? "Quanto esforço fazer"
+              : (sheetSub?.name ?? sheet?.e.name.split(" (")[0] ?? "")
         }
       >
         {sheet?.kind === "find" ? (
@@ -388,6 +427,24 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
           <div className="grid gap-3">
             <ExerciseArt name={sheetSub?.name ?? sheet.e.name} />
             {sheet.e.cue && !sheetSub ? <p className="text-sm text-ink-2">{sheet.e.cue}</p> : null}
+          </div>
+        ) : sheet?.kind === "rpe" ? (
+          <EffortSheet p={sheet.e.p} cardio={!!sheet.e.cardio} weighted={wantsLoad(s, sheet.e)} />
+        ) : sheet?.kind === "menu" ? (
+          <div className="grid gap-2">
+            {canPlates(s, sheet.e) ? (
+              <Button block onClick={() => openSheet("load", sheet.e)}>
+                <Icon name="barbell" size={20} />
+                {(sheetSub ?? sheet.e).ico === "barbell"
+                  ? "Anilhas e séries leves"
+                  : "Séries leves antes"}
+              </Button>
+            ) : null}
+            {canReplace(s, sheet.e) ? (
+              <Button block onClick={() => openSheet("swap", sheet.e)}>
+                <Icon name="repeat" size={20} /> Trocar exercício
+              </Button>
+            ) : null}
           </div>
         ) : sheet ? (
           <SubstituteSheet
@@ -436,6 +493,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
             i={i}
             onDone={() => {
               setFinishing(false);
+              setOpen(null);
               setRest(null);
               setParty(null);
               setRecap(true);
@@ -463,13 +521,32 @@ function plannedLoad(
   return loadHint(program, sessions, s, e, i, tr).suggested;
 }
 
-/** O que fazer no primeiro treino da vida no app. Some quando ele é concluído. */
+/** Anilhas e séries leves: exercício principal com peso, ou qualquer um com barra. */
+function canPlates(s: SessionLog, e: PlannedExercise) {
+  const ico = (substituteOf(s, e.id) ?? e).ico;
+  return !e.cardio && ico !== "body" && (e.main || ico === "barbell");
+}
+
+/** Com série marcada, trocar misturaria cargas de dois exercícios. */
+const canReplace = (s: SessionLog, e: PlannedExercise) => !setKeys(e).some((k) => s.checked[k]);
+
+/** "2 de 5 feitos"; undefined antes de começar. */
+function checksText(s: SessionLog, prefix: string, total: number) {
+  const n = [...Array(total).keys()].filter((x) => s.checked[`${prefix}${x}`]).length;
+  return n === total ? "Feito" : n ? `${n} de ${total} feitos` : undefined;
+}
+
+/** O que fazer no primeiro treino da vida no app. Fica até a pessoa sair da tela já treinando. */
 function FirstWorkoutGuide() {
   const steps = [
     ["Veja o movimento", "Toque em Ver movimento antes de começar cada exercício."],
     [
       "Ache a sua carga",
       "Comece leve e toque em Achar minha carga. O app calcula o próximo peso para testar.",
+    ],
+    [
+      "Pare antes do limite",
+      "Cada exercício diz quantas repetições devem sobrar. Toque em RPE para ver a escala.",
     ],
     [
       "Anote o peso e marque a série",
@@ -496,11 +573,75 @@ function FirstWorkoutGuide() {
   );
 }
 
-function Block({ title, children }: { title: string; children: React.ReactNode }) {
+/** Linha da lista do treino que abre no lugar. */
+function Item({
+  id,
+  title,
+  sub,
+  aside,
+  thumb,
+  done,
+  open,
+  onToggle,
+  action,
+  children,
+}: {
+  id: FlowItem;
+  title: string;
+  sub: React.ReactNode;
+  /** O que aparece à direita com a linha fechada. */
+  aside?: string;
+  thumb?: React.ReactNode;
+  done: boolean;
+  open: boolean;
+  onToggle: () => void;
+  /** Botão ao lado do nome quando aberto. */
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
-    <section className="grid gap-2">
-      <h3 className="text-lg">{title}</h3>
-      {children}
+    <section id={`item-${id}`} className="scroll-mt-2 border-t border-line">
+      <div className="flex items-center gap-1">
+        <h3 className="min-w-0 flex-1">
+          <button
+            onClick={onToggle}
+            aria-expanded={open}
+            className="press flex min-h-[72px] w-full items-center gap-3 py-2.5 text-left"
+          >
+            {thumb ?? (
+              <span className="grid size-12 flex-none place-items-center rounded-xl bg-card-2 text-ink-2">
+                <Icon name="timer" size={22} />
+              </span>
+            )}
+            <span className="grid min-w-0 flex-1 gap-0.5">
+              <span
+                className={cx(
+                  "text-lg leading-tight font-bold",
+                  done && !open ? "text-mute" : "text-ink",
+                )}
+              >
+                {title}
+              </span>
+              <span className="text-sm font-normal text-mute">{sub}</span>
+            </span>
+            {done && !open ? (
+              <Icon name="check" size={22} className="flex-none text-acc" />
+            ) : aside && !open ? (
+              <span className="flex-none text-sm font-bold whitespace-nowrap text-ink-2">
+                {aside}
+              </span>
+            ) : open && action ? null : (
+              <Icon
+                name="down"
+                size={20}
+                className={cx("flex-none text-mute transition-transform", open && "rotate-180")}
+              />
+            )}
+          </button>
+        </h3>
+        {open ? action : null}
+      </div>
+      {open ? <div className="grid gap-3.5 pb-5">{children}</div> : null}
     </section>
   );
 }
@@ -527,13 +668,17 @@ function Elapsed({ s, fallback }: { s: SessionLog; fallback: number }) {
   );
 }
 
-function ExerciseCard({
+function ExerciseItem({
   e,
   t,
   i,
   s,
   editable,
   tr,
+  open,
+  onToggle,
+  next,
+  onNext,
   toggle,
   setWeight,
   checkPr,
@@ -546,6 +691,11 @@ function ExerciseCard({
   s: SessionLog;
   editable: boolean;
   tr: ReturnType<typeof trend>;
+  open: boolean;
+  onToggle: () => void;
+  /** O que vem depois deste; null se já não falta nada. */
+  next: FlowItem | null;
+  onNext: (item: FlowItem) => void;
   toggle: (key: string, label?: string, sec?: number, e?: PlannedExercise) => void;
   setWeight: (key: string, value: string) => void;
   checkPr: (e: PlannedExercise, value: string) => void;
@@ -562,53 +712,83 @@ function ExerciseCard({
     suggested: sug,
   } = loadHint(t.program, t.logs.sessions, s, e, i, tr);
   const hasReps = !e.cardio && !isTimed(e.p);
-  const allDone = keys.every((k) => s.checked[k]);
+  const allDone = exerciseDone(s, e);
+  const doneSets = keys.filter((k) => s.checked[k]).length;
   const name = sub?.name ?? e.name;
   const shortName = name.split(" (")[0];
   const sec = restSeconds(e.rest);
   const ico = (sub ?? e).ico;
-  // Com série marcada, trocar misturaria cargas de dois exercícios.
-  const started = keys.some((k) => s.checked[k]);
   const media = mediaFor(name);
   const canFind = editable && !allDone && needsLoad(t.program, t.logs.sessions, s, e, i);
-  const canLoad = editable && !e.cardio && ico !== "body" && (e.main || ico === "barbell");
+  const { big, rest } = splitReps(p.r);
+  const top = topLoad(s, e);
+  const lastBlank = wantsLoad(s, e) && !parseNumber(s.weights[loadKey(s, e.id, keys.at(-1)!)]);
+
+  const status = allDone
+    ? `Feito${top ? `, ${nf(top, 1)} kg` : ""}`
+    : doneSets
+      ? `${doneSets} de ${keys.length} séries`
+      : e.g;
 
   return (
-    <article
-      className={cx(
-        "grid gap-3 border-t border-line py-5 transition-opacity",
-        allDone && "opacity-60",
-      )}
-    >
-      <div className="grid grid-cols-[64px_1fr] items-center gap-3">
-        {media ? (
-          <button
-            onClick={() => openSheet("art", e)}
-            aria-label={`Ver o movimento: ${shortName}`}
-            className="press rounded-xl"
-          >
-            <ExerciseThumb name={name} group={e.g} />
-          </button>
+    <Item
+      id={e.id}
+      title={open ? name : shortName}
+      sub={
+        open ? (
+          <>
+            {e.g}
+            {sec ? `, descanso ${e.rest}` : ""}
+            {sub ? (
+              <span className="block text-acc-2">No lugar de {e.name.split(" (")[0]}</span>
+            ) : null}
+          </>
         ) : (
-          <ExerciseThumb name={name} group={e.g} />
-        )}
-        <div>
-          <h4 className="text-lg leading-tight">{name}</h4>
-          <span className="text-xs font-semibold text-mute">
-            {e.g} · descanso {e.rest}
-          </span>
-          {sub ? (
-            <small className="block text-xs text-acc-2">No lugar de {e.name.split(" (")[0]}</small>
-          ) : null}
+          status
+        )
+      }
+      aside={e.cardio ? big : `${p.s} × ${big}`}
+      thumb={<ExerciseThumb name={name} group={e.g} size={open ? "md" : "sm"} />}
+      done={allDone}
+      open={open}
+      onToggle={onToggle}
+      action={
+        editable && (canPlates(s, e) || canReplace(s, e)) ? (
+          <button
+            onClick={() => openSheet("menu", e)}
+            aria-label={`Mais opções: ${shortName}`}
+            className="press -mr-2 grid size-11 flex-none place-items-center text-ink-2"
+          >
+            <Icon name="more" size={22} />
+          </button>
+        ) : null
+      }
+    >
+      <div className="flex items-end justify-between gap-3">
+        <div className="grid min-w-0 gap-1">
+          <p className="flex flex-wrap items-baseline gap-x-2">
+            <span className="display text-[44px]">{e.cardio ? big : `${p.s} × ${big}`}</span>
+            {rest ? <span className="text-ink-2">{rest}</span> : null}
+          </p>
+          <p>{e.cardio ? "Em ritmo de conversa" : effortText(p)}</p>
         </div>
+        <button
+          onClick={() => openSheet("rpe", e)}
+          aria-label={`${effortLabel(p, nf(p.rpe, 1))}. Ver o que é`}
+          className="press inline-flex min-h-11 flex-none items-center gap-1.5 rounded-xl bg-card-2 px-3 text-sm font-bold whitespace-nowrap text-ink-2"
+        >
+          RPE {nf(p.rpe, 1)}
+          <span
+            aria-hidden="true"
+            className="grid size-[18px] place-items-center rounded-full border border-current text-xs leading-none"
+          >
+            ?
+          </span>
+        </button>
       </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-mute [&_span]:text-base [&_span]:font-normal">
-        <b className="font-bold text-ink">
-          {p.s} × {p.r}, RPE {nf(p.rpe, 1)}
-        </b>
-        {e.cardio ? null : <span className="w-full text-sm!">{effortText(p)}</span>}
-        {p.xl ? <Chip>+{p.xl} extra esquerda</Chip> : null}
-        {!e.cardio ? (
+      {!e.cardio ? (
+        <div className="flex flex-wrap gap-x-4 gap-y-0.5">
+          {p.xl ? <Chip>+{p.xl} extra esquerda</Chip> : null}
           <Chip>
             {last
               ? `Anterior ${nf(last, 1)} kg${lastDid != null ? ` × ${Math.round(lastDid)}` : ""}${sug != null && sug !== last ? ` · sugerida ${nf(sug, 1)}` : ""}`
@@ -620,10 +800,10 @@ function ExerciseCard({
                     ? "Primeira vez: comece leve"
                     : "Primeira vez"}
           </Chip>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {e.cue && !sub ? <p className="text-sm text-mute">{e.cue}</p> : null}
-      {media || canFind || canLoad || (editable && !started) ? (
+      {media || canFind ? (
         <div className="flex flex-wrap gap-2">
           {media ? (
             <Button
@@ -639,17 +819,6 @@ function ExerciseCard({
               <Icon name="scale" size={18} /> Achar minha carga
             </Button>
           ) : null}
-          {canLoad ? (
-            <Button size="sm" onClick={() => openSheet("load", e)}>
-              <Icon name="barbell" size={18} />
-              {ico === "barbell" ? "Anilhas e aquecimento" : "Aquecimento"}
-            </Button>
-          ) : null}
-          {editable && !started ? (
-            <Button size="sm" onClick={() => openSheet("swap", e)}>
-              <Icon name="repeat" size={18} /> Trocar
-            </Button>
-          ) : null}
         </div>
       ) : null}
       <div className="grid gap-2">
@@ -658,7 +827,6 @@ function ExerciseCard({
             checked={!!s.checked[keys[0]]}
             onToggle={() => toggle(keys[0])}
             label={`${p.r} em ritmo de conversa`}
-            sub={`RPE ${nf(p.rpe, 1)}`}
             disabled={!editable}
           />
         ) : (
@@ -724,6 +892,18 @@ function ExerciseCard({
           })
         )}
       </div>
-    </article>
+      {editable && hasReps ? (
+        <p className="text-sm text-mute">
+          {allDone && lastBlank
+            ? "Anote o peso: no próximo treino igual, o app sugere a carga."
+            : "Anote sempre o peso. As repetições, só quando fizer mais ou menos que a ficha."}
+        </p>
+      ) : null}
+      {editable && allDone && next ? (
+        <Button block onClick={() => onNext(next)}>
+          {next === "cool" ? "Ir para o desaquecimento" : "Próximo exercício"}
+        </Button>
+      ) : null}
+    </Item>
   );
 }

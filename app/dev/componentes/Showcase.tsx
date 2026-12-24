@@ -90,14 +90,14 @@ export function Showcase() {
         <CheckRow
           checked={!!checks.a}
           onToggle={() => setChecks({ ...checks, a: !checks.a })}
-          label="Dormi de 7 a 9 h esta noite"
-          sub="7 a 9 horas por noite (mire em 8)"
+          label="Caminhada de 30 a 40 min"
+          sub="Descanso ativo"
         />
         <CheckRow
           checked={!!checks.b}
           onToggle={() => setChecks({ ...checks, b: !checks.b })}
           label="Série 1"
-          sub="8 reps · RPE 7"
+          sub="8 repetições"
         />
       </Card>
 
