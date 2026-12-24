@@ -160,9 +160,15 @@ describe("registrar treino em dia passado", () => {
   it("oferece o que falta até a semana atual, com o de hoje e o Extra atrasado", () => {
     const s = did({ 0: 0 });
     expect(at(8, s).today).toBe(1);
-    expect(pastOptions(program, s, at(8, s).week)).toEqual([1, 2, 5, 6]);
-    const week = did(WEEK1);
-    expect(pastOptions(program, week, 0).every((i) => i >= 7 && i < 14)).toBe(true);
+    const options = (day: number, on: number, x: Sessions) =>
+      pastOptions(program, START, x, at(day, x), d(on));
+    expect(options(8, 3, s)).toEqual([1, 2, 5, 6]);
+    // Fila atrasada: um dia da 2ª semana oferece também os treinos dela.
+    expect(options(9, 8, s)).toEqual(expect.arrayContaining([1, 6, 7, 8]));
+    expect(options(9, 8, s).every((i) => i < 14)).toBe(true);
+    const week = options(6, 3, did(WEEK1));
+    expect(week.length).toBeGreaterThan(0);
+    expect(week.every((i) => i >= 7 && i < 14)).toBe(true);
   });
 
   it("registrar ontem o que estava na vez de hoje passa hoje para o próximo", () => {

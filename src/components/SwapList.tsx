@@ -24,7 +24,7 @@ export function SwapList({
   const router = useRouter();
   const { program, logs, today } = t;
   const opts = past
-    ? pastOptions(program, logs.sessions, t.week)
+    ? pastOptions(program, t.start, logs.sessions, t.schedule, past)
     : swapOptions(program, logs.sessions, t.schedule, t.todayIdx >= 0);
   if (!opts.length)
     return (

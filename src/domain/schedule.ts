@@ -181,11 +181,19 @@ export function canRegisterOn(
 }
 
 /**
- * Treinos que podem ter sido feitos num dia passado: tudo que falta até a semana atual, mesmo o
- * Extra atrasado e o previsto para hoje (a fila empurra para hoje o que não foi marcado ontem).
- * Se não falta nada, os da próxima semana.
+ * Treinos que podem ter sido feitos num dia passado: tudo que falta até a semana em que a pessoa
+ * está, ou até a do próprio dia se ela for depois (a fila pode estar atrasada). Entram o Extra
+ * atrasado e o previsto para hoje, para onde vai o que não foi marcado ontem. Se não falta nada, os
+ * da semana seguinte.
  */
-export function pastOptions(program: Program, sessions: Sessions, week: number): number[] {
+export function pastOptions(
+  program: Program,
+  start: string,
+  sessions: Sessions,
+  s: Schedule,
+  iso: string,
+): number[] {
+  const week = Math.max(s.week, Math.min(3, weekOf(dayIndex(start, iso))));
   const left = [...Array(BLOCK_DAYS).keys()].filter(
     (i) => codeAt(program, i) && !sessions[i]?.doneOn,
   );

@@ -79,7 +79,7 @@ export function Execucao({ dia }: { dia: number }) {
   const past =
     em &&
     canRegisterOn(t.program, t.start, t.today, t.schedule, em) &&
-    pastOptions(t.program, t.logs.sessions, t.week).includes(dia)
+    pastOptions(t.program, t.start, t.logs.sessions, t.schedule, em).includes(dia)
       ? em
       : null;
   return <ExecucaoView t={t} i={dia} past={past} />;
@@ -242,6 +242,14 @@ function ExecucaoView({ t, i, past }: { t: Training; i: number; past: string | n
     setOpen(i === t.activeIdx ? upNext(s, null) : null);
   }
 
+  /** Outro treino que já ocupa o dia (um por dia). */
+  function takenBy(day: string) {
+    const x = t.schedule.slotOn(day);
+    return x != null && x !== i && logs.sessions[x]?.doneOn
+      ? program.templates[codeAt(program, x)!].name
+      : null;
+  }
+
   /** Conclui, ou corrige, no dia em que o treino foi feito. Sem duração: o relógio não vale. */
   function doneOnDay(day: string) {
     logs.updateSession(i, { doneOn: day, finishedAt: null });
@@ -268,7 +276,7 @@ function ExecucaoView({ t, i, past }: { t: Training; i: number; past: string | n
     const day = realDay(s);
     foot = (
       <div className="grid gap-3">
-        {day ? (
+        {day && !takenBy(day) ? (
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-ink-2">
               Você começou este treino em {fmt(day)}. Foi nesse dia que treinou?
@@ -298,7 +306,8 @@ function ExecucaoView({ t, i, past }: { t: Training; i: number; past: string | n
     );
   } else if (leftOpen) {
     const day = startDay(s)!;
-    const few = pr.setsDone * 2 < pr.setsTotal;
+    const taken = takenBy(day);
+    const few = !!taken || pr.setsDone * 2 < pr.setsTotal;
     const conclude = (
       <Button
         key="conclude"
@@ -319,9 +328,10 @@ function ExecucaoView({ t, i, past }: { t: Training; i: number; past: string | n
       <div className="grid gap-2">
         <p className="text-center text-sm text-ink-2">
           Você fez {pr.setsDone} de {pr.setsTotal} séries em {fmt(day)} e não concluiu.
+          {taken ? ` Esse dia já conta o ${taken}.` : ""}
         </p>
         {/* Com poucas séries, o mais provável é que a pessoa só tenha olhado o treino. */}
-        {few ? [zero, conclude] : [conclude, zero]}
+        {taken ? zero : few ? [zero, conclude] : [conclude, zero]}
         <p className="text-center text-sm text-mute">
           Começar do zero mantém as cargas. Se foi em outro dia, toque no dia em Treinos.
         </p>

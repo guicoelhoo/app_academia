@@ -65,7 +65,7 @@ function TreinosView({ t }: { t: Training }) {
 
   const canRegister =
     canRegisterOn(program, t.start, today, schedule, sel) &&
-    pastOptions(program, logs.sessions, t.week).length > 0;
+    pastOptions(program, t.start, logs.sessions, schedule, sel).length > 0;
 
   /** Abre uma semana do bloco: a atual volta para hoje; outra vai ao primeiro treino dela. */
   function openWeek(n: number) {
