@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
-import { firstSteps, showsFirstSteps, STEP_KEYS, STEPS_DAYS } from "./firstSteps";
+import {
+  firstSteps,
+  nextStep,
+  showsFirstSteps,
+  skipKey,
+  STEP_KEYS,
+  STEPS_DAYS,
+} from "./firstSteps";
 import { nextProgram } from "./nextBlock";
 import type { Program } from "./program/schema";
 import { fullSession, program, START } from "./test-fixtures";
@@ -76,4 +83,21 @@ describe("passos", () => {
         friend: true,
       }),
     ).toBe(""));
+});
+
+describe("um passo por vez", () => {
+  const steps = [
+    { id: "treino", done: false },
+    { id: "instalar", done: true },
+    { id: "lembrete", done: false },
+    { id: "amigo", done: false },
+  ] as const;
+  it("o primeiro por fazer, sem contar o treino", () =>
+    expect(nextStep([...steps], {})).toBe("lembrete"));
+  it("pulado não volta", () => {
+    expect(nextStep([...steps], { [skipKey("lembrete")]: true })).toBe("amigo");
+    expect(
+      nextStep([...steps], { [skipKey("lembrete")]: true, [skipKey("amigo")]: true }),
+    ).toBeNull();
+  });
 });

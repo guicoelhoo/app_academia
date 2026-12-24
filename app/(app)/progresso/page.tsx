@@ -1,23 +1,35 @@
 "use client";
-// Progresso em quatro abas: Treino (gráfico, força, séries, recordes), Corpo (peso e medições),
+// Progresso em quatro abas: Treino (recuperação, gráfico, força, séries, recordes), Corpo (peso e medições),
 // Nutrição e Histórico (conquistas, vitórias, check-ins e blocos anteriores). Porte de Progresso(), bwCard, winsCard e checkinsHist.
+import Link from "next/link";
 import { Fragment, useState, type ReactNode } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { BottomSheet } from "@/components/BottomSheet";
 import { GhostWave, LineChart, MacroDonut, type Pt } from "@/components/charts";
 import { MuscleFigure } from "@/components/MuscleFigure";
 import { Bars, GhostBars, StatCard } from "@/components/StatCard";
+import { RecoveryMap } from "@/components/RecoveryMap";
 import { toast } from "@/components/Toast";
 import { Icon } from "@/components/ui/Icon";
 import { Button, Card, InfoRow, SectionTitle, Tabs, cx } from "@/components/ui/primitives";
+import { daysSinceLast } from "@/domain/bodyScan";
 import { addDays, diffDays, parseISO } from "@/domain/dates";
+import { isFirstWorkout } from "@/domain/firstWorkout";
 import { fmt, fmtLong, kg, nf, parseNumber } from "@/domain/format";
-import { exerciseIndex, exerciseList, setKeys, weekOf } from "@/domain/program/calendar";
+import {
+  BLOCK_DAYS,
+  codeAt,
+  exerciseIndex,
+  exerciseList,
+  setKeys,
+  weekOf,
+} from "@/domain/program/calendar";
 import type { WorkoutCode } from "@/domain/program/schema";
 import { mealsTotals } from "@/domain/nutrition";
 import { bestPr, doneList, durationMin, sessionVolume } from "@/domain/training";
 import { mealsDayOf } from "@/store/logs";
 import { useTraining, type Training } from "@/store/useTraining";
+import { CheckinSheet } from "../CheckinSheet";
 import { BlocosAnteriores } from "./BlocosAnteriores";
 import { Conquistas } from "./Conquistas";
 import { Forca, SeriesPorMusculo } from "./Evolucao";
@@ -81,6 +93,7 @@ function ProgressoView({ t }: { t: Training }) {
   };
   const sameYear = parseISO(st).getFullYear() === parseISO(end).getFullYear();
 
+  const scanDays = daysSinceLast(Object.values(t.logs.scans), t.today);
   const controls = (
     <Tabs
       label="Período"
@@ -121,8 +134,11 @@ function ProgressoView({ t }: { t: Training }) {
     <div className="grid gap-6">
       <AppHeader title="Progresso" />
       <Tabs label="Tipo de estatística" options={MODES} value={mode} onChange={setMode} />
-      {mode === "treino" ? (
+      {mode === "treino" && isFirstWorkout(t.program, t.logs.sessions) ? (
+        <NoWorkouts t={t} />
+      ) : mode === "treino" ? (
         <>
+          {t.todayIdx >= 0 && !t.schedule.finished ? <Recovery t={t} /> : null}
           <TreinoStats
             t={t}
             win={win}
@@ -140,7 +156,17 @@ function ProgressoView({ t }: { t: Training }) {
       ) : mode === "corpo" ? (
         <>
           <BodyWeight t={t} />
-          <InfoRow label="Composição corporal" value="ver medições" href="/corpo" />
+          <InfoRow
+            label="Bioimpedância"
+            value={
+              scanDays == null
+                ? "registrar a primeira"
+                : scanDays
+                  ? `última há ${scanDays} ${scanDays === 1 ? "dia" : "dias"}`
+                  : "última hoje"
+            }
+            href="/corpo"
+          />
         </>
       ) : mode === "nutricao" ? (
         <NutriStats t={t} win={win} controls={controls} range={range} />
@@ -157,6 +183,57 @@ function ProgressoView({ t }: { t: Training }) {
         </>
       )}
     </div>
+  );
+}
+
+/** Antes do primeiro treino concluído não há gráfico que valha a tela. */
+function NoWorkouts({ t }: { t: Training }) {
+  const slot = t.activeIdx >= 0 ? t.activeIdx : t.schedule.pending[0];
+  const code = slot != null ? codeAt(t.program, slot) : null;
+  return (
+    <section className="grid gap-6 pt-10">
+      <div className="grid gap-2.5">
+        <h2 className="text-[26px] leading-tight text-balance">
+          Seu progresso começa no primeiro treino
+        </h2>
+        <p className="text-ink-2">
+          Anote as cargas e veja aqui sua força, seus recordes e os músculos que mais treinou.
+        </p>
+      </div>
+      {code ? (
+        <Link
+          href={`/treino/${slot}`}
+          className="press inline-flex min-h-14 items-center justify-center rounded-xl bg-acc px-5 text-lg font-bold text-on-acc"
+        >
+          {t.activeIdx >= 0 ? "Começar" : "Ver"} {t.program.templates[code].name}
+        </Link>
+      ) : null}
+    </section>
+  );
+}
+
+function Recovery({ t }: { t: Training }) {
+  const { logs, today } = t;
+  const sore = logs.daily[today]?.soreness;
+  return (
+    <section className="grid gap-4">
+      <SectionTitle title="Recuperação" aside="hoje" />
+      <RecoveryMap t={t} />
+      <label className="grid gap-1.5 text-sm font-semibold text-ink-2">
+        <span>
+          Dor muscular hoje: <b className="text-ink">{sore ?? "–"}/10</b>
+        </span>
+        <input
+          type="range"
+          min={1}
+          max={10}
+          value={sore ?? 3}
+          onChange={(e) => logs.setDaily(today, { soreness: Number(e.target.value) })}
+          aria-label="Dor muscular de 1 a 10"
+          className="h-10 w-full accent-acc"
+        />
+      </label>
+    </section>
   );
 }
 
@@ -755,12 +832,22 @@ function Wins({ t }: { t: Training }) {
 }
 
 function Checkins({ t }: { t: Training }) {
+  const [open, setOpen] = useState(false);
+  // No domingo dá para rever e corrigir o da semana; o Início só lembra de quem ainda não fez.
+  const i = t.todayIdx;
+  const sunday = parseISO(t.today).getDay() === 0 && i >= 0 && i < BLOCK_DAYS;
+  const week = Math.max(0, Math.min(3, weekOf(i)));
   const ks = Object.keys(t.logs.checkins)
     .map(Number)
     .sort((a, b) => b - a);
   return (
     <Card>
       <SectionTitle title="Check-ins semanais" aside="todo domingo" />
+      {sunday && t.logs.checkins[week] ? (
+        <Button className="justify-self-start" onClick={() => setOpen(true)}>
+          Rever o de hoje
+        </Button>
+      ) : null}
       {ks.length ? (
         ks.map((w) => {
           const c = t.logs.checkins[w];
@@ -781,6 +868,9 @@ function Checkins({ t }: { t: Training }) {
           semana em números.
         </p>
       )}
+      <BottomSheet open={open} onClose={() => setOpen(false)} title="Check-in de domingo">
+        {open ? <CheckinSheet t={t} week={week} onDone={() => setOpen(false)} /> : null}
+      </BottomSheet>
     </Card>
   );
 }

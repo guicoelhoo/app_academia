@@ -9,6 +9,7 @@ export function WorkoutCard({
   figure,
   badge,
   highlighted,
+  selected,
   onOpen,
   onMenu,
 }: {
@@ -19,11 +20,18 @@ export function WorkoutCard({
   badge?: ReactNode;
   /** O treino de hoje: nome em laranja. */
   highlighted?: boolean;
+  /** O dia escolhido no calendário. */
+  selected?: boolean;
   onOpen: () => void;
   onMenu?: () => void;
 }) {
   return (
-    <div className="flex items-center border-t border-line">
+    <div
+      className={cx(
+        "flex items-center border-t border-line",
+        selected && "-mx-3 rounded-xl border-transparent bg-card-2 px-3",
+      )}
+    >
       <button
         onClick={onOpen}
         className="press flex min-h-16 min-w-0 flex-1 items-center gap-4 py-3 text-left"

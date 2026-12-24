@@ -1,40 +1,22 @@
 "use client";
-// Treinos: visão do dia com todas as interações. Porte de Treinos(), heroCard() e ringsFor().
+// Treinos: o calendário, os treinos da semana e o bloco de 4 semanas. O dia de hoje está no Início;
+// calorias e passos, em Nutrição; recuperação, em Progresso.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { BottomSheet } from "@/components/BottomSheet";
-import { MetricList, MetricRow } from "@/components/MetricRow";
-import { ExerciseThumb } from "@/components/ExerciseArt";
 import { MusclePair } from "@/components/MuscleFigure";
-import { RecoveryMap } from "@/components/RecoveryMap";
-import { QuickActions, StepsForm } from "@/components/QuickActions";
+import { QuickActions } from "@/components/QuickActions";
 import { WeeklyCalendar } from "@/components/WeeklyCalendar";
 import { WorkoutCard } from "@/components/WorkoutCard";
 import { Icon } from "@/components/ui/Icon";
-import {
-  Button,
-  Card,
-  CheckRow,
-  Chip,
-  Fold,
-  Scoreboard,
-  SectionTitle,
-  cx,
-} from "@/components/ui/primitives";
-import { addDays, parseISO, programDow, sundayOf } from "@/domain/dates";
-import { DOW, DOW_P, fmt, fmtLong, nf, short } from "@/domain/format";
-import { codeAt, exerciseList, groupsOf, weekOf } from "@/domain/program/calendar";
+import { Button, CheckRow, Chip, Fold, SectionTitle, cx } from "@/components/ui/primitives";
+import { addDays, programDow, sundayOf } from "@/domain/dates";
+import { DOW_P, fmt } from "@/domain/format";
+import { codeAt, groupsOf, weekOf } from "@/domain/program/calendar";
+import { PREP } from "@/domain/program/prep";
 import type { WorkoutCode } from "@/domain/program/schema";
-import { mealsTotals } from "@/domain/nutrition";
-import {
-  doneList,
-  previousVolume,
-  progressOf,
-  sessionVolume,
-  weekMainProgress,
-} from "@/domain/training";
-import { mealsDayOf } from "@/store/logs";
+import { doneList, weekMainProgress } from "@/domain/training";
 import { useTraining, type Training } from "@/store/useTraining";
 
 export default function Treinos() {
@@ -54,7 +36,6 @@ function TreinosView({ t }: { t: Training }) {
   const { program, logs, today } = t;
   const [sel, setSel] = useState(today);
   const [sunday, setSunday] = useState(sundayOf(today));
-  const [stepsOpen, setStepsOpen] = useState(false);
   // Dia do bloco do card cujo menu "…" está aberto.
   const [menu, setMenu] = useState<number | null>(null);
   const router = useRouter();
@@ -66,7 +47,17 @@ function TreinosView({ t }: { t: Training }) {
   const [picked, setPicked] = useState<number | null>(null);
   const selSlot = schedule.slotOn(sel);
   const vw = picked ?? (selSlot != null ? weekOf(selSlot) : cw);
-  const title = sel === today ? "Treinos" : `${DOW[parseISO(sel).getDay()]}, ${fmt(sel)}`;
+  // Só o dia sem treino precisa de explicação: o que tem aparece marcado na lista.
+  const empty =
+    sel === today || selSlot != null || t.idxOf(sel) < 0
+      ? null
+      : `${DOW_P[programDow(sel)]}, ${fmt(sel)}: ${
+          schedule.missedOn(sel)
+            ? "sem treino. O previsto seguiu na fila."
+            : schedule.finished && sel > schedule.end
+              ? "depois do bloco."
+              : "descanso."
+        }`;
 
   /** Abre uma semana do bloco: a atual volta para hoje; outra vai ao primeiro treino dela. */
   function openWeek(n: number) {
@@ -79,7 +70,7 @@ function TreinosView({ t }: { t: Training }) {
 
   return (
     <div className="grid gap-8">
-      <AppHeader title={title} action={<QuickActions t={t} />} />
+      <AppHeader title="Treinos" action={<QuickActions t={t} />} />
       <WeeklyCalendar
         sunday={sunday}
         today={today}
@@ -99,10 +90,64 @@ function TreinosView({ t }: { t: Training }) {
           };
         }}
       />
-      <DayCard t={t} d={sel} />
-      <DayMetrics t={t} d={sel} onSteps={() => setStepsOpen(true)} />
+      {empty ? (
+        <p className="-mt-4 text-ink-2" role="status">
+          {empty[0].toUpperCase() + empty.slice(1)}
+        </p>
+      ) : null}
+      {t.todayIdx < 0 ? <BeforeBlock t={t} /> : null}
+      {schedule.finished ? (
+        <section className="grid gap-3">
+          <SectionTitle
+            title="Bloco concluído"
+            aside={`${doneList(program, logs.sessions).length} treinos`}
+          />
+          <Button variant="primary" block onClick={() => router.push("/proximo-bloco")}>
+            Começar próximo bloco
+          </Button>
+        </section>
+      ) : null}
 
-      {sel === today && inBlock ? <Recovery t={t} /> : null}
+      <section className="grid gap-3">
+        <SectionTitle title="Treinos da semana" aside={`semana ${vw + 1} de 4`} />
+        <div className="grid">
+          {/* Uma linha por dia de treino (o mesmo treino pode cair em dois dias, ex.: ABC 2×). */}
+          {program.weekPattern.map((code, slot) => {
+            if (!code) return null;
+            const tpl = program.templates[code];
+            const idx = vw * 7 + slot;
+            // Data em que foi feito ou a prevista na fila (o Extra atrasado fica sem data).
+            const when = schedule.dateOf(idx);
+            const day = when ? DOW_P[programDow(when)] : null;
+            const n = tpl.main.length + tpl.acc.length;
+            const done = logs.sessions[idx]?.doneOn;
+            return (
+              <WorkoutCard
+                key={slot}
+                title={tpl.name}
+                subtitle={`${when ? `${day}, ${fmt(when)}` : "ficou de fora"}${done ? "" : ` · ${n} exercícios`}${tpl.bonus ? " · bônus" : ""}`}
+                highlighted={idx === t.activeIdx}
+                selected={sel !== today && idx === selSlot}
+                badge={
+                  done ? (
+                    <Chip>
+                      <Icon name="check" size={18} className="text-acc" /> Feito
+                    </Chip>
+                  ) : null
+                }
+                figure={
+                  <MusclePair
+                    groups={groupsOf(program, code).slice(0, 4)}
+                    className="h-14 flex-none"
+                  />
+                }
+                onOpen={() => router.push(`/treino/${idx}`)}
+                onMenu={() => setMenu(idx)}
+              />
+            );
+          })}
+        </div>
+      </section>
 
       <section className="grid gap-3">
         <SectionTitle title="Bloco de 4 semanas" aside={`${fmt(t.start)} – ${fmt(schedule.end)}`} />
@@ -138,83 +183,13 @@ function TreinosView({ t }: { t: Training }) {
         </p>
       </section>
 
-      <section className="grid gap-3">
-        <SectionTitle
-          title="Treinos da semana"
-          aside={`semana ${vw + 1}${vw === cw && inBlock ? " · atual" : ""}`}
-        />
-        <div className="grid">
-          {/* Uma linha por dia de treino (o mesmo treino pode cair em dois dias, ex.: ABC 2×). */}
-          {program.weekPattern.map((code, slot) => {
-            if (!code) return null;
-            const tpl = program.templates[code];
-            const idx = vw * 7 + slot;
-            // Data em que foi feito ou a prevista na fila (o Extra atrasado fica sem data).
-            const when = schedule.dateOf(idx);
-            const day = when ? DOW_P[programDow(when)] : null;
-            const n = tpl.main.length + tpl.acc.length;
-            const done = logs.sessions[idx]?.doneOn;
-            return (
-              <WorkoutCard
-                key={slot}
-                title={tpl.name}
-                subtitle={`${when ? `${day}, ${fmt(when)}` : "ficou de fora"} · ${n} exercícios${tpl.bonus ? " · bônus" : ""}`}
-                highlighted={idx === t.activeIdx}
-                badge={
-                  done ? (
-                    <Chip>
-                      <Icon name="check" size={18} className="text-acc" /> Feito
-                    </Chip>
-                  ) : null
-                }
-                figure={
-                  <MusclePair
-                    groups={groupsOf(program, code).slice(0, 4)}
-                    className="h-14 flex-none"
-                  />
-                }
-                onOpen={() => router.push(`/treino/${idx}`)}
-                onMenu={() => setMenu(idx)}
-              />
-            );
-          })}
-        </div>
-      </section>
-
       <div>
-        <Fold title="Mobilidade nas folgas">
-          <p className="text-mute">{program.recovery.offDay}</p>
-          {program.recovery.flows.map((f) => (
-            <div key={f.name} className="grid gap-1.5">
-              <b>
-                {f.name} · {f.min} min
-              </b>
-              <ul className="grid gap-1.5 text-sm">
-                {f.items.map((x) => (
-                  <li
-                    key={x}
-                    className="relative pl-4 before:absolute before:top-[0.6em] before:left-0 before:size-1.5 before:rounded-full before:bg-dim"
-                  >
-                    {x}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </Fold>
+        <Mobility t={t} />
         <Fold title="Por que a semana 4 é mais leve">
           <p className="text-mute">{program.recovery.deload}</p>
         </Fold>
-        <Fold title="O que é RPE">
-          <p className="text-mute">{program.rpeExplain}</p>
-        </Fold>
       </div>
 
-      <BottomSheet open={stepsOpen} onClose={() => setStepsOpen(false)} title="Passos do dia">
-        {stepsOpen ? (
-          <StepsForm t={t} date={sel <= today ? sel : today} onDone={() => setStepsOpen(false)} />
-        ) : null}
-      </BottomSheet>
       <BottomSheet
         open={menu != null}
         onClose={() => setMenu(null)}
@@ -271,304 +246,81 @@ function FichaMenu({
   );
 }
 
-function DayMetrics({ t, d, onSteps }: { t: Training; d: string; onSteps: () => void }) {
-  const router = useRouter();
-  const { program, logs } = t;
-  const TG = program.nutrition.targets;
-  const i = t.schedule.slotOn(d) ?? -1,
-    c = codeAt(program, i);
-  const m = mealsTotals(program, mealsDayOf(logs, d));
-  const steps = logs.daily[d]?.steps ?? 0;
-  const vol = c ? sessionVolume(program, logs.sessions, i) : 0;
-  const pv = c ? previousVolume(program, logs.sessions, i) : 0;
-  const sp = c ? progressOf(program, logs.sessions, i) : null;
-  const goal = program.nutrition.stepsGoal;
+/** O bloco ainda não abriu: o que dá para adiantar. */
+function BeforeBlock({ t }: { t: Training }) {
+  const { logs } = t;
+  const days = -t.todayIdx;
   return (
-    <MetricList label="Métricas do dia">
-      <MetricRow
-        label="Calorias"
-        value={m.kcal}
-        max={TG.kcal}
-        text={short(m.kcal)}
-        sub={m.kcal >= TG.kcalMin ? "na meta" : `faltam ${nf(TG.kcal - m.kcal)}`}
-        onClick={() => router.push("/nutricao")}
+    <section className="grid gap-3">
+      <SectionTitle
+        title={`O bloco começa ${DOW_P[programDow(t.start)]}, ${fmt(t.start)}`}
+        aside={days === 1 ? "falta 1 dia" : `faltam ${days} dias`}
       />
-      <MetricRow
-        label="Volume"
-        value={pv ? vol : (sp?.setsDone ?? 0)}
-        max={pv || sp?.setsTotal || 1}
-        text={short(vol)}
-        sub={
-          !c
-            ? "descanso"
-            : pv
-              ? vol >= pv
-                ? "superou"
-                : `faltam ${short(pv - vol)}`
-              : vol
-                ? "kg"
-                : "meta: 1º treino"
-        }
-      />
-      <MetricRow
-        label="Séries"
-        value={sp?.setsDone ?? 0}
-        max={sp?.setsTotal ?? 1}
-        text={sp ? String(sp.setsDone) : "–"}
-        sub={
-          sp
-            ? sp.setsDone >= sp.setsTotal
-              ? "completo"
-              : `faltam ${sp.setsTotal - sp.setsDone}`
-            : "descanso"
-        }
-      />
-      <MetricRow
-        label="Passos"
-        value={steps}
-        max={goal}
-        text={short(steps)}
-        sub={steps >= goal ? "na meta" : `faltam ${nf(goal - steps)}`}
-        onClick={onSteps}
-      />
-    </MetricList>
-  );
-}
-
-// Preparação antes do bloco começar (vale para qualquer programa).
-const PREP = [
-  "Pesar em jejum e registrar",
-  "Fotos de frente, lado e costas, com a mesma luz",
-  "Conhecer os exercícios do primeiro treino",
-  "Medir a cintura com fita métrica, na altura do umbigo",
-];
-
-function DayCard({ t, d }: { t: Training; d: string }) {
-  const router = useRouter();
-  const [expand, setExpand] = useState(false);
-  const { program, logs, today } = t;
-  const i = t.idxOf(d);
-  const isToday = d === today;
-  const shell = "grid gap-4";
-
-  if (i < 0) {
-    return (
-      <article className={shell}>
-        <span className="text-mute">{isToday ? "Hoje" : fmtLong(d)} · antes do bloco</span>
-        <h2 className="text-[30px] text-balance">
-          O bloco começa {DOW_P[programDow(t.start)]}, {fmt(t.start)}
-        </h2>
-        <p className="text-mute">
-          Faltam {-i} {-i === 1 ? "dia" : "dias"}. Se treinar antes, pegue leve, sem buscar recorde.
-        </p>
-        {isToday ? (
-          <div className="grid gap-2">
-            {PREP.map((x, n) => (
-              <CheckRow
-                key={n}
-                checked={!!logs.prep[n]}
-                onToggle={() => logs.setPrep(String(n), !logs.prep[n])}
-                label={x}
-              />
-            ))}
-          </div>
-        ) : null}
-        <Button block onClick={() => router.push("/treino/0")}>
-          Ver o primeiro treino
-        </Button>
-      </article>
-    );
-  }
-  const show = t.schedule.slotOn(d) ?? -1;
-  const c = codeAt(program, show);
-  if (!c && t.schedule.finished && d >= today) {
-    return (
-      <article className={shell}>
-        <span className="text-mute">Bloco concluído</span>
-        <h2 className="text-[30px]">
-          {doneList(program, logs.sessions).length} treinos registrados
-        </h2>
-        <p className="text-mute">O próximo bloco começa com as cargas que você alcançou neste.</p>
-        <Button variant="primary" block onClick={() => router.push("/proximo-bloco")}>
-          Começar próximo bloco
-        </Button>
-      </article>
-    );
-  }
-
-  if (!c) {
-    // O check da mobilidade usa o número do dia no bloco: só em dia de descanso dentro dos 28 dias.
-    const canCheck = isToday && i < 28 && !codeAt(program, i);
-    const s = (canCheck || !codeAt(program, i) ? logs.sessions[i] : null) ?? {
-      checked: {},
-      weights: {},
-    };
-    const missed = t.schedule.missedOn(d);
-    const [late] = isToday ? t.schedule.overdue : [];
-    const flow =
-      program.recovery.flows[(weekOf(i) * 2 + programDow(d)) % program.recovery.flows.length];
-    const toggle = (k: string) => {
-      const checked = { ...s.checked };
-      if (checked[k]) delete checked[k];
-      else checked[k] = true;
-      logs.updateSession(i, { checked });
-    };
-    return (
-      <article className={shell}>
-        <span className="text-mute">{isToday ? `Hoje, semana ${t.week + 1}` : fmtLong(d)}</span>
-        <h2 className="text-[30px]">{missed ? "Sem treino neste dia" : "Dia de descanso"}</h2>
-        <p className="text-mute">
-          {missed
-            ? "O treino que estava previsto seguiu na fila, para o próximo dia de treino."
-            : `Descanso ativo: 30 a 40 min de caminhada e ${flow.name.toLowerCase()} (${flow.min} min).`}
-        </p>
-        {late != null ? (
-          <>
-            <p className="text-ink-2">
-              {t.schedule.overdue.length === 1
-                ? "Um treino ficou para trás"
-                : `${t.schedule.overdue.length} treinos ficaram para trás`}
-              . O próximo da fila é {program.templates[codeAt(program, late)!].name}, previsto para{" "}
-              {DOW_P[programDow(t.dateOf(late))]}, {fmt(t.dateOf(late))}. Se quiser, dá para fazer
-              hoje.
-            </p>
-            <Button
-              variant="primary"
-              block
-              onClick={() => {
-                logs.setMakeup({ date: today, idx: late });
-                router.push(`/treino/${late}`);
-              }}
-            >
-              Fazer {program.templates[codeAt(program, late)!].name} hoje
-            </Button>
-          </>
-        ) : null}
-        <div className={cx("grid gap-2", missed && "hidden")}>
+      <div className="grid gap-2">
+        {PREP.map((x, n) => (
           <CheckRow
-            checked={!!s.checked.walk}
-            onToggle={() => toggle("walk")}
-            label="Caminhada de 30 a 40 min"
-            disabled={!canCheck}
+            key={n}
+            checked={!!logs.prep[n]}
+            onToggle={() => logs.setPrep(String(n), !logs.prep[n])}
+            label={x}
           />
-          {flow.items.map((x, n) => (
-            <CheckRow
-              key={n}
-              checked={!!s.checked[`m${n}`]}
-              onToggle={() => toggle(`m${n}`)}
-              label={x}
-              disabled={!canCheck}
-            />
-          ))}
-        </div>
-      </article>
-    );
-  }
-
-  const tpl = program.templates[c];
-  const wk = weekOf(show);
-  const s = logs.sessions[show];
-  const pr = progressOf(program, logs.sessions, show);
-  const n = tpl.main.length + tpl.acc.length;
-  const editable = show === t.activeIdx && !s?.doneOn;
-  const label = isToday ? "Treino de hoje" : `Treino de ${DOW_P[programDow(d)]}`;
-  const status = s?.doneOn ? (
-    <Chip>
-      <Icon name="check" size={18} className="text-acc" /> Concluído
-    </Chip>
-  ) : tpl.bonus ? (
-    <Chip>Bônus</Chip>
-  ) : null;
-
-  return (
-    <article className={shell}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-mute">
-          {label}, semana {wk + 1}
-        </span>
-        {status}
+        ))}
       </div>
-      <div className="flex items-end justify-between gap-3">
-        <div className="grid min-w-0 gap-1.5">
-          <Scoreboard>{tpl.name}</Scoreboard>
-          <p className="text-ink-2">{groupsOf(program, c).slice(0, 4).join(", ")}</p>
-          <p className="text-mute">
-            {n} exercícios, ~{tpl.minutes[wk]} min, {program.weeks[wk].rpe}
-          </p>
-        </div>
-        <MusclePair groups={groupsOf(program, c).slice(0, 4)} className="h-[120px] flex-none" />
-      </div>
-      {pr.done ? (
-        <div className="h-1.5 overflow-hidden rounded-full bg-card-3">
-          <i
-            className="block h-full rounded-full bg-acc"
-            style={{ width: `${Math.round((pr.done / pr.total) * 100)}%` }}
-          />
-        </div>
-      ) : null}
-      <div className="grid grid-cols-[1fr_auto] gap-2.5">
-        <Button variant="primary" onClick={() => router.push(`/treino/${show}`)}>
-          {s?.doneOn
-            ? "Ver treino"
-            : editable
-              ? pr.done
-                ? "Continuar treino"
-                : "Começar treino"
-              : "Ver treino"}
-        </Button>
-        <Button
-          onClick={() => setExpand(!expand)}
-          aria-expanded={expand}
-          aria-label={expand ? "Esconder exercícios" : "Ver exercícios"}
-        >
-          <Icon name={expand ? "left" : "down"} size={20} />
-        </Button>
-      </div>
-      {expand ? (
-        <ul className="grid">
-          {exerciseList(program, c, wk).map((e) => (
-            <li
-              key={e.id}
-              className="grid grid-cols-[48px_1fr_auto] items-center gap-3 border-t border-line py-2"
-            >
-              <ExerciseThumb name={e.name} group={e.g} size="sm" />
-              <span>
-                <b className="text-sm leading-tight font-bold">{e.name.split(" (")[0]}</b>
-                <small className="block text-xs text-mute">{e.g}</small>
-              </span>
-              <span className="text-xs font-bold whitespace-nowrap text-ink-2">
-                {e.p.s}×{String(e.p.r).split(" ")[0]}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-    </article>
+    </section>
   );
 }
 
-function Recovery({ t }: { t: Training }) {
-  const { logs, today } = t;
-  const day = logs.daily[today] ?? {};
-  const sore = day.soreness;
+/** Em dia de descanso, o que fazer hoje, para marcar. Nos outros, as rotinas para consultar. */
+function Mobility({ t }: { t: Training }) {
+  const { program, logs } = t;
+  const { flows, offDay } = program.recovery;
+  const i = t.todayIdx;
+  // O registro usa o número do dia no bloco: só em descanso dentro dos 28 dias, num dia sem ficha.
+  const canCheck = i >= 0 && i < 28 && t.activeIdx < 0 && !codeAt(program, i);
+  if (!canCheck)
+    return (
+      <Fold title="Mobilidade nas folgas">
+        <p className="text-mute">{offDay}</p>
+        {flows.map((f) => (
+          <div key={f.name} className="grid gap-1.5">
+            <b>
+              {f.name} · {f.min} min
+            </b>
+            <ul className="grid gap-1.5 text-sm">
+              {f.items.map((x) => (
+                <li
+                  key={x}
+                  className="relative pl-4 before:absolute before:top-[0.6em] before:left-0 before:size-1.5 before:rounded-full before:bg-dim"
+                >
+                  {x}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </Fold>
+    );
+  const flow = flows[(weekOf(i) * 2 + programDow(t.today)) % flows.length];
+  const checked = logs.sessions[i]?.checked ?? {};
+  const toggle = (k: string) => {
+    const next = { ...checked };
+    if (next[k]) delete next[k];
+    else next[k] = true;
+    logs.updateSession(i, { checked: next });
+  };
   return (
-    <Card>
-      <SectionTitle title="Recuperação" aside="hoje" />
-      <RecoveryMap t={t} />
-      <label className="grid gap-1.5 text-sm font-semibold text-ink-2">
-        <span>
-          Dor muscular geral: <b className="text-ink">{sore ?? "–"}/10</b>
-        </span>
-        <input
-          type="range"
-          min={1}
-          max={10}
-          value={sore ?? 3}
-          onChange={(e) => logs.setDaily(today, { soreness: Number(e.target.value) })}
-          aria-label="Dor muscular de 1 a 10"
-          className="h-10 w-full accent-acc"
-        />
-      </label>
-    </Card>
+    <Fold title="Hoje é descanso: mobilidade">
+      <CheckRow
+        checked={!!checked.walk}
+        onToggle={() => toggle("walk")}
+        label="Caminhada de 30 a 40 min"
+      />
+      <b>
+        {flow.name} · {flow.min} min
+      </b>
+      {flow.items.map((x, n) => (
+        <CheckRow key={n} checked={!!checked[`m${n}`]} onToggle={() => toggle(`m${n}`)} label={x} />
+      ))}
+    </Fold>
   );
 }

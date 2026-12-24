@@ -68,11 +68,16 @@ export const lastUser = () => {
 
 // Primeiros passos já feitos que só o servidor sabe (lembrete e amigo): lido antes de desenhar.
 const SEEN = "brasa:passos";
-export type Seen = { friend: boolean; reminder: boolean };
+export type Seen = {
+  friend: boolean;
+  reminder: boolean;
+  /** Dia da última publicação para os amigos, para o Início não pedir de novo. */
+  posted?: string;
+};
 export function readSeen(uid: string): Seen {
   try {
     const s = JSON.parse(localStorage.getItem(SEEN) ?? "null");
-    if (s?.uid === uid) return { friend: !!s.friend, reminder: !!s.reminder };
+    if (s?.uid === uid) return { friend: !!s.friend, reminder: !!s.reminder, posted: s.posted };
   } catch {}
   return { friend: false, reminder: false };
 }

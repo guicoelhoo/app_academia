@@ -3,6 +3,7 @@
 // escolheu publicar, e só para amigos aceitos (RLS em posts, post_likes e post_comments).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
+import { readSeen, writeSeen } from "@/offline/device";
 import { Face } from "@/components/Face";
 import { toast } from "@/components/Toast";
 import { Icon } from "@/components/ui/Icon";
@@ -458,6 +459,7 @@ function Publish({ t, onDone }: { t: Training; onDone: () => void }) {
         if (path) await db.storage.from("posts").remove([path]);
         throw error;
       }
+      writeSeen(t.profile.id, { ...readSeen(t.profile.id), posted: t.today });
       onDone();
     } catch (e) {
       const limit = String((e as { message?: string })?.message).includes("limite");
