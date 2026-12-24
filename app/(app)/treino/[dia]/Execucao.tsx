@@ -1,7 +1,7 @@
 "use client";
 // Execução do treino em tela cheia. Porte de Execucao(), finishSheet() e do cronômetro do legado.
 import Link from "next/link";
-import { notFound, useRouter } from "next/navigation";
+import { notFound, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ExerciseArt, ExerciseThumb } from "@/components/ExerciseArt";
@@ -28,9 +28,9 @@ import { effortText, isFirstWorkout, needsLoad, withLoad } from "@/domain/firstW
 import { lightSets, lightSetsTarget, muscleGroups } from "@/domain/howTo";
 import { mediaFor } from "@/domain/illustrations";
 import { warmupText } from "@/domain/loads";
-import { durationMin, elapsedSec, realDay, startAfter, startDay } from "@/domain/timing";
+import { durationMin, elapsedSec, noonOf, realDay, startAfter, startDay } from "@/domain/timing";
 import { loadHint, prRepsFor, prUpdateFor, progressOf, trend } from "@/domain/training";
-import { swapOptions } from "@/domain/schedule";
+import { canRegisterOn, pastOptions, swapOptions } from "@/domain/schedule";
 import {
   alternativesFor,
   loadKey,
@@ -70,36 +70,47 @@ type SheetKind = "load" | "find" | "swap" | "art" | "rpe" | "menu";
 
 export function Execucao({ dia }: { dia: number }) {
   const t = useTraining();
+  const em = useSearchParams().get("em");
   if (!Number.isInteger(dia) || dia < 0 || dia >= BLOCK_DAYS) notFound();
   if (!t)
     return <div className="fixed inset-0 z-40 bg-bg" aria-busy="true" aria-label="Carregando" />;
   if (!codeAt(t.program, dia)) notFound();
-  return <ExecucaoView t={t} i={dia} />;
+  // Registro de um dia passado (?em=AAAA-MM-DD). Se o dia ou o treino não servir, abre como sempre.
+  const past =
+    em &&
+    canRegisterOn(t.program, t.start, t.today, t.schedule, em) &&
+    pastOptions(t.program, t.start, t.logs.sessions, t.schedule, em).includes(dia)
+      ? em
+      : null;
+  return <ExecucaoView t={t} i={dia} past={past} />;
 }
 
-function ExecucaoView({ t, i }: { t: Training; i: number }) {
+function ExecucaoView({ t, i, past }: { t: Training; i: number; past: string | null }) {
   const router = useRouter();
   const { program, logs, today } = t;
-  const when = t.dateOf(i);
+  const when = past ?? t.dateOf(i);
+  /** Dia em que o treino acontece: vale para os recordes. */
+  const trainedOn = past ?? today;
   const c = codeAt(program, i)!;
   const tpl = program.templates[c];
   const wk = weekOf(i);
   const W = program.weeks[wk];
   const s: SessionLog = logs.sessions[i] ?? { checked: {}, weights: {} };
   // Feito em parte num outro dia e nunca concluído: antes de marcar mais nada, a pessoa resolve.
-  const leftOpen = t.leftOpen.includes(i);
-  const editable = i === t.activeIdx && !s.doneOn && !leftOpen;
+  const leftOpen = !past && t.leftOpen.includes(i);
+  const editable = !s.doneOn && (!!past || (i === t.activeIdx && !leftOpen));
   const pr = progressOf(program, logs.sessions, i);
-  const tr = editable ? trend(program, logs.sessions, i) : null;
-  const alerts = editable
-    ? executionAlerts({
-        program,
-        sessions: logs.sessions,
-        i,
-        sorenessToday: logs.daily[today]?.soreness,
-      })
-    : [];
-  const first = !s.doneOn && isFirstWorkout(program, logs.sessions);
+  const tr = editable && !past ? trend(program, logs.sessions, i) : null;
+  const alerts =
+    editable && !past
+      ? executionAlerts({
+          program,
+          sessions: logs.sessions,
+          i,
+          sorenessToday: logs.daily[today]?.soreness,
+        })
+      : [];
+  const first = !past && !s.doneOn && isFirstWorkout(program, logs.sessions);
   const canSwap =
     !s.doneOn &&
     swapOptions(program, logs.sessions, t.schedule, t.todayIdx >= 0, "block").includes(i);
@@ -132,7 +143,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
   // Exercício com a folha de carga, de troca ou da ilustração aberta.
   const [sheet, setSheet] = useState<{ kind: SheetKind; e: PlannedExercise } | null>(null);
   const [prefs] = useState(getWorkoutPrefs);
-  useWakeLock(editable && prefs.awake);
+  useWakeLock(editable && !past && prefs.awake);
 
   // A execução cobre a tela; a página de trás não rola (no iOS ela puxava a tela junto).
   useEffect(() => {
@@ -157,11 +168,16 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
     const checked = { ...s.checked };
     if (on) checked[key] = true;
     else delete checked[key];
-    logs.updateSession(i, { checked, startedAt: startAfter(s, checked, clock()) });
-    if (on && restSec && prefs.sound) unlockSound();
+    // No registro de outro dia, o início só existe com alguma série feita: assim, quem sair no meio
+    // encontra o treino como "ficou sem concluir" naquele dia.
+    const sets = exs.some((x) => setKeys(x).some((k) => checked[k]));
+    const startedAt = past ? (sets ? noonOf(past) : null) : startAfter(s, checked, clock());
+    logs.updateSession(i, { checked, startedAt });
+    if (on && restSec && !past && prefs.sound) unlockSound();
     // Carga posta por "Achar minha carga" vira recorde quando a série é feita, não antes.
     if (on && e && !substituteOf(s, e.id)) checkPr(e, s.weights[key] ?? "");
-    if (on && restSec) setRest({ endsAt: clock() + restSec * 1000, label: restLabel ?? "" });
+    if (on && restSec && !past)
+      setRest({ endsAt: clock() + restSec * 1000, label: restLabel ?? "" });
     if (!on) return;
     const log = { ...s, checked };
     const warmDone = key.startsWith("w") && !e && tpl.warmup.every((_, n) => checked[`w${n}`]);
@@ -174,10 +190,10 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
   }
 
   function checkPr(e: PlannedExercise, value: string) {
-    const up = prUpdateFor(program, logs.prs, c, e.id, value, today, i);
+    const up = prUpdateFor(program, logs.prs, c, e.id, value, trainedOn, i);
     if (!up) return;
     // As repetições podem ter sido anotadas antes da carga.
-    up.record = prRepsFor({ [up.key]: up.record }, s, e, today)?.record ?? up.record;
+    up.record = prRepsFor({ [up.key]: up.record }, s, e, trainedOn)?.record ?? up.record;
     logs.setPr(up.key, up.record);
     setParty({
       id: clock(),
@@ -188,7 +204,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
 
   /** Ao anotar as repetições: se a carga virou recorde hoje, o recorde guarda quantas foram. */
   function checkPrReps(e: PlannedExercise) {
-    const up = prRepsFor(logs.prs, s, e, today);
+    const up = prRepsFor(logs.prs, s, e, trainedOn);
     if (up) logs.setPr(up.key, up.record);
   }
 
@@ -223,7 +239,15 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
 
   function undo() {
     logs.updateSession(i, { doneOn: null, skipAck: false, finishedAt: null });
-    setOpen(upNext(s, null));
+    setOpen(i === t.activeIdx ? upNext(s, null) : null);
+  }
+
+  /** Outro treino que já ocupa o dia (um por dia). */
+  function takenBy(day: string) {
+    const x = t.schedule.slotOn(day);
+    return x != null && x !== i && logs.sessions[x]?.doneOn
+      ? program.templates[codeAt(program, x)!].name
+      : null;
   }
 
   /** Conclui, ou corrige, no dia em que o treino foi feito. Sem duração: o relógio não vale. */
@@ -250,11 +274,9 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
   if (s.doneOn) {
     const dur = durationMin(s);
     const day = realDay(s);
-    // Concluído depois, no dia em que foi feito: ainda dá para voltar atrás.
-    const late = !!s.startedAt && !s.finishedAt;
     foot = (
       <div className="grid gap-3">
-        {day ? (
+        {day && !takenBy(day) ? (
           <div className="flex items-center justify-between gap-3">
             <p className="text-sm text-ink-2">
               Você começou este treino em {fmt(day)}. Foi nesse dia que treinou?
@@ -272,11 +294,9 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
             {dur ? ` · ${dur} min` : ""}
           </Chip>
           <span className="flex flex-none gap-2">
-            {i === t.activeIdx || s.doneOn === today || late ? (
-              <Button size="sm" variant="ghost" onClick={undo}>
-                Desfazer
-              </Button>
-            ) : null}
+            <Button size="sm" variant="ghost" onClick={undo}>
+              Desfazer
+            </Button>
             <Button size="sm" onClick={() => setRecap(true)}>
               Resumo
             </Button>
@@ -286,7 +306,8 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
     );
   } else if (leftOpen) {
     const day = startDay(s)!;
-    const few = pr.setsDone * 2 < pr.setsTotal;
+    const taken = takenBy(day);
+    const few = !!taken || pr.setsDone * 2 < pr.setsTotal;
     const conclude = (
       <Button
         key="conclude"
@@ -307,11 +328,12 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
       <div className="grid gap-2">
         <p className="text-center text-sm text-ink-2">
           Você fez {pr.setsDone} de {pr.setsTotal} séries em {fmt(day)} e não concluiu.
+          {taken ? ` Esse dia já conta o ${taken}.` : ""}
         </p>
         {/* Com poucas séries, o mais provável é que a pessoa só tenha olhado o treino. */}
-        {few ? [zero, conclude] : [conclude, zero]}
+        {taken ? zero : few ? [zero, conclude] : [conclude, zero]}
         <p className="text-center text-sm text-mute">
-          Começar do zero apaga as marcações e mantém as cargas.
+          Começar do zero mantém as cargas. Se foi em outro dia, toque no dia em Treinos.
         </p>
       </div>
     );
@@ -412,7 +434,16 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
               {a.text}
             </p>
           ))}
-          {guide ? <FirstWorkoutGuide /> : <p className="text-sm text-mute">{W.note}</p>}
+          {past && !s.doneOn ? (
+            <p className="rounded-xl bg-acc-soft px-4 py-3 text-sm leading-relaxed text-acc-ink">
+              Registrando o treino de {DOW_P[programDow(past)]}, {fmt(past)}. Marque as séries que
+              você fez e anote as cargas.
+            </p>
+          ) : guide ? (
+            <FirstWorkoutGuide />
+          ) : (
+            <p className="text-sm text-mute">{W.note}</p>
+          )}
 
           <div className="grid border-b border-line">
             <Item
@@ -595,6 +626,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
           <FinishSheet
             t={t}
             i={i}
+            past={past}
             onDone={() => {
               setFinishing(false);
               setOpen(null);
