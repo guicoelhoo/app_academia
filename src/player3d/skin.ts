@@ -79,7 +79,7 @@ function blend(
   }
 }
 
-function makeJoint(name: string, rig: string, torso: boolean): Joint {
+export function makeJoint(name: string, rig: string, torso: boolean): Joint {
   const female = rig.endsWith("-female");
   const open = rig.includes("-palm-");
   const height = female ? 1.71 : 1.82;

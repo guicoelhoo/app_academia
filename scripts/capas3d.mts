@@ -1,5 +1,6 @@
 // Gera public/exercicios/3d/capas: uma imagem de cada modelo 3D, no ponto do movimento mais
-// distante do começo. Rode depois de scripts/modelos3d.mts:
+// distante do começo. Rode depois de scripts/modelos3d.mts e
+// de scripts/movimentos3d.mts:
 //   npx tsx scripts/capas3d.mts            (só as que faltam)
 //   npx tsx scripts/capas3d.mts --todas
 import { existsSync } from "node:fs";

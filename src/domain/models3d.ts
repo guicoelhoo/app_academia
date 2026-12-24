@@ -1,5 +1,6 @@
 // Qual modelo 3D mostra cada exercício. Os arquivos ficam em public/exercicios/3d e saem do
-// scripts/modelos3d.mts, a partir do acervo talktofit-3d-exercises (MIT).
+// scripts/modelos3d.mts, a partir do acervo talktofit-3d-exercises (MIT), e os que ele não tem, do
+// scripts/movimentos3d.mts.
 // Vale a mesma regra dos desenhos: só o mesmo movimento, no mesmo tipo de aparelho.
 
 export type Body = "male" | "female";
@@ -13,7 +14,7 @@ export function bodyFor(onboarding: unknown): Body {
   return sex === "f" ? "female" : "male";
 }
 
-/** Chave da biblioteca → id no acervo. */
+/** Chave da biblioteca → id do modelo: o do acervo, ou um dos nossos (OWN_IDS). */
 export const MODEL: Record<string, string> = {
   // Peito
   "supino-reto-barra": "barbell-bench-press",
@@ -32,6 +33,7 @@ export const MODEL: Record<string, string> = {
   // Costas e lombar
   "puxada-aberta": "wide-grip-lat-pulldown",
   "puxada-fechada": "neutral-grip-lat-pulldown",
+  "puxada-supinada": "underhand-lat-pulldown",
   "barra-fixa": "pull-ups",
   "remada-curvada": "barbell-bent-over-row-overhand",
   "remada-baixa": "machine-seated-cable-row",
@@ -44,6 +46,7 @@ export const MODEL: Record<string, string> = {
   "face-pull": "machine-face-pulls",
   "levantamento-terra": "barbell-deadlift",
   hiperextensao: "machine-45-degree-back-extension",
+  "good-morning": "barbell-good-morning",
   // Ombros
   "desenvolvimento-halter": "dumbbell-seated-overhead-press",
   "desenvolvimento-barra": "barbell-overhead-press",
@@ -58,11 +61,13 @@ export const MODEL: Record<string, string> = {
   encolhimento: "dumbbell-shrug",
   // Bíceps
   "rosca-direta": "barbell-curl",
+  "rosca-alternada": "dumbbell-alternating-curl",
   "rosca-martelo": "dumbbell-hammer-curl",
   "rosca-scott": "machine-preacher-curl",
   "rosca-polia": "cable-bar-curl",
   "rosca-concentrada": "dumbbell-concentration-curl",
   "rosca-inclinada": "dumbbell-incline-curl",
+  "rosca-w": "ez-bar-curl",
   // Tríceps
   "triceps-corda": "cable-rope-pushdown",
   "triceps-barra-polia": "cable-bar-pushdown",
@@ -89,11 +94,13 @@ export const MODEL: Record<string, string> = {
   sissy: "sissy-squat",
   "cadeira-adutora": "machine-hip-adduction",
   abdutora: "machine-hip-abduction",
+  "abdutora-inclinada": "leaning-hip-abduction",
   "stiff-halter": "dumbbell-stiff-leg-deadlift",
   "stiff-barra": "barbell-stiff-leg-deadlifts",
   "romeno-halter": "hip-hinge-speed-romanian-deadlift",
   "mesa-flexora": "lying-leg-curl",
   "cadeira-flexora": "seated-leg-curl",
+  "flexora-em-pe": "standing-leg-curl",
   nordico: "nordic-hamstring-curl",
   "elevacao-pelvica": "barbell-hip-thrust",
   "elevacao-pelvica-maquina": "machine-hip-thrust",
@@ -117,6 +124,7 @@ export const MODEL: Record<string, string> = {
   pallof: "pallof-press",
   "abdominal-infra": "reverse-crunch",
   "russian-twist": "bodyweight-russian-twist",
+  "roda-abdominal": "ab-wheel-rollout",
   // Cardio
   "esteira-inclinada": "incline-treadmill-walk",
   esteira: "treadmill-run",
@@ -152,6 +160,17 @@ export const WARMUP_MODEL: Record<string, string> = {
   adutor: "adductor-groin-stretch",
   cobra: "abdominals-stretch-variation-one",
 };
+
+/** Feitos aqui, por scripts/movimentos3d.mts: não existem no acervo. */
+export const OWN_IDS: ReadonlySet<string> = new Set([
+  "ab-wheel-rollout",
+  "barbell-good-morning",
+  "dumbbell-alternating-curl",
+  "ez-bar-curl",
+  "leaning-hip-abduction",
+  "standing-leg-curl",
+  "underhand-lat-pulldown",
+]);
 
 export const MODEL_IDS: ReadonlySet<string> = new Set([
   ...Object.values(MODEL),
