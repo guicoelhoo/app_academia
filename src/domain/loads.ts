@@ -1,6 +1,8 @@
 // Contas de carga na academia: anilhas de cada lado da barra e séries de aproximação.
 // As cargas são sempre o peso total (com a barra). Nada aqui é gravado.
 
+import { nf } from "./format";
+
 /** Anilhas comuns, em kg, da maior para a menor. */
 export const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25] as const;
 export const BARS = [
@@ -25,6 +27,26 @@ export function platesFor(total: number, bar: number, available: readonly number
 }
 
 export type WarmupSet = { kg: number; reps: number; label: string };
+
+export const kgText = (v: number) =>
+  nf(v, Number.isInteger(v) ? 0 : Number.isInteger(v * 10) ? 1 : 2);
+
+/** Séries leves em uma linha: "Barra vazia × 10, 40 kg × 5, 55 kg × 3". */
+export function warmupText(
+  work: number | null,
+  ico: "barbell" | "dumbbell" | "cable" | "machine" | "body" | "cardio",
+  bar: number,
+): string {
+  if (ico === "body" || ico === "cardio") return "Só o movimento, devagar e sem cansar";
+  const barbell = ico === "barbell" && bar > 0;
+  if (!work) return `${barbell ? "Barra vazia × 10" : "Bem leve × 8"}, depois ache a sua carga`;
+  const sets = warmupSets(work, barbell ? bar : null, ico === "dumbbell" ? 1 : 2.5);
+  if (!sets.length) return "A carga é leve: comece direto na primeira série";
+  const list = sets.map(
+    (s) => `${barbell && s.kg === bar ? "Barra vazia" : `${kgText(s.kg)} kg`} × ${s.reps}`,
+  );
+  return list.join(", ") + (ico === "dumbbell" ? " em cada halter" : "");
+}
 
 /**
  * Séries de aproximação até a carga do dia, como nas fichas: com barra, barra vazia × 10, 50% × 5

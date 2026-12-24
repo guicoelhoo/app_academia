@@ -8,6 +8,7 @@ import { BottomSheet } from "@/components/BottomSheet";
 import { MusclePair } from "@/components/MuscleFigure";
 import { QuickActions } from "@/components/QuickActions";
 import { WeeklyCalendar } from "@/components/WeeklyCalendar";
+import { HowToButton, HowToRow, useHowTo } from "@/components/HowTo";
 import { WorkoutCard } from "@/components/WorkoutCard";
 import { Icon } from "@/components/ui/Icon";
 import { Button, CheckRow, Chip, Fold, SectionTitle, cx } from "@/components/ui/primitives";
@@ -274,6 +275,7 @@ function BeforeBlock({ t }: { t: Training }) {
 function Mobility({ t }: { t: Training }) {
   const { program, logs } = t;
   const { flows, offDay } = program.recovery;
+  const how = useHowTo();
   const i = t.todayIdx;
   // O registro usa o número do dia no bloco: só em descanso dentro dos 28 dias, num dia sem ficha.
   const canCheck = i >= 0 && i < 28 && t.activeIdx < 0 && !codeAt(program, i);
@@ -287,17 +289,22 @@ function Mobility({ t }: { t: Training }) {
               {f.name} · {f.min} min
             </b>
             <ul className="grid gap-1.5 text-sm">
-              {f.items.map((x) => (
-                <li
-                  key={x}
-                  className="relative pl-4 before:absolute before:top-[0.6em] before:left-0 before:size-1.5 before:rounded-full before:bg-dim"
-                >
-                  {x}
-                </li>
-              ))}
+              {f.items.map((x) => {
+                const r = how.row(x);
+                return (
+                  <li key={x} className="flex min-h-11 items-center justify-between gap-3">
+                    <span className="grid leading-snug">
+                      {r.label}
+                      {r.sub ? <small className="text-sm text-mute">{r.sub}</small> : null}
+                    </span>
+                    {r.onHowTo ? <HowToButton of={r.label} onClick={r.onHowTo} /> : null}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ))}
+        {how.sheet}
       </Fold>
     );
   const flow = flows[(weekOf(i) * 2 + programDow(t.today)) % flows.length];
@@ -319,8 +326,14 @@ function Mobility({ t }: { t: Training }) {
         {flow.name} · {flow.min} min
       </b>
       {flow.items.map((x, n) => (
-        <CheckRow key={n} checked={!!checked[`m${n}`]} onToggle={() => toggle(`m${n}`)} label={x} />
+        <HowToRow
+          key={n}
+          {...how.row(x)}
+          checked={!!checked[`m${n}`]}
+          onToggle={() => toggle(`m${n}`)}
+        />
       ))}
+      {how.sheet}
     </Fold>
   );
 }

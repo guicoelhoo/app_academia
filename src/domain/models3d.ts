@@ -133,9 +133,30 @@ export const MODEL_BY_NAME: Record<string, string> = {
   "leg press unilateral": "machine-45-degree-single-leg-press",
 };
 
+/** Movimento de aquecimento ou alongamento (src/domain/howTo.ts) → id no acervo. */
+export const WARMUP_MODEL: Record<string, string> = {
+  bracos: "arm-circles-front-back",
+  escapulas: "seated-shoulder-rolls-scapular-retraction",
+  "rotacao-externa": "band-external-rotation",
+  "face-pull": "machine-face-pulls",
+  "rotacao-toracica": "open-book-rotation",
+  "gato-camelo": "cat-camel",
+  "90-90": "90-90-hip-switches",
+  tornozelo: "knee-to-wall-ankle-dorsiflexion-test",
+  ponte: "glute-bridge",
+  "dead-bug": "dead-bug",
+  perdigueiro: "bird-dog",
+  pendurar: "dead-hang",
+  "elevacao-leve": "dumbbell-lateral-raise",
+  "flexor-quadril": "half-kneeling-hip-flexor-rock",
+  adutor: "adductor-groin-stretch",
+  cobra: "abdominals-stretch-variation-one",
+};
+
 export const MODEL_IDS: ReadonlySet<string> = new Set([
   ...Object.values(MODEL),
   ...Object.values(MODEL_BY_NAME),
+  ...Object.values(WARMUP_MODEL),
 ]);
 
 const BASE = "/exercicios/3d";

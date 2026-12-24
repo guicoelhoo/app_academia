@@ -3,11 +3,10 @@
 // da barra. Só conta; não grava nada no treino.
 import { useState } from "react";
 import { cx } from "@/components/ui/primitives";
-import { nf, parseNumber } from "@/domain/format";
-import { BARS, PLATES, platesFor, warmupSets } from "@/domain/loads";
+import { parseNumber } from "@/domain/format";
+import { BARS, kgText, PLATES, platesFor, warmupSets } from "@/domain/loads";
 import { barFor, getWorkoutPrefs, setWorkoutPrefs } from "@/lib/workoutPrefs";
 
-const kgText = (v: number) => nf(v, Number.isInteger(v) ? 0 : Number.isInteger(v * 10) ? 1 : 2);
 /** Altura de cada anilha no desenho, em px. */
 const HEIGHT: Record<number, number> = { 25: 88, 20: 80, 15: 68, 10: 58, 5: 46, 2.5: 36, 1.25: 28 };
 
