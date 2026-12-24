@@ -90,7 +90,8 @@ variável por último: antes disso o botão levaria a uma página de erro):
 1. **Endereço de retorno.** Painel do Supabase → **Authentication → Sign In / Providers → Google** →
    copie o **Callback URL** (termina em `/auth/v1/callback`). Deixe a página aberta.
 2. **Google Auth Platform** ([console.cloud.google.com/auth](https://console.cloud.google.com/auth/overview))
-   → crie um projeto "Brasa" e preencha:
+   → use um projeto só para isto (um projeto vazio que já exista serve; criar um novo pode pedir para
+   ligar uma conta de cobrança, e o login não precisa disso) e preencha:
    - **Branding**: nome Brasa, e-mail de suporte (pode aparecer para quem entra), página inicial
      `https://<site>/conheca`, privacidade `https://<site>/privacidade` e termos `https://<site>/termos`.
    - Não envie logo por enquanto: pode exigir a verificação da marca pelo Google.
@@ -102,7 +103,9 @@ variável por último: antes disso o botão levaria a uma página de erro):
 3. Cole o **Client ID** e o **Client Secret** na página do Supabase do passo 1, ligue e salve. O
    segredo não vai para o repositório nem para conversas.
 4. Vercel → **Settings → Environment Variables** → `NEXT_PUBLIC_GOOGLE_LOGIN` = `1` (Production) →
-   **Redeploy**. Teste no site de produção, não numa prévia, e também no app instalado no iPhone.
+   **Redeploy**. A variável só vale a partir da publicação seguinte. O Redeploy pode pedir um código
+   enviado por e-mail; um merge na `main` também publica e já leva a variável. Teste no site de
+   produção, não numa prévia, e também no app instalado no iPhone.
 
 Quem entra pelo Google ganha um @usuário gerado e escolhe o dele (uma vez) no primeiro acesso, onde
 também aceita os termos. Uma conta Google com o mesmo e-mail de uma conta existente entra nela; com
