@@ -198,6 +198,10 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
 
   const openSheet = (kind: SheetKind, e: PlannedExercise) => setSheet({ kind, e });
 
+  /** Séries leves que o aquecimento da ficha pede para este exercício. */
+  const askedFor = (e: PlannedExercise) =>
+    tpl.warmup.map(lightSets).find((l) => l?.plan && lightSetsTarget(l.name, exs)?.id === e.id)
+      ?.plan ?? null;
   const how = useHowTo(muscleGroups(exs), (text) => {
     const light = lightSets(text);
     if (!light) return null;
@@ -210,10 +214,11 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
             plannedLoad(program, e, s, logs.sessions, i, tr),
             used.ico,
             barFor(getWorkoutPrefs(), "key" in used ? used.key : e.id, used.name),
+            light.plan,
           )
         : "Com metade da carga de hoje, sem cansar";
     return {
-      label: light.name ? text : "Séries leves antes do 1º exercício",
+      label: light.name ? `Séries leves: ${name}` : "Séries leves antes do 1º exercício",
       sub,
       title: "Séries leves",
       body: <LightSetsHelp name={name} sets={sub} />,
@@ -447,6 +452,7 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
             barbell={(sheetSub ?? sheet.e).ico === "barbell"}
             dumbbell={(sheetSub ?? sheet.e).ico === "dumbbell"}
             initial={plannedLoad(program, sheet.e, s, logs.sessions, i, tr)}
+            asked={askedFor(sheet.e)}
           />
         ) : sheet?.kind === "art" ? (
           <div className="grid gap-3">

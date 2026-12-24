@@ -106,11 +106,21 @@ describe("como fazer", () => {
 
 describe("séries leves antes do exercício", () => {
   it("reconhece a do primeiro e a de um exercício citado", () => {
-    expect(lightSets("2 séries leves no primeiro exercício")).toEqual({ name: null });
+    expect(lightSets("2 séries leves no primeiro exercício")).toEqual({ name: null, plan: null });
     expect(lightSets("Aproximação no 1º exercício: 50% × 8, depois 70% × 5")).toEqual({
       name: null,
+      plan: {
+        bar: null,
+        steps: [
+          [0.5, 8],
+          [0.7, 5],
+        ],
+      },
     });
-    expect(lightSets("Stiff: 2 séries leves de aquecimento")).toEqual({ name: "Stiff" });
+    expect(lightSets("Stiff: 2 séries leves de aquecimento")).toEqual({
+      name: "Stiff",
+      plan: null,
+    });
     expect(lightSets("Ponte de glúteo: 2 × 15")).toBeNull();
   });
   it("citado: só o exercício com aquele nome", () => {
@@ -118,6 +128,19 @@ describe("séries leves antes do exercício", () => {
     expect(lightSetsTarget(null, exs)?.name).toBe("Leg press 45°");
     expect(lightSetsTarget("Stiff", exs)?.name).toBe("Stiff");
     expect(lightSetsTarget("Supino", exs)).toBeNull();
+  });
+  it("vale o que a ficha escreveu, no lugar do padrão", () => {
+    const upper = lightSets("Aproximação no 1º exercício: 50% × 8, depois 70% × 5")!.plan;
+    const lower = lightSets(
+      "Aproximação no 1º exercício: barra vazia × 10, 50% × 5, 70% × 3",
+    )!.plan;
+    expect(warmupText(80, "barbell", 20, upper)).toBe("40 kg × 8, 55 kg × 5");
+    expect(warmupText(40, "barbell", 20, upper)).toBe("Barra vazia × 8, 27,5 kg × 5");
+    expect(warmupText(null, "barbell", 20, upper)).toBe("Barra vazia × 8, depois ache a sua carga");
+    expect(warmupText(80, "machine", 20, upper)).toBe("40 kg × 8, 55 kg × 5");
+    expect(warmupText(80, "barbell", 20, lower)).toBe("Barra vazia × 10, 40 kg × 5, 55 kg × 3");
+    expect(warmupText(40, "barbell", 20, lower)).toBe("Barra vazia × 10, 27,5 kg × 3");
+    expect(warmupText(80, "machine", 20, lower)).toBe("40 kg × 5, 55 kg × 3");
   });
   it("em quilos, conforme o aparelho", () => {
     expect(warmupText(80, "barbell", 20)).toBe("Barra vazia × 10, 40 kg × 5, 55 kg × 3");

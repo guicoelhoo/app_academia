@@ -1,6 +1,7 @@
 // "Como fazer" dos aquecimentos, alongamentos e mobilidade. As fichas guardam só o texto de cada
 // item ("Pombo no banco: 30 s por lado"), então o movimento é achado pelo nome, na hora de mostrar:
 // vale também para fichas já salvas, e nada muda no banco.
+import type { WarmupPlan } from "./loads";
 import { WARMUP_MODEL } from "./models3d";
 import type { MuscleGroup } from "./program/schema";
 
@@ -495,13 +496,20 @@ export function howTo(text: string, groups: readonly MuscleGroup[] = []): Move[]
 
 /**
  * Séries leves antes de um exercício ("Aproximação no 1º exercício: ...", "Stiff: 2 séries leves de
- * aquecimento"). `name`: o exercício citado, ou null quando é o primeiro do treino.
+ * aquecimento"). `name`: o exercício citado, ou null quando é o primeiro do treino. `plan`: as
+ * porcentagens que a ficha escreveu, se escreveu.
  */
-export function lightSets(text: string): { name: string | null } | null {
+export function lightSets(text: string): { name: string | null; plan: WarmupPlan | null } | null {
   const t = norm(text);
-  if (/(1º|1o|primeiro) exercicio/.test(t)) return { name: null };
+  const steps = [...t.matchAll(/(\d+)% ?[×x] ?(\d+)/g)].map((m): [number, number] => [
+    Number(m[1]) / 100,
+    Number(m[2]),
+  ]);
+  const bar = /barra vazia ?[×x] ?(\d+)/.exec(t);
+  const plan = steps.length || bar ? { bar: bar ? Number(bar[1]) : null, steps } : null;
+  if (/(1º|1o|primeiro) exercicio/.test(t)) return { name: null, plan };
   const m = /^(.+): \d+ series (leves )?de aquecimento/.exec(t);
-  return m ? { name: text.slice(0, text.indexOf(":")).trim() } : null;
+  return m ? { name: text.slice(0, text.indexOf(":")).trim(), plan } : null;
 }
 
 /** O exercício citado em "Stiff: 2 séries leves de aquecimento"; sem nome, o primeiro com carga. */

@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { cx } from "@/components/ui/primitives";
 import { parseNumber } from "@/domain/format";
-import { BARS, kgText, PLATES, platesFor, warmupSets } from "@/domain/loads";
+import { BARS, kgText, PLATES, platesFor, type WarmupPlan, warmupSets } from "@/domain/loads";
 import { barFor, getWorkoutPrefs, setWorkoutPrefs } from "@/lib/workoutPrefs";
 
 /** Altura de cada anilha no desenho, em px. */
@@ -16,6 +16,7 @@ export function LoadSheet({
   barbell,
   dumbbell,
   initial,
+  asked,
 }: {
   /** Chave para lembrar a barra deste exercício. */
   id: string;
@@ -23,12 +24,14 @@ export function LoadSheet({
   barbell: boolean;
   dumbbell: boolean;
   initial: number | null;
+  /** Séries leves escritas na ficha para este exercício; sem elas, o padrão. */
+  asked: WarmupPlan | null;
 }) {
   const [prefs, setPrefs] = useState(getWorkoutPrefs);
   const [raw, setRaw] = useState(initial ? String(initial).replace(".", ",") : "");
   const bar = barFor(prefs, id, name);
   const work = parseNumber(raw) ?? 0;
-  const sets = warmupSets(work, barbell ? bar : null, dumbbell ? 1 : 2.5);
+  const sets = warmupSets(work, barbell ? bar : null, dumbbell ? 1 : 2.5, asked);
   const mount = platesFor(work, bar, prefs.plates);
 
   return (
