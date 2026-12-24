@@ -4,8 +4,8 @@
 import { useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { BottomSheet } from "@/components/BottomSheet";
-import { MetricList, MetricRow } from "@/components/MetricRow";
-import { QuickActions } from "@/components/QuickActions";
+import { Bar, MetricList, MetricRow } from "@/components/MetricRow";
+import { QuickActions, StepsForm } from "@/components/QuickActions";
 import { toast } from "@/components/Toast";
 import { WeeklyCalendar } from "@/components/WeeklyCalendar";
 import { WorkoutCard } from "@/components/WorkoutCard";
@@ -41,12 +41,14 @@ function NutricaoView({ t }: { t: Training }) {
   const [sunday, setSunday] = useState(sundayOf(today));
   const [meal, setMeal] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [stepsOpen, setStepsOpen] = useState(false);
 
   const can = sel <= today;
   const day = mealsDayOf(logs, sel);
   const m = mealsTotals(program, day);
   const extras = logs.extras[sel] ?? [];
   const water = logs.daily[sel]?.water_cups ?? 0;
+  const steps = logs.daily[sel]?.steps ?? 0;
   const title = sel === today ? "Nutrição" : `${DOW[parseISO(sel).getDay()]}, ${fmt(sel)}`;
   const left = (v: number, goal: number, u = "") =>
     v >= goal ? "na meta" : `faltam ${nf(goal - v)}${u}`;
@@ -200,6 +202,17 @@ function NutricaoView({ t }: { t: Training }) {
         {!can ? <p className="text-xs text-mute">Dia futuro: registre no próprio dia.</p> : null}
       </Card>
 
+      <Card>
+        <SectionTitle title="Passos" aside={`meta ${nf(N.stepsGoal)}`} />
+        <div className="flex items-center justify-between gap-4">
+          <b className="display text-[40px] tabular-nums">{steps ? nf(steps) : "–"}</b>
+          <Button onClick={() => setStepsOpen(true)} disabled={!can}>
+            {steps ? "Corrigir" : "Registrar"}
+          </Button>
+        </div>
+        <Bar value={steps} max={N.stepsGoal} />
+      </Card>
+
       <div>
         <Fold title="Antes e depois do treino">
           <p>
@@ -220,6 +233,9 @@ function NutricaoView({ t }: { t: Training }) {
         </Fold>
       </div>
 
+      <BottomSheet open={stepsOpen} onClose={() => setStepsOpen(false)} title="Passos do dia">
+        {stepsOpen ? <StepsForm t={t} date={sel} onDone={() => setStepsOpen(false)} /> : null}
+      </BottomSheet>
       <BottomSheet
         open={meal != null}
         onClose={() => setMeal(null)}

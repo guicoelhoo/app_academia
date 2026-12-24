@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays } from "./dates";
-import { buildSchedule, streak, swapOptions } from "./schedule";
+import { buildSchedule, streak, swapOptions, weekCount } from "./schedule";
 import { fullSession, program, START } from "./test-fixtures";
 import type { Makeup, Sessions } from "./types";
 
@@ -139,5 +139,26 @@ describe("ofensiva", () => {
   it("treinar num dia de folga compensa a falta anterior", () => {
     expect(of(5, { 0: 0, 1: 3 })).toBe(2); // faltou na terça, fez na quinta
     expect(of(5, { 0: 1 })).toBe(1); // faltou na segunda e treinou só na terça
+  });
+});
+
+describe("n de N treinos da semana", () => {
+  const count = (day: number, sessions: Sessions, makeup: Makeup = null) =>
+    weekCount(program, START, START, at(day, sessions, makeup), sessions);
+
+  it("sem faltas: feitos e previstos, com o Extra", () => {
+    expect(count(0, {})).toEqual({ done: 0, total: 5 });
+    expect(count(6, did(WEEK1))).toEqual({ done: 5, total: 5 });
+  });
+  it("recuperar a falta num dia de folga não aumenta o total", () => {
+    // Fez segunda, faltou terça; na quinta (folga) escolhe o de terça.
+    const s = did({ 0: 0 });
+    expect(count(3, s)).toEqual({ done: 1, total: 4 });
+    expect(count(3, s, { date: d(3), idx: 1 })).toEqual({ done: 1, total: 4 });
+    expect(count(3, did({ 0: 0, 1: 3 }))).toEqual({ done: 2, total: 4 });
+  });
+  it("uma reposição só apaga uma falta", () => {
+    // Faltou segunda e terça; fez um na quinta.
+    expect(count(3, did({ 0: 3 }))).toEqual({ done: 1, total: 4 });
   });
 });

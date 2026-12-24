@@ -165,6 +165,36 @@ export function swapOptions(
 }
 
 /**
+ * "n de N treinos" da semana do calendário que começa em `monday`: os feitos, os marcados e os dias
+ * que passaram sem treino. Um treino em dia de folga repõe uma falta, em vez de somar outro.
+ */
+export function weekCount(
+  program: Program,
+  start: string,
+  monday: string,
+  s: Schedule,
+  sessions: Sessions,
+) {
+  let done = 0,
+    planned = 0,
+    missed = 0,
+    extra = 0;
+  for (let n = 0; n < 7; n++) {
+    const d = addDays(monday, n);
+    const i = s.slotOn(d);
+    if (i == null) {
+      if (s.missedOn(d)) missed++;
+      continue;
+    }
+    if (sessions[i]?.doneOn) done++;
+    else planned++;
+    const p = patternOn(program, start, d);
+    if (isMain(program, i) && (!p || p === "EX")) extra++;
+  }
+  return { done, total: done + planned + Math.max(0, missed - extra) };
+}
+
+/**
  * Ofensiva: treinos seguidos sem faltar. Um treino em dia sem treino previsto compensa uma falta
  * anterior. Descanso, Extra e o dia de hoje ainda não feito não quebram.
  */

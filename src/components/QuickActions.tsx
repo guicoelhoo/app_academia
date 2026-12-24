@@ -189,7 +189,7 @@ export function StepsForm({ t, date, onDone }: { t: Training; date: string; onDo
   );
 }
 
-function WeightForm({ t, onDone }: { t: Training; onDone: () => void }) {
+export function WeightForm({ t, onDone }: { t: Training; onDone: () => void }) {
   const [v, setV] = useState("");
   const [err, setErr] = useState("");
   return (

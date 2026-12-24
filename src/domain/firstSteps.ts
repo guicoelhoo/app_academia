@@ -6,8 +6,10 @@ import type { Sessions } from "./types";
 
 /** Guardados em `program_state.prep`, que sincroniza entre aparelhos (o iPhone separa o app do Safari). */
 export const STEP_KEYS = { installed: "passo:instalado", hidden: "passo:escondido" } as const;
+/** "Agora não" num passo: ele não volta. */
+export const skipKey = (id: StepId) => `passo:pular:${id}`;
 
-/** Depois disso a lista some mesmo incompleta: já não é mais "primeiros passos". */
+/** Depois disso os passos somem mesmo incompletos: já não é mais "primeiros passos". */
 export const STEPS_DAYS = 21;
 
 export type StepId = "treino" | "instalar" | "lembrete" | "amigo";
@@ -54,3 +56,7 @@ export function firstSteps(opts: {
     .map((x) => ({ id: x.id, done: x.state === "done" }));
   return steps.every((x) => x.done) ? [] : steps;
 }
+
+/** O passo a lembrar agora. O treino fica de fora: ele já é o botão principal do Início. */
+export const nextStep = (steps: Step[], prep: Record<string, boolean>): StepId | null =>
+  steps.find((s) => s.id !== "treino" && !s.done && !prep[skipKey(s.id)])?.id ?? null;

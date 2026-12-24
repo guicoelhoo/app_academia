@@ -21,7 +21,8 @@ export function ExerciseThumb({
 }: {
   name: string;
   group: MuscleGroup;
-  size?: "sm" | "md";
+  /** fill: quadrado da largura da coluna. */
+  size?: "sm" | "md" | "fill";
 }) {
   const media = mediaFor(name);
   const body = useFigure();
@@ -29,11 +30,11 @@ export function ExerciseThumb({
     ? modelPoster(media.model, body)
     : (media?.drawing ?? media?.video?.poster);
   const [failed, setFailed] = useState<string | null>(null);
-  const box = size === "md" ? "size-16" : "size-12";
+  const box = { sm: "size-12", md: "size-16", fill: "aspect-square w-full" }[size];
   if (!src || failed === src)
     return (
       <span className={cx("grid flex-none place-items-center", box)}>
-        <MuscleThumb group={group} size={size} />
+        <MuscleThumb group={group} size={size === "sm" ? "sm" : "md"} />
       </span>
     );
   return (

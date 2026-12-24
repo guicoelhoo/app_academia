@@ -119,11 +119,11 @@ try {
   }
 
   // 3. Sem internet: abrir o treino, marcar série e anotar carga. Em dia de descanso o Início não
-  //    tem "Começar treino": usa "Treinar hoje", com o próximo da fila (o teste não depende do dia da semana).
+  //    tem "Começar treino": usa "Treinar hoje mesmo assim", com o próximo da fila (o teste não depende do dia da semana).
   const start = page.getByRole("link", {
     name: /Começar treino|Continuar treino|Ver resumo do treino/,
   });
-  const rest = page.getByRole("button", { name: "Treinar hoje" });
+  const rest = page.getByRole("button", { name: /Treinar hoje/ });
   await start.or(rest).first().click({ timeout: 15000 });
   await page.waitForURL(/\/treino\/\d+/, { timeout: 15000 });
   // Rodadas anteriores podem ter concluído o treino: desfaz para repetir o fluxo.
