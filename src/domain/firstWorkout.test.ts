@@ -73,16 +73,18 @@ describe("achar a primeira carga", () => {
     expect(nextLoad(1, "fail", p(7), { dumbbell: true })).toEqual({ kg: 1, verdict: "min" });
   });
   it("sempre na direção certa e dentro do limite", () => {
+    // Um expect só no fim: um por caso são milhares, e com a máquina ocupada passava dos 5 s.
+    const wrong: unknown[] = [];
     for (let kg = 1; kg <= 200; kg += 0.5)
       for (const { id } of SPARE)
         for (const rpe of [6, 7, 7.5, 8, 8.5]) {
           const n = nextLoad(kg, id, p(rpe, "10–12 por lado"));
-          expect(n.kg).toBeGreaterThan(0);
-          if (n.verdict === "up") expect(n.kg).toBeGreaterThan(kg);
-          else if (n.verdict === "down") expect(n.kg).toBeLessThan(kg);
-          else expect(n.kg).toBe(kg);
-          expect(n.kg).toBeLessThanOrEqual(Math.max(kg * 1.25, kg + 2.5));
+          const direction =
+            n.verdict === "up" ? n.kg > kg : n.verdict === "down" ? n.kg < kg : n.kg === kg;
+          if (!(n.kg > 0) || !direction || !(n.kg <= Math.max(kg * 1.25, kg + 2.5)))
+            wrong.push({ kg, id, rpe, n });
         }
+    expect(wrong).toEqual([]);
   });
 });
 
