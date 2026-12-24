@@ -15,7 +15,6 @@ export type WeeklySummary = {
   extraDone: boolean;
   feels: { easy: number; right: number; brutal: number };
   sorenessAvg: number | null;
-  sleepNights: number;
   proteinDays: number;
   painSessions: number;
   prs: number;
@@ -63,7 +62,6 @@ export function weeklySummary(opts: {
     extraDone: trained.length > done.length,
     feels,
     sorenessAvg: sv.length ? sv.reduce((a, b) => a + b, 0) / sv.length : null,
-    sleepNights: dates.filter((d) => flags.sleep[d]).length,
     proteinDays: dates.filter((d) => proteinHit(program, !!flags.protein[d], meals[d])).length,
     painSessions: trained.filter((x) => x.s?.pain).length,
     prs: Object.values(prs).filter((p) => {

@@ -128,14 +128,22 @@ try {
   await page.waitForURL(/\/treino\/\d+/, { timeout: 15000 });
   // Rodadas anteriores podem ter concluído o treino: desfaz para repetir o fluxo.
   const undo = page.getByRole("button", { name: "Desfazer" });
-  await page.getByRole("checkbox").first().waitFor({ timeout: 15000 });
+  await page.getByRole("button", { name: /^Aquecimento/ }).waitFor({ timeout: 15000 });
   if (await undo.isVisible()) {
     await undo.click();
     await page.getByRole("button", { name: /Finalizar treino/ }).waitFor({ timeout: 10000 });
   }
+  // Só um exercício fica aberto: vai ao primeiro com carga e repetições, sem depender do que já
+  // foi marcado em rodadas anteriores.
+  const openFirst = async () => {
+    const row = page.locator('section[id^="item-"]').nth(1).getByRole("button").first();
+    if ((await row.getAttribute("aria-expanded")) !== "true") await row.click();
+  };
+  await openFirst();
   const set1 = page.getByRole("checkbox").first();
   await set1.waitFor({ timeout: 15000 });
   await set1.click();
+  await openFirst(); // marcar a última série que faltava abre o próximo exercício
   const load = page.locator('input[aria-label^="Carga série 1"]').first();
   await load.fill("42,5");
   await page.locator('input[aria-label^="Repetições série 1"]').first().fill("6");
@@ -168,6 +176,8 @@ try {
 
   // 4. Fechar e reabrir sem internet: nada se perde
   await page.reload();
+  await page.getByRole("button", { name: /^Aquecimento/ }).waitFor({ timeout: 15000 });
+  await openFirst(); // treino concluído abre com tudo fechado
   await page.locator('input[aria-label^="Carga série 1"]').first().waitFor({ timeout: 15000 });
   check(
     (await page.locator('input[aria-label^="Carga série 1"]').first().inputValue()) === "42,5",

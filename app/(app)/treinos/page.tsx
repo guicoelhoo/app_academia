@@ -548,19 +548,13 @@ function DayCard({ t, d }: { t: Training; d: string }) {
 }
 
 function Recovery({ t }: { t: Training }) {
-  const { logs, today, program } = t;
+  const { logs, today } = t;
   const day = logs.daily[today] ?? {};
   const sore = day.soreness;
   return (
     <Card>
       <SectionTitle title="Recuperação" aside="hoje" />
       <RecoveryMap t={t} />
-      <CheckRow
-        checked={!!day.slept_well}
-        onToggle={() => logs.setDaily(today, { slept_well: !day.slept_well })}
-        label="Dormi de 7 a 9 h esta noite"
-        sub={program.recovery.sleep}
-      />
       <label className="grid gap-1.5 text-sm font-semibold text-ink-2">
         <span>
           Dor muscular geral: <b className="text-ink">{sore ?? "–"}/10</b>

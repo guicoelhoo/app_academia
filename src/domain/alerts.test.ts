@@ -79,7 +79,7 @@ describe("resumo semanal", () => {
       program,
       startDate: START,
       sessions: s,
-      flags: { sleep: { [d(0)]: true }, protein: {}, soreness: { [d(0)]: 6, [d(1)]: 8 } },
+      flags: { protein: {}, soreness: { [d(0)]: 6, [d(1)]: 8 } },
       meals: {},
       prs: { squat: { w: 65, d: d(1) } },
       week: 0,
@@ -94,7 +94,6 @@ describe("resumo semanal", () => {
       extraDone: true,
       feels: { easy: 1, right: 1, brutal: 1 },
       sorenessAvg: 7,
-      sleepNights: 1,
       painSessions: 1,
       prs: 1,
     });

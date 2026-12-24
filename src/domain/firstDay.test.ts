@@ -60,7 +60,7 @@ describe("começar no dia em que criou a conta", () => {
                 program,
                 startDate: MONDAY,
                 sessions: after,
-                flags: { sleep: {}, protein: {}, soreness: {} },
+                flags: { protein: {}, soreness: {} },
                 meals: {},
                 prs: {},
                 week: Math.floor(idx / 7),

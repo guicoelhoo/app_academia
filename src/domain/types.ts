@@ -28,7 +28,6 @@ export type MealsDay = {
 };
 
 export type DailyFlags = {
-  sleep: Record<string, boolean>;
   protein: Record<string, boolean>;
   soreness: Record<string, number>;
 };

@@ -33,12 +33,10 @@ export function CheckinSheet({
   });
 
   const flags = {
-    sleep: {} as Record<string, boolean>,
     protein: {} as Record<string, boolean>,
     soreness: {} as Record<string, number>,
   };
   for (const [d, v] of Object.entries(logs.daily)) {
-    if (v.slept_well) flags.sleep[d] = true;
     if (v.protein_hit) flags.protein[d] = true;
     if (v.soreness != null) flags.soreness[d] = v.soreness;
   }
@@ -68,7 +66,6 @@ export function CheckinSheet({
     ["Ficaram para depois", r.missed.length ? r.missed.map((m) => m.name).join(", ") : "nenhum"],
     ["Sensação", `${r.feels.easy} fácil · ${r.feels.right} na medida · ${r.feels.brutal} brutal`],
     ["Dor muscular média", r.sorenessAvg != null ? `${nf(r.sorenessAvg, 1)}/10` : "sem registro"],
-    ["Noites com 7 a 9 h", `${r.sleepNights} de 7`],
     ["Dias com proteína batida", `${r.proteinDays} de 7`],
     ["Treinos com dor", String(r.painSessions)],
     ["Recordes", String(r.prs)],
