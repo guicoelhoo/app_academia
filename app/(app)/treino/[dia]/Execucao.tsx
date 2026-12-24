@@ -286,17 +286,30 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
     );
   } else if (leftOpen) {
     const day = startDay(s)!;
+    const few = pr.setsDone * 2 < pr.setsTotal;
+    const conclude = (
+      <Button
+        key="conclude"
+        variant={few ? "secondary" : "primary"}
+        size="lg"
+        block
+        onClick={() => doneOnDay(day)}
+      >
+        Concluir em {fmt(day)}
+      </Button>
+    );
+    const zero = (
+      <Button key="zero" variant={few ? "primary" : "secondary"} size="lg" block onClick={restart}>
+        Começar do zero
+      </Button>
+    );
     foot = (
       <div className="grid gap-2">
         <p className="text-center text-sm text-ink-2">
           Você fez {pr.setsDone} de {pr.setsTotal} séries em {fmt(day)} e não concluiu.
         </p>
-        <Button variant="primary" size="lg" block onClick={() => doneOnDay(day)}>
-          Concluir em {fmt(day)}
-        </Button>
-        <Button block onClick={restart}>
-          Começar do zero
-        </Button>
+        {/* Com poucas séries, o mais provável é que a pessoa só tenha olhado o treino. */}
+        {few ? [zero, conclude] : [conclude, zero]}
         <p className="text-center text-sm text-mute">
           Começar do zero apaga as marcações e mantém as cargas.
         </p>
@@ -331,12 +344,15 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
       </div>
     );
   } else {
-    const wait = `${DOW_P[programDow(when)]}, ${fmt(when)}`;
+    // Extra de semana que já passou não tem mais data na fila.
+    const wait =
+      t.schedule.dateOf(i) || when > today ? `${DOW_P[programDow(when)]}, ${fmt(when)}` : null;
     foot =
       t.schedule.trainedToday && activeCode ? (
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm text-mute">
-            Você já concluiu o {program.templates[activeCode].name} hoje. Este fica para {wait}.
+            Você já concluiu o {program.templates[activeCode].name} hoje. Este fica para{" "}
+            {wait ?? "outro dia"}.
           </p>
           <Link
             href={`/treino/${t.activeIdx}`}
@@ -347,7 +363,9 @@ function ExecucaoView({ t, i }: { t: Training; i: number }) {
           </Link>
         </div>
       ) : (
-        <p className="text-center font-semibold text-mute">Disponível {wait}</p>
+        <p className="text-center font-semibold text-mute">
+          {wait ? `Disponível ${wait}` : "A semana deste treino já passou."}
+        </p>
       );
   }
 

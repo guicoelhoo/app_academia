@@ -379,9 +379,7 @@ function TreinoStats({
   const topM = Object.entries(musc)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3);
-  const durs = sess
-    .map((x) => ({ x: X(x.d), y: durationMin(x.s) ?? 0 }))
-    .filter((p) => p.y >= 5);
+  const durs = sess.map((x) => ({ x: X(x.d), y: durationMin(x.s) ?? 0 })).filter((p) => p.y >= 5);
   const avgD = durs.length ? Math.round(durs.reduce((a, p) => a + p.y, 0) / durs.length) : null;
 
   const lead = parseISO(st).getDay();
