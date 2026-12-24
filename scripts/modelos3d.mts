@@ -4,42 +4,20 @@
 //   MODELOS3D=/caminho/talktofit-3d-exercises npx tsx scripts/modelos3d.mts
 // Copia só os exercícios ligados em src/domain/models3d.ts. De cada um fica o movimento certo; os
 // "erros comuns" do acervo saem, porque o app não os mostra e eles são a maior parte do arquivo.
-// As capas são feitas depois, por scripts/capas3d.mts.
+// Os movimentos feitos aqui (OWN_IDS) não são tocados: rode depois scripts/movimentos3d.mts, que parte
+// destes arquivos, e scripts/capas3d.mts.
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { gzipSync } from "node:zlib";
 import sharp from "sharp";
-import { MODEL_IDS } from "../src/domain/models3d";
+import { MODEL_IDS, OWN_IDS } from "../src/domain/models3d";
+import { type Json, pack } from "./pacote3d.mjs";
 
 const SRC = process.env.MODELOS3D;
 if (!SRC)
   throw new Error("Diga onde está o acervo: MODELOS3D=/caminho npx tsx scripts/modelos3d.mts");
 const DATA = `${SRC}/data`;
 const OUT = "public/exercicios/3d";
-
-type Layout = Record<string, [number, number]>;
-type Json = Record<string, unknown> & { layout: Layout };
-
-/** Monta um arquivo com os trechos pedidos, cada um alinhado em 4 bytes. */
-function pack(header: Json, payload: Buffer, keys: string[]): Buffer {
-  const layout: Layout = {};
-  const chunks: Buffer[] = [];
-  let at = 0;
-  for (const key of keys) {
-    const [offset, bytes] = header.layout[key];
-    layout[key] = [at, bytes];
-    const pad = (4 - (bytes % 4)) % 4;
-    chunks.push(payload.subarray(offset, offset + bytes), Buffer.alloc(pad));
-    at += bytes + pad;
-  }
-  const json = Buffer.from(JSON.stringify({ ...header, layout }));
-  const start = Math.ceil((8 + json.length) / 16) * 16;
-  const head = Buffer.alloc(start, " ");
-  head.write("TTF1");
-  head.writeUInt32LE(start, 4);
-  json.copy(head, 8);
-  return Buffer.concat([head, ...chunks]);
-}
 
 const sizes: Record<string, number> = {};
 async function save(folder: string, name: string, data: Buffer) {
@@ -53,13 +31,15 @@ const catalog = new Map(
 );
 
 for (const folder of ["clips", "corpos", "aparelhos"]) {
-  await rm(`${OUT}/${folder}`, { recursive: true, force: true });
   await mkdir(`${OUT}/${folder}`, { recursive: true });
+  for (const f of await readdir(`${OUT}/${folder}`))
+    if (!OWN_IDS.has(f.replace(/-(fe)?male\.gz$/, ""))) await rm(`${OUT}/${folder}/${f}`);
 }
 
 const rigs = new Map<string, string>();
 const equipment = new Set<string>();
-for (const id of MODEL_IDS) {
+const ids = [...MODEL_IDS].filter((id) => !OWN_IDS.has(id));
+for (const id of ids) {
   const entry = catalog.get(id);
   if (!entry) throw new Error(`"${id}" não está no acervo`);
   for (const body of ["male", "female"]) {
@@ -151,5 +131,5 @@ for (const body of ["male", "female"])
 
 await writeFile(`${OUT}/LICENSE.txt`, await readFile(`${SRC}/LICENSE`));
 const mb = (n: number) => `${(n / 1e6).toFixed(1)} MB`;
-console.log(MODEL_IDS.size, "exercícios,", rigs.size, "corpos,", equipment.size, "aparelhos");
+console.log(ids.length, "exercícios,", rigs.size, "corpos,", equipment.size, "aparelhos");
 for (const [folder, bytes] of Object.entries(sizes)) console.log(folder, mb(bytes));
