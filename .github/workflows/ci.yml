@@ -32,3 +32,45 @@ jobs:
       - run: npm run test:rls
       - if: always()
         run: npx supabase stop --no-backup
+
+  # Uso sem internet, num Chromium de verdade contra o build de produção e um Supabase local. O
+  # usuário é fictício, criado e apagado pelo próprio teste (tests/e2e).
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: America/Sao_Paulo
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --no-shell chromium
+      - run: npx supabase start -x studio,imgproxy,postgres-meta,logflare,vector,supavisor
+      - name: Subir o app
+        run: |
+          bash scripts/prod-local.sh 3100 > servidor.log 2>&1 &
+          for n in $(seq 1 90); do
+            curl -fs -o /dev/null --max-time 2 http://localhost:3100/login && exit 0
+            kill -0 $! 2>/dev/null || break
+            sleep 2
+          done
+          echo "O app não subiu."
+          exit 1
+      - name: Em dia de treino
+        run: npm run test:offline
+      - name: Em dia de descanso
+        if: success() || failure()
+        run: npm run test:offline -- descanso
+      - if: failure()
+        run: tail -n 60 servidor.log
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tela-da-falha
+          path: tests/e2e/*.png
+          if-no-files-found: ignore
+      - if: always()
+        run: npx supabase stop --no-backup
