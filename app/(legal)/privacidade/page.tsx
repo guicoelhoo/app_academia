@@ -47,6 +47,12 @@ export default function Privacidade() {
         dois lados.
       </p>
       <p>
+        <b>Meta do mês em conjunto</b> (opcional, desligada no começo e separada do ranking): quando
+        você escolhe uma meta, os amigos que você aceitou e que também participam veem seu nome, seu
+        @usuário, sua meta, quantos dias você treinou no mês e em que dias da semana atual. Não veem
+        qual foi o treino. Sair da meta para de mostrar tudo isso na hora.
+      </p>
+      <p>
         <b>Convite por link</b>: quem abre o link que você mandou vê seu primeiro nome e seu
         @usuário e, se aceitar, vira seu amigo na hora. O link vale por 14 dias, para até 20
         pessoas, e você pode trocá-lo quando quiser: o antigo para de funcionar.

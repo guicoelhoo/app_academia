@@ -2,7 +2,8 @@
 // Amigos em três abas: publicações (Feed.tsx), ranking de dias treinados e a lista de amigos, com
 // pedidos pelo @usuário. Precisa de internet: os dados dos amigos não ficam no aparelho.
 // Tudo passa pelas funções do banco (friend_ranking, my_friends, send_friend_request…), que só
-// mostram a contagem de dias de amigos aceitos que também participam.
+// mostram a contagem de dias de amigos aceitos que também participam. A meta do mês e a semana de
+// cada um (MonthGoal.tsx) têm um aceite à parte do ranking.
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "@/components/Toast";
 import { Face } from "@/components/Face";
@@ -13,6 +14,7 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 import type { Training } from "@/store/useTraining";
 import { Feed, type Avatars } from "./Feed";
 import { InviteSheet } from "./InviteSheet";
+import { MonthGoal } from "./MonthGoal";
 
 /** name vem vazio em pedido enviado e ainda não aceito (o banco não revela o nome antes). */
 type Friend = { user_id: string; name: string | null; username: string; kind: string };
@@ -209,6 +211,8 @@ export function Amigos({ t }: { t: Training }) {
         />
       ) : null}
 
+      {tab === "ranking" ? <MonthGoal t={t} avatars={avatars} /> : null}
+
       {tab !== "ranking" ? null : share ? (
         <Ranking
           avatars={avatars}
@@ -224,8 +228,8 @@ export function Amigos({ t }: { t: Training }) {
         <Card>
           <h3 className="text-xl">Ranking entre amigos</h3>
           <p className="text-mute">
-            Compare quantos dias cada um treinou na semana, no mês e no total. Seus amigos veem só
-            essa contagem; treinos, cargas, peso e comida continuam só seus.
+            Compare quantos dias cada um treinou na semana, no mês e no total. No ranking, seus
+            amigos veem só essa contagem; treinos, cargas, peso e comida continuam só seus.
           </p>
           <Button
             variant="primary"
