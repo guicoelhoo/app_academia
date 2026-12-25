@@ -493,6 +493,100 @@ describe("amigos e ranking", () => {
   });
 });
 
+describe("meta do mês em conjunto", () => {
+  // Datas relativas a hoje: a função só aceita o dia atual, com um de folga.
+  const day = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+  const today = day(0);
+  const monday = day(-((new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7));
+  const C = {} as User;
+  type Row = { user_id: string; goal: number; days: number; week: string[]; is_me: boolean };
+  const month = async (u: User): Promise<Row[]> =>
+    (await u.db.rpc("friend_month", { p_today: today })).data ?? [];
+  const goal = (u: User, n: number | null) =>
+    u.db.from("profiles").update({ month_goal: n }).eq("id", u.id);
+  const befriend = (a: User, b: User, status = "accepted") =>
+    admin.from("friendships").insert({ requester: a.id, addressee: b.id, status });
+  const done = [...new Set([today, day(-1), monday, day(-40)])];
+
+  beforeAll(async () => {
+    await makeUser(C, "Usuário C", `rls_c_${tag}`);
+    await admin.from("friendships").delete().in("requester", [A.id, B.id]);
+    const { data } = await admin
+      .from("programs")
+      .insert({ user_id: B.id, data: { teste: "meta" }, is_active: false })
+      .select("id")
+      .single();
+    const row = { program_id: data!.id, user_id: B.id, updated_at: now() };
+    const { error } = await admin.from("workout_sessions").insert([
+      ...done.map((d, n) => ({ ...row, day_index: n, done_on: d, deleted_at: null })),
+      // O mesmo dia de novo conta uma vez só; apagado não conta.
+      { ...row, day_index: 20, done_on: today, deleted_at: null },
+      { ...row, day_index: 21, done_on: day(1), deleted_at: null },
+      { ...row, day_index: 22, done_on: day(-1), deleted_at: now() },
+    ]);
+    if (error) throw error;
+  });
+  afterAll(async () => {
+    for (const u of [A, B]) await goal(u, null);
+    await admin.from("friendships").delete().in("requester", [A.id, B.id]);
+    if (C.id) await admin.auth.admin.deleteUser(C.id);
+  });
+
+  it("quem só está no ranking não mostra nem vê nada daqui", async () => {
+    await befriend(A, B);
+    for (const u of [A, B])
+      await u.db.from("profiles").update({ share_ranking: true }).eq("id", u.id);
+    expect(await month(A)).toEqual([]);
+    await goal(A, 12);
+    expect((await month(A)).map((r) => [r.is_me, r.goal])).toEqual([[true, 12]]);
+    expect(await month(B)).toEqual([]);
+    for (const u of [A, B])
+      await u.db.from("profiles").update({ share_ranking: false }).eq("id", u.id);
+  });
+
+  it("com os dois participando, cada um vê os dias do mês e da semana do outro", async () => {
+    await goal(B, 18);
+    const [me, friend] = await month(A);
+    expect([me.is_me, me.days, me.week]).toEqual([true, 0, []]);
+    expect([friend.user_id, friend.goal, friend.is_me]).toEqual([B.id, 18, false]);
+    const past = done.filter((d) => d <= today);
+    expect(friend.days).toBe(past.filter((d) => d.slice(0, 7) === today.slice(0, 7)).length);
+    expect(friend.week).toEqual(past.filter((d) => d >= monday).sort());
+    expect(await month(B)).toHaveLength(2);
+    // Os treinos em si continuam fechados.
+    expect((await A.db.from("workout_sessions").select("*").eq("user_id", B.id)).data).toEqual([]);
+  });
+
+  it("amigo de amigo e pedido pendente não aparecem", async () => {
+    await goal(C, 10);
+    await befriend(B, C);
+    expect((await month(A)).map((r) => r.user_id)).not.toContain(C.id);
+    expect((await month(B)).map((r) => r.user_id)).toContain(C.id);
+    await befriend(A, C, "pending");
+    expect((await month(A)).map((r) => r.user_id)).not.toContain(C.id);
+    expect((await month(C)).map((r) => r.user_id)).not.toContain(A.id);
+  });
+
+  it("sair some dos dois lados", async () => {
+    await goal(B, null);
+    expect((await month(A)).map((r) => r.is_me)).toEqual([true]);
+    expect(await month(B)).toEqual([]);
+  });
+
+  it("não aceita outra data, sem login, meta absurda nem a meta de outra pessoa", async () => {
+    const at = async (p_today: string | null) =>
+      (await A.db.rpc("friend_month", { p_today })).error;
+    for (const d of [day(-7), day(7), null]) expect(await at(d)).not.toBeNull();
+    for (const d of [day(-1), day(1)]) expect(await at(d)).toBeNull();
+    const anon = createClient(url, publishable, { auth: { persistSession: false } });
+    expect((await anon.rpc("friend_month", { p_today: today })).error).not.toBeNull();
+    for (const n of [0, 32]) expect((await goal(A, n)).error).not.toBeNull();
+    await A.db.from("profiles").update({ month_goal: 5 }).eq("id", C.id);
+    const { data } = await C.db.from("profiles").select("month_goal").single();
+    expect(data?.month_goal).toBe(10);
+  });
+});
+
 describe("convite por link", () => {
   const anon = () => createClient(url, publishable, { auth: { persistSession: false } });
   const code = async (u: User, p_new = false) =>
