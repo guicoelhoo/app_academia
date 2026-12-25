@@ -74,7 +74,7 @@ export function BuilderPage() {
   )
     return <div className="min-h-dvh bg-bg" aria-busy="true" aria-label="Carregando" />;
   return (
-    <FigureContext value={bodyFor(onboarding)}>
+    <FigureContext value={bodyFor(account.profile.onboarding)}>
       <Builder
         uid={account.profile.id}
         onboarding={onboarding}
