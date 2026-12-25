@@ -17,6 +17,7 @@ export type DailyLog = {
   steps?: number | null;
 };
 import type { MealsDay } from "@/domain/types";
+import { allRows } from "@/lib/allRows";
 
 /** Refeições do dia no formato do domínio (para totais de macros). */
 export function mealsDayOf(
@@ -544,15 +545,36 @@ async function pullAll(programId: string, fallbackStart: string): Promise<LogDat
       live<SessionRow>(
         db.from("workout_sessions").select("*").eq("program_id", programId).is("deleted_at", null),
       ),
-      live<DailyLog & { date: string }>(db.from("daily_logs").select("*").is("deleted_at", null)),
-      live<{ date: string; slot: string; option_index: number }>(
-        db.from("meal_choices").select("date, slot, option_index").is("deleted_at", null),
+      // As que crescem todo dia passam de uma página com alguns meses de uso.
+      allRows<DailyLog & { date: string }>((from, to) =>
+        db.from("daily_logs").select("*").is("deleted_at", null).order("date").range(from, to),
       ),
-      live<ExtraFood & { date: string }>(
-        db.from("extra_foods").select("id, date, name, kcal, p, c, g").is("deleted_at", null),
+      allRows<{ date: string; slot: string; option_index: number }>((from, to) =>
+        db
+          .from("meal_choices")
+          .select("date, slot, option_index")
+          .is("deleted_at", null)
+          .order("date")
+          .order("slot")
+          .range(from, to),
       ),
-      live<{ date: string; kg: number }>(
-        db.from("body_weights").select("date, kg").is("deleted_at", null),
+      allRows<ExtraFood & { date: string }>((from, to) =>
+        db
+          .from("extra_foods")
+          .select("id, date, name, kcal, p, c, g")
+          .is("deleted_at", null)
+          .order("date")
+          .order("updated_at")
+          .order("id")
+          .range(from, to),
+      ),
+      allRows<{ date: string; kg: number }>((from, to) =>
+        db
+          .from("body_weights")
+          .select("date, kg")
+          .is("deleted_at", null)
+          .order("date")
+          .range(from, to),
       ),
       live<{
         key: string;
