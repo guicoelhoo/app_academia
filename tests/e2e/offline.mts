@@ -270,6 +270,8 @@ try {
   await context.setOffline(true);
   await addCup();
   await page.getByRole("navigation").getByRole("link", { name: "Início" }).click();
+  // As duas telas têm este atalho: sem esperar a troca, o clique pode ficar preso no da que sai.
+  await page.locator("h1", { hasText: "Nutrição" }).waitFor({ state: "hidden", timeout: 15000 });
   await page.getByRole("link", { name: "Perfil e configurações" }).click({ timeout: 15000 });
   await page.waitForURL((u) => u.pathname === "/perfil", { timeout: 15000 });
   await page.getByRole("button", { name: "Configurações" }).click();
