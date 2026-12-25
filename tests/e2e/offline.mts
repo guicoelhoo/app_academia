@@ -1,13 +1,15 @@
 // Teste do modo offline num Chromium de verdade, contra o build de produção local.
 // Pré-requisitos: Supabase local (Docker) e `bash scripts/prod-local.sh 3100` rodando.
-// Uso: npm run test:offline
-// Usa o usuário de teste do banco local (docs/OPERACAO.md); nunca rode contra produção.
+// Uso: npm run test:offline             (hoje é dia de treino)
+//      npm run test:offline -- descanso (hoje é dia de descanso)
+// Cria um usuário fictício no banco local e apaga no fim (user.ts); nunca roda contra produção.
+// O GitHub roda os dois em todo pull request (.github/workflows/ci.yml).
 import { existsSync } from "node:fs";
 import { chromium, type Page } from "playwright";
+import { createOfflineUser } from "./user";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3100";
-const LOGIN = process.env.TEST_LOGIN ?? "atleta_teste";
-const PASSWORD = process.env.TEST_PASSWORD ?? "teste-local-123";
+const kind = process.argv.includes("descanso") ? "descanso" : "treino";
 if (!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(BASE))
   throw new Error("Só roda em localhost.");
 
@@ -47,7 +49,15 @@ const outboxKeys = (page: Page) =>
       }),
   );
 
-const browser = await chromium.launch({ executablePath: exe });
+const user = await createOfflineUser(kind);
+console.log(`Usuário novo, hoje é dia de ${kind}`);
+// O Chromium completo, também sem janela: a versão reduzida não é a que as pessoas usam.
+const browser = await chromium
+  .launch(exe ? { executablePath: exe } : { channel: "chromium" })
+  .catch(async (e) => {
+    await user.remove();
+    throw e;
+  });
 const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
 const page = await context.newPage();
 page.on("pageerror", (e) => console.log("  erro na página:", e.message));
@@ -56,14 +66,21 @@ page.on("console", (m) => {
   if (/Content Security Policy/i.test(m.text())) cspViolations.push(m.text().slice(0, 160));
 });
 
+// O botão principal do Início. Em dia de descanso não há "Começar treino": é "Treinar hoje mesmo
+// assim", com o próximo da fila.
+const start =
+  kind === "treino"
+    ? page.getByRole("link", { name: "Começar treino" })
+    : page.getByRole("button", { name: "Treinar hoje mesmo assim" });
+
 try {
   // 1. Login e instalação do service worker (com rede)
   await page.goto(`${BASE}/login`);
-  await page.fill('input[name="login"]', LOGIN);
-  await page.fill('input[name="password"]', PASSWORD);
+  await page.fill('input[name="login"]', user.username);
+  await page.fill('input[name="password"]', user.password);
   await page.click('button[type="submit"]');
   await page.waitForURL(`${BASE}/`);
-  await page.getByText("Hoje").first().waitFor({ timeout: 20000 });
+  await start.waitFor({ timeout: 20000 });
   await page.evaluate(() => navigator.serviceWorker.ready);
   const cached = await poll(
     () =>
@@ -97,7 +114,7 @@ try {
   // 2. Sem internet: abrir do zero e navegar pelas abas
   await context.setOffline(true);
   await page.goto(`${BASE}/`);
-  await page.getByText("Hoje").first().waitFor({ timeout: 15000 });
+  await start.waitFor({ timeout: 15000 });
   check(true, "Início abre sem internet");
   for (const [label, title] of [
     ["Treinos", "Treinos"],
@@ -118,23 +135,11 @@ try {
     check(true, `aba ${label} sem internet`);
   }
 
-  // 3. Sem internet: abrir o treino, marcar série e anotar carga. Em dia de descanso o Início não
-  //    tem "Começar treino": usa "Treinar hoje mesmo assim", com o próximo da fila (o teste não depende do dia da semana).
-  const start = page.getByRole("link", {
-    name: /Começar treino|Continuar treino|Ver resumo do treino/,
-  });
-  const rest = page.getByRole("button", { name: /Treinar hoje/ });
-  await start.or(rest).first().click({ timeout: 15000 });
+  // 3. Sem internet: abrir o treino, marcar série e anotar carga.
+  await start.click({ timeout: 15000 });
   await page.waitForURL(/\/treino\/\d+/, { timeout: 15000 });
-  // Rodadas anteriores podem ter concluído o treino: desfaz para repetir o fluxo.
-  const undo = page.getByRole("button", { name: "Desfazer" });
   await page.getByRole("button", { name: /^Aquecimento/ }).waitFor({ timeout: 15000 });
-  if (await undo.isVisible()) {
-    await undo.click();
-    await page.getByRole("button", { name: /Finalizar treino/ }).waitFor({ timeout: 10000 });
-  }
-  // Só um exercício fica aberto: vai ao primeiro com carga e repetições, sem depender do que já
-  // foi marcado em rodadas anteriores.
+  // Só um exercício fica aberto: vai ao primeiro com carga e repetições.
   const openFirst = async () => {
     const row = page.locator('section[id^="item-"]').nth(1).getByRole("button").first();
     if ((await row.getAttribute("aria-expanded")) !== "true") await row.click();
@@ -315,9 +320,10 @@ try {
 } catch (e) {
   failures++;
   console.log("✗ falhou:", e instanceof Error ? e.message : e);
-  await page.screenshot({ path: "tests/e2e/offline-falha.png" }).catch(() => {});
+  await page.screenshot({ path: `tests/e2e/offline-falha-${kind}.png` }).catch(() => {});
 } finally {
   await browser.close();
+  await user.remove();
 }
 console.log(failures ? `\n${failures} falha(s)` : "\nTudo certo");
 process.exit(failures ? 1 : 0);

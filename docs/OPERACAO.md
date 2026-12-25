@@ -43,9 +43,10 @@ O service worker só roda no build de produção. Para testar no computador:
 ```bash
 bash scripts/prod-local.sh 3100   # build + next start em http://localhost:3100, banco local
 npm run test:offline              # outro terminal: Chromium do Playwright, sem internet de verdade
+npm run test:offline -- descanso  # o mesmo, num dia sem treino
 ```
 
-O teste entra com o usuário de teste, espera o app guardar as páginas, corta a internet, navega
+O teste cria um usuário fictício no banco local (e apaga no fim), espera o app guardar as páginas, corta a internet, navega
 pelas abas, marca série, anota carga, finaliza o treino, reabre sem internet e confere que tudo
 sobe quando a rede volta. O navegador embutido do app Claude não registra service workers.
 
