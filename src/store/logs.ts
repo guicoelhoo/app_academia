@@ -65,7 +65,8 @@ export type LogState = {
   updateSession: (i: number, patch: Partial<SessionLog>) => void;
   setDaily: (date: string, patch: DailyLog) => void;
   setMeal: (date: string, slot: string, option: number | null) => void;
-  addExtra: (date: string, food: Omit<ExtraFood, "id">) => void;
+  /** Devolve o id, para poder desfazer. */
+  addExtra: (date: string, food: Omit<ExtraFood, "id">) => string;
   removeExtra: (date: string, id: string) => void;
   setWeight: (date: string, kg: number) => void;
   setPr: (key: string, rec: PrRecord) => void;
@@ -377,6 +378,7 @@ export const useLogs = create<LogState>((set, get) => ({
       { table: "extra_foods", row: { ...item, user_id: get().userId, date, updated_at: now() } },
       set,
     );
+    return item.id;
   },
 
   removeExtra(date, id) {

@@ -8,6 +8,7 @@ export function WorkoutCard({
   subtitle,
   figure,
   badge,
+  action,
   highlighted,
   selected,
   onOpen,
@@ -18,6 +19,8 @@ export function WorkoutCard({
   /** Ex.: a figura com os músculos da ficha. */
   figure?: ReactNode;
   badge?: ReactNode;
+  /** Botão próprio à direita, fora do toque que abre a linha. */
+  action?: ReactNode;
   /** O treino de hoje: nome em laranja. */
   highlighted?: boolean;
   /** O dia escolhido no calendário. */
@@ -44,6 +47,7 @@ export function WorkoutCard({
         </span>
         {badge}
       </button>
+      {action}
       {onMenu ? (
         <button
           onClick={onMenu}

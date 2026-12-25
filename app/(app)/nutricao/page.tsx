@@ -1,7 +1,8 @@
 "use client";
 // Nutrição: macros do dia, refeições planejadas, outros alimentos, água e orientações.
-// Porte de Nutricao(), mealSheet() e do formulário "Outro alimento" do legado.
-import { useState } from "react";
+// Porte de Nutricao(), mealSheet() e do formulário "Outro alimento" do legado. Os atalhos (repetir o
+// dia, a mesma refeição da última vez e os alimentos já usados) saem de src/domain/foods.ts.
+import { useEffect, useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Bar, MetricList, MetricRow } from "@/components/MetricRow";
@@ -13,6 +14,15 @@ import { Icon } from "@/components/ui/Icon";
 import { Button, Card, Fold, SectionTitle, cx } from "@/components/ui/primitives";
 import { addDays, parseISO, sundayOf } from "@/domain/dates";
 import { DOW, fmt, nf, parseNumber, short } from "@/domain/format";
+import {
+  dayToRepeat,
+  type DayToRepeat,
+  type Food,
+  foodKey,
+  lastOption,
+  searchFoods,
+  usedFoods,
+} from "@/domain/foods";
 import { mealsTotals } from "@/domain/nutrition";
 import { mealsDayOf } from "@/store/logs";
 import { useTraining, type Training } from "@/store/useTraining";
@@ -102,17 +112,34 @@ function NutricaoView({ t }: { t: Training }) {
 
       <section className="grid gap-3">
         <SectionTitle title="Refeições" aside={N.kcal.replace(" por dia", "")} />
+        {can ? <RepeatDay key={sel} t={t} d={sel} empty={!m.any} /> : null}
         {N.meals.length ? (
           <div className="grid">
             {N.meals.map((ml) => {
               const opt = day.planned[ml.id];
               const o = opt != null ? ml.opts[opt] : undefined;
+              const again = o || !can ? null : lastOption(logs.meals, ml, sel);
+              const usual = again == null ? undefined : ml.opts[again];
               return (
                 <WorkoutCard
                   key={ml.id}
                   title={ml.name}
-                  subtitle={o ? o.n : `${ml.time}, ${ml.opts.length} opções`}
+                  subtitle={o ? o.n : usual ? usual.n : `${ml.time}, ${ml.opts.length} opções`}
                   badge={o ? <Icon name="check" size={20} className="flex-none text-acc" /> : null}
+                  action={
+                    usual ? (
+                      <button
+                        onClick={() => {
+                          logs.setMeal(sel, ml.id, again);
+                          toast(`${ml.name}: registrada.`);
+                        }}
+                        aria-label={`Comi de novo: ${usual.n}`}
+                        className="press ml-3 min-h-11 flex-none rounded-xl bg-card-2 px-3.5 text-sm font-bold"
+                      >
+                        De novo
+                      </button>
+                    ) : null
+                  }
                   onOpen={() => setMeal(ml.id)}
                 />
               );
@@ -250,6 +277,65 @@ function NutricaoView({ t }: { t: Training }) {
   );
 }
 
+/** Copia o último dia anotado quando este está vazio, e deixa desfazer por alguns segundos. */
+function RepeatDay({ t, d, empty }: { t: Training; d: string; empty: boolean }) {
+  const { logs, program, today } = t;
+  const [copied, setCopied] = useState<{ planned: DayToRepeat["planned"]; ids: string[] } | null>(
+    null,
+  );
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(null), 20_000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+  if (copied && !empty)
+    return (
+      <Button
+        block
+        onClick={() => {
+          // O que a pessoa já trocou depois da cópia fica.
+          for (const [slot, option] of copied.planned)
+            if (logs.meals[d]?.[slot] === option) logs.setMeal(d, slot, null);
+          for (const id of copied.ids) logs.removeExtra(d, id);
+          setCopied(null);
+        }}
+      >
+        Desfazer a cópia
+      </Button>
+    );
+  const src = empty ? dayToRepeat(program, logs, d) : null;
+  if (!src) return null;
+  const when =
+    d === today && src.date === addDays(today, -1)
+      ? "ontem"
+      : `${DOW[parseISO(src.date).getDay()].toLowerCase()}, ${fmt(src.date)}`;
+  const count = (n: number, one: string, many: string) =>
+    n ? [`${n} ${n === 1 ? one : many}`] : [];
+  const what = [
+    ...count(src.planned.length, "refeição", "refeições"),
+    ...count(src.extras.length, "alimento", "alimentos"),
+  ].join(" e ");
+  return (
+    <button
+      onClick={() => {
+        for (const [slot, option] of src.planned) logs.setMeal(d, slot, option);
+        const ids = src.extras.map((f) => logs.addExtra(d, f));
+        setCopied({ planned: src.planned, ids });
+        toast("Dia copiado. Ajuste o que mudou.");
+      }}
+      className="press grid min-h-16 grid-cols-[24px_1fr] items-center gap-3 rounded-xl bg-card-2 px-4 py-3 text-left"
+    >
+      <Icon name="repeat" size={20} />
+      <span className="grid">
+        <b className="font-bold">Repetir {when}</b>
+        <small className="text-xs text-mute">
+          {what}, {nf(src.kcal)} kcal
+        </small>
+      </span>
+    </button>
+  );
+}
+
 function Bullets({ title, items }: { title: string; items: string[] }) {
   return (
     <div className="grid content-start gap-2">
@@ -343,6 +429,11 @@ const inputCls =
 
 function ExtraForm({ t, d, onDone }: { t: Training; d: string; onDone: () => void }) {
   const [v, setV] = useState({ name: "", kcal: "", p: "", c: "", g: "" });
+  // A ordem fica parada enquanto a folha está aberta: tocar num alimento não muda a lista de lugar.
+  const [used] = useState(() => usedFoods(t.logs.extras, t.today));
+  const typed = v.name.trim();
+  const list = searchFoods(used, typed).slice(0, typed ? 5 : 8);
+  const today = (t.logs.extras[d] ?? []).map((x) => foodKey(x.name));
   const field = (k: keyof typeof v, label: string, extra: object = {}) => (
     <label className="grid gap-1.5 text-sm font-semibold text-ink-2">
       {label}
@@ -360,10 +451,10 @@ function ExtraForm({ t, d, onDone }: { t: Training; d: string; onDone: () => voi
       onSubmit={(e) => {
         e.preventDefault();
         const kcal = parseNumber(v.kcal);
-        if (!v.name.trim() || kcal == null || kcal < 0) return;
+        if (!typed || kcal == null || kcal < 0) return;
         const num = (s: string) => Math.max(0, parseNumber(s) ?? 0);
         t.logs.addExtra(d, {
-          name: v.name.trim().slice(0, 60),
+          name: typed.slice(0, 60),
           kcal: Math.round(kcal),
           p: num(v.p),
           c: num(v.c),
@@ -374,20 +465,67 @@ function ExtraForm({ t, d, onDone }: { t: Training; d: string; onDone: () => voi
       }}
     >
       {field("name", "Nome", {
-        placeholder: "Ex.: pão de queijo",
+        placeholder: used.length ? "Buscar ou escrever um novo" : "Ex.: pão de queijo",
         maxLength: 60,
         required: true,
-        autoFocus: true,
+        autoComplete: "off",
+        // Com a lista pronta, o teclado aberto só esconderia os alimentos.
+        autoFocus: !used.length,
       })}
-      <div className="grid grid-cols-2 gap-3">
-        {field("kcal", "Calorias (kcal)", { inputMode: "numeric", required: true })}
-        {field("p", "Proteína (g)", { inputMode: "decimal" })}
-        {field("c", "Carboidrato (g)", { inputMode: "decimal" })}
-        {field("g", "Gordura (g)", { inputMode: "decimal" })}
-      </div>
-      <Button type="submit" variant="primary" block>
-        Adicionar
-      </Button>
+      {list.length ? (
+        <ul className="grid" aria-label="Alimentos que você já usou">
+          {list.map((f) => (
+            <UsedFood
+              key={foodKey(f.name)}
+              f={f}
+              times={today.filter((k) => k === foodKey(f.name)).length}
+              onAdd={() => {
+                t.logs.addExtra(d, f);
+                toast(`${f.name}: adicionado.`);
+              }}
+            />
+          ))}
+        </ul>
+      ) : null}
+      {typed || !used.length ? (
+        <>
+          {list.length ? <b className="pt-2">Ou adicione um novo</b> : null}
+          <div className="grid grid-cols-2 gap-3">
+            {field("kcal", "Calorias (kcal)", { inputMode: "numeric", required: true })}
+            {field("p", "Proteína (g)", { inputMode: "decimal" })}
+            {field("c", "Carboidrato (g)", { inputMode: "decimal" })}
+            {field("g", "Gordura (g)", { inputMode: "decimal" })}
+          </div>
+          <Button type="submit" variant="primary" block>
+            Adicionar
+          </Button>
+        </>
+      ) : (
+        <Button variant="primary" block onClick={onDone}>
+          Pronto
+        </Button>
+      )}
     </form>
+  );
+}
+
+function UsedFood({ f, times, onAdd }: { f: Food; times: number; onAdd: () => void }) {
+  return (
+    <li className="border-t border-line first:border-t-0">
+      <button
+        type="button"
+        onClick={onAdd}
+        className="press grid min-h-14 w-full grid-cols-[1fr_auto_auto] items-center gap-3 py-2 text-left"
+      >
+        <span className="grid min-w-0">
+          <span className="truncate font-semibold">{f.name}</span>
+          <small className="text-xs text-mute tabular-nums">
+            {nf(f.kcal)} kcal · P {nf(f.p, 1)} g · C {nf(f.c, 1)} g · G {nf(f.g, 1)} g
+          </small>
+        </span>
+        {times ? <b className="text-sm tabular-nums">{times}× no dia</b> : <span />}
+        <Icon name="plus" size={20} className="text-mute" />
+      </button>
+    </li>
   );
 }
