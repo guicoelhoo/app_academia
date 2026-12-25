@@ -19,7 +19,7 @@ export function useReadyAccount(): ReadyAccount | null {
 /** Corpo dos modelos 3D onde a conta não está no contexto (o montador de treino). */
 export const FigureContext = createContext<Body | null>(null);
 
-/** Corpo masculino ou feminino, pelo sexo que a pessoa respondeu. */
+/** Corpo masculino ou feminino: o escolhido nas Configurações ou o do sexo respondido. */
 export function useFigure(): Body {
   const account = useReadyAccount();
   return use(FigureContext) ?? bodyFor(account?.profile.onboarding);

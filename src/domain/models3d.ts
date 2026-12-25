@@ -5,14 +5,27 @@
 
 export type Body = "male" | "female";
 
+type Answers = { figure?: unknown; body?: { sex?: unknown } } | null | undefined;
+
 /**
- * Corpo mostrado, pelo sexo respondido no primeiro acesso (profiles.onboarding). Sem resposta, como
- * em quem entrou com ficha de treinador, ou com "outro", fica o masculino.
+ * Corpo mostrado: o escolhido nas Configurações ou, sem escolha, o do sexo respondido no primeiro
+ * acesso (tudo em profiles.onboarding). Sem resposta, como em quem entrou com ficha de treinador, ou
+ * com "prefiro não dizer", fica o masculino.
  */
 export function bodyFor(onboarding: unknown): Body {
-  const sex = (onboarding as { body?: { sex?: unknown } } | null | undefined)?.body?.sex;
-  return sex === "f" ? "female" : "male";
+  const { figure, body } = (onboarding as Answers) ?? {};
+  if (figure === "female" || figure === "male") return figure;
+  return body?.sex === "f" ? "female" : "male";
 }
+
+/**
+ * Guarda a escolha junto das respostas, sem mexer nelas: o sexo respondido entra na conta das metas.
+ * Em quem não respondeu, só com a escolha, o resto do app continua tratando como sem respostas.
+ */
+export const withFigure = (onboarding: unknown, figure: Body) => ({
+  ...(onboarding as object | null),
+  figure,
+});
 
 /** Chave da biblioteca → id do modelo: o do acervo, ou um dos nossos (OWN_IDS). */
 export const MODEL: Record<string, string> = {

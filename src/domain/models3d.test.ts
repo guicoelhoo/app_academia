@@ -5,7 +5,8 @@ import { type ClipHeader, type Header, readAsset, type RigHeader } from "@/playe
 import { LIBRARY } from "./builder/library";
 import { mediaFor } from "./illustrations";
 import { Skin } from "@/player3d/skin";
-import { bodyFor, MODEL_IDS, modelFile, modelPoster, OWN_IDS } from "./models3d";
+import { bodyFor, MODEL_IDS, modelFile, modelPoster, OWN_IDS, withFigure } from "./models3d";
+import { onboardingSchema } from "./targets";
 
 const BODIES = ["male", "female"] as const;
 const read = <H extends Header>(url: string) => {
@@ -90,5 +91,13 @@ describe("modelos 3D", () => {
     expect(bodyFor({ body: { sex: "f" } })).toBe("female");
     expect(bodyFor({ body: { sex: "m" } })).toBe("male");
     expect(bodyFor(null)).toBe("male");
+  });
+  it("a escolha nas Configurações vale mais que o sexo e não muda as respostas", () => {
+    const saved = { body: { sex: "f", age: 30 }, targets: { kcal: 2000 } };
+    expect(bodyFor(withFigure(saved, "male"))).toBe("male");
+    expect(withFigure(saved, "male")).toEqual({ ...saved, figure: "male" });
+    // Quem entrou com ficha de treinador: só a escolha não vira "primeiro acesso respondido".
+    expect(bodyFor(withFigure(null, "female"))).toBe("female");
+    expect(onboardingSchema.safeParse(withFigure(null, "female")).success).toBe(false);
   });
 });

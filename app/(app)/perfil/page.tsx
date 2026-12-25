@@ -14,7 +14,9 @@ import { Button, Card, CheckRow, Fold, InfoRow, Tabs, cx } from "@/components/ui
 import { addDays, isoOf, parseISO } from "@/domain/dates";
 import { DOW, MONTHS, fmt, kg, nf } from "@/domain/format";
 import { sortScans } from "@/domain/bodyScan";
+import { type Body, withFigure } from "@/domain/models3d";
 import { doneList } from "@/domain/training";
+import { useFigure } from "@/lib/session/AccountContext";
 import { uploadAvatar, useAvatarUrl } from "@/lib/session/avatar";
 import { supabaseBrowser } from "@/lib/supabase/client";
 import { getTheme, setTheme, type Theme } from "@/lib/theme";
@@ -390,6 +392,7 @@ function Settings({
         </div>
       ))}
       <Appearance />
+      <FigureSettings t={t} />
       <WorkoutSettings />
       <InstallSettings />
       <ReminderSettings program={t.program} />
@@ -433,6 +436,48 @@ function Appearance() {
         }}
       />
       <small className="text-xs text-mute">Automático segue o modo do celular.</small>
+    </div>
+  );
+}
+
+const FIGURES: [Body, string][] = [
+  ["male", "Masculino"],
+  ["female", "Feminino"],
+];
+
+/** Corpo dos modelos 3D. Fica na conta, então vale em todos os aparelhos. */
+function FigureSettings({ t }: { t: Training }) {
+  const saved = useFigure();
+  // O que a pessoa acabou de tocar, enquanto grava.
+  const [picked, setPicked] = useState<Body | null>(null);
+  async function pick(figure: Body) {
+    if (picked || figure === saved) return;
+    // Sem isto, a busca insiste por uns segundos antes de falhar.
+    if (!navigator.onLine) return toast("Sem internet agora. Troque quando a conexão voltar.");
+    setPicked(figure);
+    const profiles = supabaseBrowser().from("profiles");
+    // Parte das respostas do servidor: a cópia do aparelho pode estar antiga.
+    const now = await profiles.select("onboarding").eq("id", t.profile.id).single();
+    const onboarding = withFigure(now.data?.onboarding, figure);
+    const { error } = now.error
+      ? now
+      : await profiles.update({ onboarding }).eq("id", t.profile.id);
+    if (error) toast("Não deu para salvar. Confira a conexão.");
+    else t.patchProfile({ onboarding });
+    setPicked(null);
+  }
+  return (
+    <div className="grid gap-2 border-b border-line py-3">
+      <b className="font-bold">Corpo dos exercícios em 3D</b>
+      <Tabs
+        label="Corpo dos exercícios em 3D"
+        options={FIGURES}
+        value={picked ?? saved}
+        onChange={pick}
+      />
+      <small className="text-xs text-mute">
+        Muda só a imagem. Treino e metas continuam iguais.
+      </small>
     </div>
   );
 }
