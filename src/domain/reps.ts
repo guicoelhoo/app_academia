@@ -5,7 +5,7 @@
 //   "rep:@supino-reto-halter#ua1-1" → as mesmas, feitas no substituto
 // O prefixo vem na frente para nenhuma leitura de carga confundir repetição com peso.
 import { parseNumber } from "./format";
-import { repsNumber, setKeys, type PlannedExercise } from "./program/calendar";
+import { repsNumber, setKeys, setReps, type PlannedExercise } from "./program/calendar";
 import type { WeekPrescription } from "./program/schema";
 import { loadKey } from "./substitutes";
 import type { SessionLog } from "./types";
@@ -25,7 +25,7 @@ export function typedReps(s: Log, exId: string, setKey: string): number | null {
 
 /** Repetições da série: as anotadas ou, em branco, as da ficha. */
 export const repsDone = (s: Log, e: PlannedExercise, setKey: string) =>
-  (isTimed(e.p) ? null : typedReps(s, e.id, setKey)) ?? repsNumber(e.p);
+  (isTimed(e.p) ? null : typedReps(s, e.id, setKey)) ?? setReps(e.p, setKey);
 
 /**
  * Séries feitas com a maior carga do exercício e a média de repetições delas. `reps` é null quando

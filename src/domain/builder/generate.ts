@@ -19,6 +19,13 @@ import { LIB, type Equip, type LibExercise } from "./library";
 // ---------- entrada (o que o navegador manda; com limites, porque o cadastro é aberto) ----------
 const EQUIPS = ["barra", "halter", "polia", "máquina", "peso do corpo", "cardio"] as const;
 
+export const MAX_SESSIONS = 6;
+export const MAX_EXERCISES = 12;
+export const MAX_CUSTOM = 30;
+export const MAX_SETS = 8;
+/** `templateId` de um treino que veio da ficha da própria pessoa, não de um modelo. */
+export const IMPORTED = "importado";
+
 export const planExerciseSchema = z.object({
   key: z.string().max(40).optional(),
   custom: z
@@ -29,8 +36,14 @@ export const planExerciseSchema = z.object({
       uni: z.boolean().optional(),
     })
     .optional(),
-  sets: z.number().int().min(1).max(8),
+  sets: z.number().int().min(1).max(MAX_SETS),
   reps: z.string().trim().min(1).max(30),
+  /** Descanso e observação da ficha importada; sem eles, valem os do app. */
+  rest: z
+    .string()
+    .regex(/^\d{1,3}(–\d{1,3})? (s|min)$/)
+    .optional(),
+  note: z.string().trim().min(1).max(160).optional(),
 });
 export type PlanExercise = z.infer<typeof planExerciseSchema>;
 
@@ -40,7 +53,7 @@ export const planSessionSchema = z.object({
   title: z.string().trim().min(1).max(60),
   kind: z.enum(["upper", "lower", "extra"]),
   cns: z.enum(["baixo", "médio", "alto"]),
-  exercises: z.array(planExerciseSchema).min(1).max(12),
+  exercises: z.array(planExerciseSchema).min(1).max(MAX_EXERCISES),
 });
 export type PlanSession = z.infer<typeof planSessionSchema>;
 
@@ -48,7 +61,7 @@ export const planSchema = z
   .object({
     templateId: z.string().max(30),
     weekPattern: z.array(z.enum(WORKOUT_CODES).nullable()).length(7),
-    sessions: z.array(planSessionSchema).min(1).max(5),
+    sessions: z.array(planSessionSchema).min(1).max(MAX_SESSIONS),
   })
   .refine((p) => p.weekPattern.some(Boolean), "escolha ao menos um dia")
   .refine(
@@ -56,7 +69,8 @@ export const planSchema = z
     "dia sem ficha",
   )
   .refine(
-    (p) => p.sessions.reduce((a, s) => a + s.exercises.filter((e) => e.custom).length, 0) <= 30,
+    (p) =>
+      p.sessions.reduce((a, s) => a + s.exercises.filter((e) => e.custom).length, 0) <= MAX_CUSTOM,
     "exercícios próprios demais",
   );
 export type Plan = z.infer<typeof planSchema>;
@@ -110,9 +124,9 @@ export function resolve(e: PlanExercise): Resolved | null {
 const hasText = (r: string) => /[a-zà-ú]/i.test(r);
 const perSide = (r: string, uni: boolean) => (uni && !hasText(r) ? `${r} por lado` : r);
 
-/** Reps da semana de pico nos principais: "8" → "6–8"; "8–10" → "6–8"; texto fica igual. */
+/** Reps da semana de pico nos principais: "8" → "6–8"; "8–10" → "6–8"; texto e pirâmide ("12/10/8") ficam iguais. */
 export function peakReps(r: string): string {
-  if (hasText(r)) return r;
+  if (hasText(r) || r.includes("/")) return r;
   const nums = r.match(/\d+/g)?.map(Number) ?? [];
   if (!nums.length) return r;
   const top = Math.min(...nums);
@@ -216,7 +230,8 @@ export function generateBase(plan: Plan, targets: Targets): ProgramBase {
       return {
         id: nextId(),
         name: x.name,
-        rest: restFor(x, main),
+        rest: x.cardio ? restFor(x, main) : (e.rest ?? restFor(x, main)),
+        ...(e.note ? { cue: e.note } : {}),
         ...(x.pr ? { pr: x.pr.key } : {}),
         ...(x.uni ? { uni: true } : {}),
         ...(x.cardio ? { cardio: true } : {}),

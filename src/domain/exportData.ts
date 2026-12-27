@@ -4,7 +4,7 @@ import type { Cell, Sheet } from "@/lib/xlsx";
 import { METRICS, REGIONS, REGION_NAME, sortScans, type BodyScan } from "./bodyScan";
 import { parseNumber } from "./format";
 import { mealsTotals } from "./nutrition";
-import { exerciseList, setKeys, weekOf } from "./program/calendar";
+import { exerciseList, setKeys, setReps, weekOf } from "./program/calendar";
 import type { Program } from "./program/schema";
 import { isTimed, typedReps } from "./reps";
 import { loadKey, repsFor, substituteOf } from "./substitutes";
@@ -70,7 +70,7 @@ export function exportSheets(x: ExportInput): Sheet[] {
             sub?.name ?? e.name,
             e.g,
             k.includes("-x") ? "extra" : n + 1,
-            sub ? repsFor(e.p.r, sub) : e.p.r,
+            e.p.r.includes("/") ? String(setReps(e.p, k)) : sub ? repsFor(e.p.r, sub) : e.p.r,
             isTimed(e.p) ? null : typedReps(s, e.id, k),
             e.p.rpe,
             e.cardio ? null : kg,

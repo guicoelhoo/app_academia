@@ -67,6 +67,7 @@ describe("passar ao próximo sozinho", () => {
 describe("textos", () => {
   it("separa o número do resto", () => {
     expect(splitReps("8")).toEqual({ big: "8", rest: "" });
+    expect(splitReps("12/10/8 por lado")).toEqual({ big: "12/10/8", rest: "por lado" });
     expect(splitReps("10–12 por perna")).toEqual({ big: "10–12", rest: "por perna" });
     expect(splitReps("20 (10 por lado)")).toEqual({ big: "20", rest: "10 por lado" });
     expect(splitReps("40 s")).toEqual({ big: "40 s", rest: "" });

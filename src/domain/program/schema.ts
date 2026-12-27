@@ -4,7 +4,9 @@ import { z } from "zod";
 
 const iso = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "data ISO YYYY-MM-DD");
 
-export const WORKOUT_CODES = ["UA", "LA", "EX", "UB", "LB"] as const;
+// "EX" é bônus (some se a fila atrasar); os outros são principais. "UC" e "LC" existem para quem
+// importa uma ficha com 5 ou 6 treinos diferentes.
+export const WORKOUT_CODES = ["UA", "LA", "EX", "UB", "LB", "UC", "LC"] as const;
 export const workoutCode = z.enum(WORKOUT_CODES);
 export type WorkoutCode = z.infer<typeof workoutCode>;
 
@@ -138,7 +140,7 @@ export const programBaseSchema = z.object({
   version: z.literal(1),
   weekPattern: z.array(workoutCode.nullable()).length(7), // índice 0 = segunda
   weeks: z.array(weekSchema).length(4),
-  // Só as fichas usadas (um programa "Corpo inteiro" tem 3). O tipo segue indexado pelos 5
+  // Só as fichas usadas (um programa "Corpo inteiro" tem 3). O tipo segue indexado pelos
   // códigos: quem lê sempre usa um código que veio do weekPattern.
   templates: z
     .partialRecord(workoutCode, templateBase)

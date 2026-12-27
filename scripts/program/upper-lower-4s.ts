@@ -1051,7 +1051,7 @@ export const UPPER_LOWER_4S: ProgramBase = {
         "Pombo no banco: 30 s por lado",
       ],
     },
-  },
+  } as ProgramBase["templates"],
   rpeExplain:
     "RPE é a nota de esforço da série, de 1 a 10. RPE 7 quer dizer que sobraram 3 repetições no tanque; RPE 8, sobraram 2; RPE 6, sobraram 4. Se o dia está ruim, baixe a carga para acertar o RPE. Se está ótimo, suba.",
   prs: [

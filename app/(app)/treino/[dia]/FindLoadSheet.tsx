@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, cx } from "@/components/ui/primitives";
 import { nextLoad, spareRange, SPARE, type SpareId } from "@/domain/firstWorkout";
 import { nf, parseNumber } from "@/domain/format";
+import { firstReps } from "@/domain/program/calendar";
 import type { WeekPrescription } from "@/domain/program/schema";
 
 const kgText = (v: number) => `${nf(v, Number.isInteger(v) ? 0 : 1)} kg`;
@@ -33,6 +34,8 @@ export function FindLoadSheet({
   // Peso do teste seguinte, sugerido pelo anterior.
   const [tested, setTested] = useState<number | null>(null);
   const result = useRef<HTMLDivElement>(null);
+  // Na pirâmide, testa com as repetições da primeira série.
+  const asked = p.r.includes("/") ? firstReps(p) : p.r;
   // Em tela pequena o resultado fica abaixo da dobra.
   useEffect(() => {
     if (spare) result.current?.scrollIntoView({ block: "end", behavior: "smooth" });
@@ -45,10 +48,10 @@ export function FindLoadSheet({
     <div className="grid gap-5">
       <p className="text-sm text-ink-2">
         {tested
-          ? `Agora faça ${p.r} repetições com ${kgText(tested)}.`
+          ? `Agora faça ${asked} repetições com ${kgText(tested)}.`
           : initial
-            ? `Faça ${p.r} repetições com esse peso.`
-            : `${bar ? "Comece só com a barra" : "Escolha um peso que pareça leve"}, ou com um que você já conhece, e faça ${p.r} repetições.`}{" "}
+            ? `Faça ${asked} repetições com esse peso.`
+            : `${bar ? "Comece só com a barra" : "Escolha um peso que pareça leve"}, ou com um que você já conhece, e faça ${asked} repetições.`}{" "}
         A carga certa é a que deixa {spareRange(p)} sobrando.
       </p>
       <label className="grid gap-1.5 text-sm font-semibold text-ink-2">

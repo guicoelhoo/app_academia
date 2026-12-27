@@ -1,6 +1,7 @@
 "use client";
 // Treinos: o calendário, os treinos da semana e o bloco de 4 semanas. O dia de hoje está no Início;
 // calorias e passos, em Nutrição; recuperação, em Progresso.
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AppHeader } from "@/components/AppHeader";
@@ -140,7 +141,7 @@ function TreinosView({ t }: { t: Training }) {
               <WorkoutCard
                 key={slot}
                 title={tpl.name}
-                subtitle={`${when ? `${day}, ${fmt(when)}` : "ficou de fora"}${done ? "" : ` · ${n} exercícios`}${tpl.bonus ? " · bônus" : ""}`}
+                subtitle={`${when ? `${day}, ${fmt(when)}` : "ficou de fora"}${done ? "" : ` · ${n} ${n === 1 ? "exercício" : "exercícios"}`}${tpl.bonus ? " · bônus" : ""}`}
                 highlighted={idx === t.activeIdx}
                 selected={sel !== today && idx === selSlot}
                 badge={
@@ -197,6 +198,19 @@ function TreinosView({ t }: { t: Training }) {
           {program.weeks[vw].theme}, {program.weeks[vw].rpe}. {program.weeks[vw].note}
         </p>
       </section>
+
+      <Link
+        href="/montar?proximo=1&importar=1"
+        className="press grid grid-cols-[1fr_auto] items-center gap-3 border-y border-line py-4"
+      >
+        <span className="grid gap-0.5">
+          <b>Importar minha ficha</b>
+          <small className="text-sm text-mute">
+            Cole um treino novo. Ele troca as fichas atuais a partir de uma segunda-feira.
+          </small>
+        </span>
+        <Icon name="right" size={20} className="text-mute" />
+      </Link>
 
       <div>
         <Mobility t={t} />

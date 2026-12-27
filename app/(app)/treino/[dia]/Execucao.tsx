@@ -18,7 +18,7 @@ import {
   BLOCK_DAYS,
   codeAt,
   exerciseList,
-  repsNumber,
+  setReps,
   restSeconds,
   setKeys,
   weekOf,
@@ -927,7 +927,9 @@ function ExerciseItem({
       <div className="flex items-end justify-between gap-3">
         <div className="grid min-w-0 gap-1">
           <p className="flex flex-wrap items-baseline gap-x-2">
-            <span className="display text-[44px]">{e.cardio ? big : `${p.s} × ${big}`}</span>
+            <span className={cx("display", big.length > 6 ? "text-[32px]" : "text-[44px]")}>
+              {e.cardio ? big : `${p.s} × ${big}`}
+            </span>
             {rest ? <span className="text-ink-2">{rest}</span> : null}
           </p>
           <p>{e.cardio ? "Em ritmo de conversa" : effortText(p)}</p>
@@ -1033,7 +1035,7 @@ function ExerciseItem({
                       inputMode="numeric"
                       aria-label={`Repetições ${extra ? "série extra" : `série ${n + 1}`} ${shortName}`}
                       value={s.weights[repsKey(s, e.id, k)] ?? ""}
-                      placeholder={String(repsNumber(p))}
+                      placeholder={String(setReps(p, k))}
                       disabled={!editable}
                       onChange={(ev) =>
                         setWeight(

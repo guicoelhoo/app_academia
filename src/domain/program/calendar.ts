@@ -43,8 +43,27 @@ export function sessionKeys(program: Program, i: number) {
   };
 }
 
-/** Repetições como número para o cálculo de volume ("10–12 por perna" → 10). */
-export const repsNumber = (p: WeekPrescription) => parseInt(p.r, 10) || 0;
+/** Pirâmide ("12/10/8/6"): as repetições de cada série; null no resto. */
+const pyramid = (r: string) => (/^\d+(\/\d+)+/.test(r) ? r.match(/\d+/g)!.map(Number) : null);
+
+/**
+ * Repetições como número para os cálculos ("10–12 por perna" → 10). Na pirâmide, as da série mais
+ * pesada, que é a de menos repetições: é a ela que a maior carga do dia se refere.
+ */
+export const repsNumber = (p: WeekPrescription) => {
+  const xs = pyramid(p.r);
+  return xs ? Math.min(...xs) : parseInt(p.r, 10) || 0;
+};
+
+/** Repetições pedidas na série desta chave ("<id>-3"); passando da pirâmide, valem as últimas. */
+export const setReps = (p: WeekPrescription, key: string) => {
+  const xs = pyramid(p.r);
+  const n = Number(key.match(/(\d+)$/)?.[1] ?? 1);
+  return xs ? xs[Math.min(n, xs.length) - 1] : repsNumber(p);
+};
+
+/** Repetições da primeira série, para achar uma carga que dê para todas. */
+export const firstReps = (p: WeekPrescription) => setReps(p, "-1");
 
 export const groupsOf = (program: Program, code: WorkoutCode) => {
   const t = program.templates[code];
