@@ -1,15 +1,22 @@
 "use client";
 // Montar o treino. No primeiro acesso ele já vem pronto numa tela só: a pessoa usa assim ou abre o
-// que quiser ajustar. No próximo bloco é passo a passo: modelo → dias → fichas → início.
+// que quiser ajustar. No próximo bloco é passo a passo: modelo → dias → fichas → início. Nos dois
+// casos dá para importar a própria ficha no lugar do modelo (Importar.tsx).
 // A progressão das 4 semanas é gerada sozinha; o servidor monta e valida de novo ao salvar.
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ExerciseThumb } from "@/components/ExerciseArt";
 import { Icon } from "@/components/ui/Icon";
 import { cx } from "@/components/ui/primitives";
-import { generateBase, resolve, type Plan, type PlanExercise } from "@/domain/builder/generate";
-import { LIBRARY, searchLibrary, type Equip } from "@/domain/builder/library";
+import {
+  IMPORTED,
+  MAX_EXERCISES,
+  generateBase,
+  resolve,
+  type Plan,
+  type PlanExercise,
+} from "@/domain/builder/generate";
 import { TEMPLATE, TEMPLATES, planFromTemplate, suggestTemplate } from "@/domain/builder/templates";
 import { addDays, diffDays, parseISO } from "@/domain/dates";
 import { bodyFor } from "@/domain/models3d";
@@ -18,22 +25,33 @@ import { planDraftSchema, type PlanDraft } from "@/domain/firstAccess";
 import { DOW_P, fmt } from "@/domain/format";
 import { onboardingFor, startOptions } from "@/domain/nextBlock";
 import { estimateMinutes } from "@/domain/program/build";
-import { MUSCLE_GROUPS, type Exercise } from "@/domain/program/schema";
+import { parseWorkoutText } from "@/domain/import/parse";
+import {
+  importDraftSchema,
+  NO_IMPORT,
+  onlyScheduled,
+  type ImportDraft,
+  planFromImport,
+  reviewImport,
+} from "@/domain/import/plan";
 import { onboardingSchema, type Onboarding } from "@/domain/targets";
 import { useAccount } from "@/lib/session/useAccount";
 import { todayISO } from "@/lib/today";
 import { DRAFT, dropDevice, readDevice, writeDevice } from "@/offline/device";
 import { startNextBlock } from "../../(app)/proximo-bloco/actions";
+import { flushNow, useLogs } from "@/store/logs";
 import { saveMyProgram } from "./actions";
+import { ImportStep, WeekStep } from "./Importar";
+import { AddExercise, Head, IconBtn } from "./parts";
 
-type Step = "pronto" | "modelo" | "dias" | "fichas" | "inicio";
-const STEPS: Step[] = ["modelo", "dias", "fichas", "inicio"];
+type Step = "pronto" | "modelo" | "importar" | "dias" | "fichas" | "inicio";
 
 export function BuilderPage() {
   const [account] = useAccount();
   const router = useRouter();
   // ?proximo=1: quem já tem treino monta outro para o próximo bloco.
-  const nextBlock = useSearchParams().get("proximo") === "1";
+  const params = useSearchParams();
+  const nextBlock = params.get("proximo") === "1";
   const current = account.status === "ready" ? account.program : null;
   const onboarding = useMemo(() => {
     if (account.status !== "ready") return null;
@@ -51,27 +69,33 @@ export function BuilderPage() {
   }, [account, nextBlock, onboarding, router]);
 
   // Ajustes do primeiro treino que ficaram pela metade neste aparelho.
-  const [draft, setDraft] = useState<PlanDraft | null | undefined>(undefined);
+  const [draft, setDraft] = useState<
+    { plan: PlanDraft | null; sheet: ImportDraft | null } | undefined
+  >(undefined);
   const uid = account.status === "ready" ? account.profile.id : null;
   useEffect(() => {
     if (!uid) return;
     let alive = true;
-    void readDevice(uid, DRAFT.plan).then((v) => {
-      const p = planDraftSchema.safeParse(v);
-      if (alive) setDraft(p.success ? p.data : null);
+    void Promise.all([readDevice(uid, DRAFT.plan), readDevice(uid, DRAFT.sheet)]).then(([a, b]) => {
+      const p = planDraftSchema.safeParse(a);
+      const s = importDraftSchema.safeParse(b);
+      if (alive) setDraft({ plan: p.success ? p.data : null, sheet: s.success ? s.data : null });
     });
     return () => {
       alive = false;
     };
   }, [uid]);
 
+  // Aberto direto nesta tela, os registros que ainda não subiram só estão no aparelho: carrega para
+  // poder enviar antes de trocar de bloco.
+  const load = useLogs((s) => s.load);
+  const [oldId, oldStart] = [current?.id, current?.data.startDate];
+  useEffect(() => {
+    if (uid && oldId && oldStart) void load(uid, oldId, oldStart);
+  }, [uid, oldId, oldStart, load]);
+
   if (account.status === "error") return <p className="p-6 text-mute">{account.message}</p>;
-  if (
-    account.status !== "ready" ||
-    (account.program && !nextBlock) ||
-    !onboarding ||
-    draft === undefined
-  )
+  if (account.status !== "ready" || (account.program && !nextBlock) || !onboarding || !draft)
     return <div className="min-h-dvh bg-bg" aria-busy="true" aria-label="Carregando" />;
   return (
     <FigureContext value={bodyFor(account.profile.onboarding)}>
@@ -79,7 +103,9 @@ export function BuilderPage() {
         uid={account.profile.id}
         onboarding={onboarding}
         replaces={current?.id ?? null}
-        draft={current ? null : draft}
+        draft={current ? null : draft.plan}
+        sheetDraft={draft.sheet}
+        openImport={params.get("importar") === "1"}
       />
     </FigureContext>
   );
@@ -90,16 +116,32 @@ function Builder({
   onboarding,
   replaces,
   draft,
+  sheetDraft,
+  openImport,
 }: {
   uid: string;
   onboarding: Onboarding;
   /** Programa que termina quando este começa; null no primeiro treino da pessoa. */
   replaces: string | null;
   draft: PlanDraft | null;
+  /** Ficha colada que ficou pela metade. */
+  sheetDraft: ImportDraft | null;
+  /** Veio de "Importar minha ficha": abre direto na importação. */
+  openImport: boolean;
 }) {
+  const router = useRouter();
   const { body, targets } = onboarding;
   const first = !replaces;
-  const [step, setStep] = useState<Step>(first ? "pronto" : "modelo");
+  const [step, setStep] = useState<Step>(openImport ? "importar" : first ? "pronto" : "modelo");
+  const [sheet, setSheet] = useState<ImportDraft>(sheetDraft ?? NO_IMPORT);
+  // O próximo bloco começa pela importação no lugar do modelo.
+  const [importing, setImporting] = useState(openImport);
+  // A última ficha importada: confirmar de novo sem mudar nada não desfaz os ajustes.
+  const [lastImport, setLastImport] = useState(() => {
+    if (!sheetDraft || draft?.templateId !== IMPORTED) return "";
+    const review = reviewImport(parseWorkoutText(sheetDraft.text), sheetDraft);
+    return review.problems.length ? "" : JSON.stringify(planFromImport(review, body.days));
+  });
   const [templateId, setTemplateId] = useState(() => draft?.templateId ?? suggestTemplate(body));
   const [days, setDays] = useState(draft?.days ?? body.days);
   // Dias que a pessoa pediu; um modelo que não aceita esse número usa o mais próximo.
@@ -113,13 +155,19 @@ function Builder({
   );
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const si = STEPS.indexOf(step);
+  const imported = templateId === IMPORTED;
+  const steps: Step[] = [importing ? "importar" : "modelo", "dias", "fichas", "inicio"];
+  const si = steps.indexOf(step);
 
   useEffect(() => {
     if (first && !busy) void writeDevice(uid, DRAFT.plan, { templateId, days, plan });
   }, [first, busy, uid, templateId, days, plan]);
 
-  const daysOptions = Object.keys(TEMPLATE[templateId].patterns).map(Number);
+  useEffect(() => {
+    if (!busy && sheet !== NO_IMPORT) void writeDevice(uid, DRAFT.sheet, sheet);
+  }, [busy, uid, sheet]);
+
+  const daysOptions = imported ? [] : Object.keys(TEMPLATE[templateId].patterns).map(Number);
   const applyTemplate = (id: string, d: number) => {
     const opts = Object.keys(TEMPLATE[id].patterns).map(Number);
     const near = opts.sort((a, b) => Math.abs(a - d) - Math.abs(b - d) || a - b)[0];
@@ -128,27 +176,58 @@ function Builder({
     setPlan(planFromTemplate(id, near, body.sessionMin, targets));
   };
 
-  const empty = plan.sessions.some((s) => !s.exercises.length);
+  const applyImport = (p: Plan) => {
+    const same = JSON.stringify(p);
+    if (!imported || same !== lastImport) {
+      setLastImport(same);
+      setTemplateId(IMPORTED);
+      setPlan(p);
+      setDays(p.weekPattern.filter(Boolean).length);
+    }
+    setStep(first ? "pronto" : "dias");
+  };
+  /** Sair da importação sem usar a ficha (o texto continua guardado). */
+  const leaveImport = () => {
+    if (first) return setStep("pronto");
+    if (openImport)
+      return window.history.length > 1 ? router.back() : router.push("/proximo-bloco");
+    if (imported) applyTemplate(suggestTemplate(body), wantDays);
+    setImporting(false);
+    setStep("modelo");
+  };
+  const goImport = () => {
+    setErr("");
+    setImporting(true);
+    setStep("importar");
+  };
+
+  const empty = plan.sessions.some((s) => !s.exercises.length) || !plan.weekPattern.some(Boolean);
 
   async function save() {
     setErr("");
     setBusy(true);
     const today = todayISO();
+    // As cargas de partida saem do banco: antes, sobe o que ainda está só no aparelho.
+    if (replaces && !(await flushNow().catch(() => false))) {
+      setBusy(false);
+      return setErr("Ainda há registros só neste aparelho. Conecte à internet e tente de novo.");
+    }
+    const final = onlyScheduled(plan);
     const r = await (
       replaces
         ? startNextBlock({
             programId: replaces,
             startDate: start,
             today,
-            choice: { kind: "plan", plan },
+            choice: { kind: "plan", plan: final },
           })
-        : saveMyProgram({ plan, startDate: start, today })
+        : saveMyProgram({ plan: final, startDate: start, today })
     ).catch(() => ({ ok: false as const, error: "Sem conexão. Tente de novo." }));
     if (!r.ok) {
       setBusy(false);
       return setErr(r.error);
     }
-    await dropDevice(uid, DRAFT.plan);
+    await Promise.all([dropDevice(uid, DRAFT.plan), dropDevice(uid, DRAFT.sheet)]);
     // Recarrega inteiro: a conta e os registros passam a ler o programa novo.
     window.location.replace("/");
   }
@@ -158,14 +237,18 @@ function Builder({
       <div className="grid gap-3">
         {first ? null : (
           <div className="grid grid-cols-4 gap-1.5" aria-hidden="true">
-            {STEPS.map((s, n) => (
+            {steps.map((s, n) => (
               <i key={s} className={cx("h-1.5 rounded-full", n <= si ? "bg-acc" : "bg-card-3")} />
             ))}
           </div>
         )}
         {first && step === "pronto" ? null : (
           <small className="text-sm font-semibold text-mute">
-            {first ? "Ajustar treino" : `Montar treino · ${si + 1} de ${STEPS.length}`}
+            {first
+              ? step === "importar"
+                ? "Importar ficha"
+                : "Ajustar treino"
+              : `${importing ? "Importar ficha" : "Montar treino"} · ${si + 1} de ${steps.length}`}
           </small>
         )}
       </div>
@@ -175,7 +258,13 @@ function Builder({
           <Ready
             plan={plan}
             targets={targets}
-            templateName={TEMPLATE[templateId].name}
+            lead={(n) =>
+              imported
+                ? `Sua ficha importada, ${n}.`
+                : `${TEMPLATE[templateId].name}, ${n}, montado pelas suas respostas.`
+            }
+            imported={imported}
+            onImport={goImport}
             start={start}
             setStart={setStart}
             onEdit={setStep}
@@ -184,7 +273,8 @@ function Builder({
 
         {step === "modelo" ? (
           <Head title="Escolha um modelo" lead="Dá para trocar os exercícios depois.">
-            <div className="grid gap-2.5" role="radiogroup">
+            {first ? null : <ImportLink onClick={goImport} />}
+            <div className="grid gap-2.5" role="radiogroup" aria-label="Modelo">
               {[...TEMPLATES]
                 .sort(
                   (a, b) =>
@@ -224,7 +314,27 @@ function Builder({
           </Head>
         ) : null}
 
-        {step === "dias" ? (
+        {step === "importar" ? (
+          <ImportStep
+            draft={sheet}
+            setDraft={setSheet}
+            days={body.days}
+            onBack={leaveImport}
+            onDone={applyImport}
+          />
+        ) : null}
+
+        {step === "dias" && imported ? (
+          <WeekStep
+            plan={plan}
+            setPlan={(p) => {
+              setPlan(p);
+              setDays(p.weekPattern.filter(Boolean).length);
+            }}
+          />
+        ) : null}
+
+        {step === "dias" && !imported ? (
           <Head
             title="Quantos dias por semana?"
             lead={
@@ -298,7 +408,8 @@ function Builder({
         ) : null}
       </section>
 
-      <div className="grid gap-3">
+      {/* A importação tem os próprios botões. */}
+      <div className={cx("grid gap-3", step === "importar" && "hidden")}>
         {err ? (
           <p role="alert" className="rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">
             {err}
@@ -316,7 +427,7 @@ function Builder({
           <div className={cx("grid gap-2.5", si > 0 ? "grid-cols-2" : "grid-cols-1")}>
             {si > 0 ? (
               <button
-                onClick={() => (setErr(""), setStep(STEPS[si - 1]))}
+                onClick={() => (setErr(""), setStep(steps[si - 1]))}
                 disabled={busy}
                 className="press h-14 rounded-xl border border-transparent bg-card-2 text-lg font-bold"
               >
@@ -324,7 +435,7 @@ function Builder({
               </button>
             ) : null}
             <button
-              onClick={() => (step === "inicio" ? save() : setStep(STEPS[si + 1]))}
+              onClick={() => (step === "inicio" ? save() : setStep(steps[si + 1]))}
               disabled={busy || empty}
               className="press h-14 rounded-xl bg-acc text-lg font-bold text-on-acc disabled:opacity-40"
             >
@@ -341,14 +452,18 @@ function Builder({
 function Ready({
   plan,
   targets,
-  templateName,
+  lead,
+  imported,
+  onImport,
   start,
   setStart,
   onEdit,
 }: {
   plan: Plan;
   targets: Onboarding["targets"];
-  templateName: string;
+  lead: (days: string) => string;
+  imported: boolean;
+  onImport: () => void;
   start: string;
   setStart: (iso: string) => void;
   onEdit: (s: Step) => void;
@@ -363,7 +478,7 @@ function Ready({
     <>
       <Head
         title="Seu treino está pronto"
-        lead={`${templateName}, ${n} dias por semana, montado pelas suas respostas.`}
+        lead={lead(n === 1 ? "1 dia por semana" : `${n} dias por semana`)}
       >
         <ul className="grid">
           {plan.weekPattern.map((c, slot) => {
@@ -377,7 +492,8 @@ function Ready({
                 <span className="grid">
                   <b>{s.name}</b>
                   <small className="text-xs text-mute">
-                    {s.exercises.length} exercícios, ~{minutes[s.code]} min
+                    {s.exercises.length} {s.exercises.length === 1 ? "exercício" : "exercícios"}, ~
+                    {minutes[s.code]} min
                   </small>
                 </span>
                 <span className="text-mute capitalize">{DOW_P[slot]}</span>
@@ -403,6 +519,7 @@ function Ready({
             </button>
           ))}
         </div>
+        <ImportLink onClick={onImport} again={imported} />
       </Head>
       <div className="grid gap-3">
         <h2 className="text-lg">Quando você começa?</h2>
@@ -422,6 +539,25 @@ function Ready({
         </div>
       </div>
     </>
+  );
+}
+
+function ImportLink({ onClick, again }: { onClick: () => void; again?: boolean }) {
+  return (
+    <button
+      onClick={onClick}
+      className="press grid grid-cols-[1fr_auto] items-center gap-3 border-y border-line py-3.5 text-left"
+    >
+      <span className="grid gap-0.5">
+        <b>{again ? "Rever a ficha importada" : "Já tem uma ficha? Importe"}</b>
+        <small className="text-sm text-mute">
+          {again
+            ? "Corrija um exercício ou cole outra ficha."
+            : "Cole o texto do seu treino e o app monta com os seus exercícios."}
+        </small>
+      </span>
+      <Icon name="right" size={20} className="text-mute" />
+    </button>
   );
 }
 
@@ -468,18 +604,6 @@ function mondays(today: string): [string, string] {
   const dow = (parseISO(today).getDay() + 6) % 7; // segunda = 0
   const thisMon = addDays(today, -dow);
   return [thisMon, addDays(thisMon, 7)];
-}
-
-function Head({ title, lead, children }: { title: string; lead?: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-4">
-      <div className="grid gap-1.5">
-        <h1 className="text-[30px]">{title}</h1>
-        {lead ? <p className="text-mute">{lead}</p> : null}
-      </div>
-      {children}
-    </div>
-  );
 }
 
 // ---------------------------------------------------------------- fichas
@@ -586,7 +710,14 @@ function Sessions({
                   </IconBtn>
                 </span>
               </div>
-              {x.cardio ? (
+              {e.note || (e.rest && !x.cardio) ? (
+                <small className="text-sm text-mute">
+                  {[e.rest && !x.cardio ? `Descanso ${e.rest}` : "", e.note]
+                    .filter(Boolean)
+                    .join(". ")}
+                </small>
+              ) : null}
+              {x.cardio && !/[a-z]/i.test(e.reps) ? (
                 <label className="flex items-center gap-2 text-sm text-ink-2">
                   Minutos
                   <input
@@ -596,7 +727,10 @@ function Sessions({
                       update(
                         s.exercises.map((y, k) =>
                           k === i
-                            ? { ...y, reps: ev.target.value.replace(/\D/g, "").slice(0, 3) || "1" }
+                            ? {
+                                ...y,
+                                reps: ev.target.value.replace(/[^\d–-]/g, "").slice(0, 5) || "1",
+                              }
                             : y,
                         ),
                       )
@@ -638,7 +772,7 @@ function Sessions({
                     Reps
                     <input
                       value={e.reps}
-                      maxLength={12}
+                      maxLength={30}
                       onChange={(ev) =>
                         update(
                           s.exercises.map((y, k) =>
@@ -650,7 +784,7 @@ function Sessions({
                         !ev.target.value.trim() &&
                         update(s.exercises.map((y, k) => (k === i ? { ...y, reps: "10" } : y)))
                       }
-                      className="h-10 w-24 rounded-xl border border-transparent bg-card-2 px-3 text-center font-bold"
+                      className="h-10 w-28 rounded-xl border border-transparent bg-card-2 px-3 text-center font-bold"
                       aria-label={`Repetições de ${x.name}`}
                     />
                   </label>
@@ -660,7 +794,7 @@ function Sessions({
           );
         })}
       </ul>
-      {s.exercises.length < 12 ? (
+      {s.exercises.length < MAX_EXERCISES ? (
         <button
           onClick={() => setAdding(true)}
           className="press flex h-12 items-center justify-center gap-2 rounded-xl border border-dashed border-line-2 font-bold text-ink-2"
@@ -668,7 +802,7 @@ function Sessions({
           <Icon name="plus" size={18} /> Adicionar exercício
         </button>
       ) : (
-        <p className="text-sm text-mute">Máximo de 12 exercícios por ficha.</p>
+        <p className="text-sm text-mute">Máximo de {MAX_EXERCISES} exercícios por ficha.</p>
       )}
       <BottomSheet open={adding} onClose={() => setAdding(false)} title="Adicionar exercício">
         {adding ? (
@@ -681,170 +815,5 @@ function Sessions({
         ) : null}
       </BottomSheet>
     </div>
-  );
-}
-
-function IconBtn({
-  label,
-  onClick,
-  disabled,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onClick}
-      disabled={disabled}
-      className="press grid size-9 place-items-center rounded-full text-ink-2 disabled:opacity-25"
-    >
-      {children}
-    </button>
-  );
-}
-
-const GROUPS = MUSCLE_GROUPS.filter((g) => LIBRARY.some((e) => e.g === g));
-const EQUIPS: Equip[] = ["barra", "halter", "polia", "máquina", "peso do corpo", "cardio"];
-
-function AddExercise({ onAdd }: { onAdd: (e: PlanExercise) => void }) {
-  const [q, setQ] = useState("");
-  const [g, setG] = useState<Exercise["g"] | null>(null);
-  const [own, setOwn] = useState(false);
-  const list = searchLibrary(q).filter((e) => !g || e.g === g);
-
-  if (own) return <OwnExercise onAdd={onAdd} onBack={() => setOwn(false)} />;
-  return (
-    <div className="grid gap-3">
-      <input
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder="Buscar (ex.: supino, glúteo, polia)"
-        aria-label="Buscar exercício"
-        className="h-12 w-full rounded-xl border border-transparent bg-card-2 px-4 text-base outline-none focus:border-acc"
-      />
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
-        {[null, ...GROUPS].map((x) => (
-          <button
-            key={x ?? "todos"}
-            onClick={() => setG(x)}
-            className={cx(
-              "press h-9 flex-none rounded-full px-3.5 text-sm font-bold",
-              g === x ? "bg-ink text-bg" : "border border-line-2 text-ink-2",
-            )}
-          >
-            {x ?? "Todos"}
-          </button>
-        ))}
-      </div>
-      <ul className="grid max-h-[45dvh] gap-1.5 overflow-y-auto">
-        {list.map((e) => (
-          <li key={e.key}>
-            <button
-              onClick={() =>
-                onAdd({ key: e.key, sets: e.cardio ? 1 : 3, reps: e.cardio ? "15" : "10" })
-              }
-              className="press grid w-full grid-cols-[48px_1fr_auto] items-center gap-3 border-t border-line py-2.5 text-left"
-            >
-              <ExerciseThumb name={e.name} group={e.g} size="sm" />
-              <span>
-                <b className="text-sm">{e.name}</b>
-                <small className="block text-xs text-mute">
-                  {e.g} · {e.equip}
-                </small>
-              </span>
-              <Icon name="plus" size={18} className="text-mute" />
-            </button>
-          </li>
-        ))}
-        {!list.length ? <li className="py-2 text-sm text-mute">Nada encontrado.</li> : null}
-      </ul>
-      <button onClick={() => setOwn(true)} className="press h-11 text-sm font-bold text-acc-2">
-        Não achou? Criar um exercício próprio
-      </button>
-    </div>
-  );
-}
-
-function OwnExercise({ onAdd, onBack }: { onAdd: (e: PlanExercise) => void; onBack: () => void }) {
-  const [name, setName] = useState("");
-  const [g, setG] = useState<Exercise["g"]>("Peito");
-  const [equip, setEquip] = useState<Equip>("halter");
-  const [uni, setUni] = useState(false);
-  const sel = "h-12 w-full rounded-xl border border-transparent bg-card-2 px-3 text-base";
-  return (
-    <form
-      className="grid gap-3"
-      onSubmit={(ev) => {
-        ev.preventDefault();
-        if (name.trim().length < 2) return;
-        const cardio = equip === "cardio" || g === "Cardio";
-        onAdd({
-          custom: {
-            name: name.trim().slice(0, 60),
-            g: cardio ? "Cardio" : g,
-            equip: cardio ? "cardio" : equip,
-            uni,
-          },
-          sets: cardio ? 1 : 3,
-          reps: cardio ? "15" : "10",
-        });
-      }}
-    >
-      <label className="grid gap-1.5 text-sm font-semibold text-ink-2">
-        Nome
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          maxLength={60}
-          required
-          autoFocus
-          className={sel}
-        />
-      </label>
-      <div className="grid grid-cols-2 gap-3">
-        <label className="grid gap-1.5 text-sm font-semibold text-ink-2">
-          Grupo
-          <select value={g} onChange={(e) => setG(e.target.value as Exercise["g"])} className={sel}>
-            {MUSCLE_GROUPS.map((x) => (
-              <option key={x}>{x}</option>
-            ))}
-          </select>
-        </label>
-        <label className="grid gap-1.5 text-sm font-semibold text-ink-2">
-          Equipamento
-          <select value={equip} onChange={(e) => setEquip(e.target.value as Equip)} className={sel}>
-            {EQUIPS.map((x) => (
-              <option key={x}>{x}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <label className="flex items-center gap-3 text-sm text-ink-2">
-        <input
-          type="checkbox"
-          checked={uni}
-          onChange={(e) => setUni(e.target.checked)}
-          className="size-5 accent-[var(--acc)]"
-        />
-        Feito um lado de cada vez
-      </label>
-      <div className="grid grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          onClick={onBack}
-          className="press h-12 rounded-xl border border-transparent bg-card-2 font-bold"
-        >
-          Voltar
-        </button>
-        <button type="submit" className="press h-12 rounded-xl bg-acc font-bold text-on-acc">
-          Adicionar
-        </button>
-      </div>
-    </form>
   );
 }

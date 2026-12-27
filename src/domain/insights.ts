@@ -3,7 +3,7 @@
 // tendência e planejar o dia. Não são medição nem orientação médica.
 import { parseNumber } from "./format";
 import { isTimed, repsDone, typedReps } from "./reps";
-import { codeAt, exerciseList, repsNumber, setKeys, weekOf } from "./program/calendar";
+import { codeAt, exerciseList, repsNumber, setKeys, setReps, weekOf } from "./program/calendar";
 import type { MuscleGroup, Program, WeekPrescription } from "./program/schema";
 import { substituteOf } from "./substitutes";
 import { doneList } from "./training";
@@ -49,7 +49,8 @@ export function strength(program: Program, sessions: Sessions): Strength[] {
           const typed = typedReps(s, e.id, k);
           return {
             w,
-            r: typed == null ? e.p.r : String(typed),
+            r:
+              typed != null ? String(typed) : e.p.r.includes("/") ? String(setReps(e.p, k)) : e.p.r,
             max: estimatedMax(w, e.p, repsDone(s, e, k)) ?? 0,
           };
         })

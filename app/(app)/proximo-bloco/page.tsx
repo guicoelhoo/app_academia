@@ -162,6 +162,19 @@ function View({ t }: { t: Training }) {
         <Icon name="right" size={20} className="text-mute" />
       </Link>
 
+      <Link
+        href="/montar?proximo=1&importar=1"
+        className="press -mt-6 grid grid-cols-[1fr_auto] items-center gap-3 border-y border-line py-4"
+      >
+        <span className="grid gap-0.5">
+          <b>Importar minha ficha</b>
+          <small className="text-sm text-mute">
+            Cole o treino que você já tem. Ele entra no lugar das fichas atuais.
+          </small>
+        </span>
+        <Icon name="right" size={20} className="text-mute" />
+      </Link>
+
       {confirm ? (
         <Card>
           <h3 className="text-lg">Encerrar o bloco atual?</h3>

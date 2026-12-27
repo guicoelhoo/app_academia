@@ -3,7 +3,7 @@
 import { LIB } from "./builder/library";
 import { addDays, programDow } from "./dates";
 import { parseNumber } from "./format";
-import { exerciseList, repsNumber, setKeys, weekOf, codeAt } from "./program/calendar";
+import { exerciseList, firstReps, repsNumber, setKeys, weekOf, codeAt } from "./program/calendar";
 import type { Exercise, Program, WeekPrescription, WorkoutCode } from "./program/schema";
 import { totalsOf } from "./recap";
 import { topSets } from "./reps";
@@ -20,10 +20,11 @@ const norm = (s: string) =>
  * ponto de partida de bloco, não teste. Múltiplo de 0,5 kg, para baixo.
  */
 export function convertLoad(w: number, from: WeekPrescription, to: WeekPrescription) {
-  const total = (p: WeekPrescription) => (repsNumber(p) || 0) + (10 - p.rpe);
   const timed = (p: WeekPrescription) => !repsNumber(p) || /\d\s*(s|min)\b/.test(p.r);
   if (timed(from) || timed(to)) return w;
-  const v = (w * (1 + total(from) / 30)) / (1 + total(to) / 30);
+  // Numa pirâmide, a carga veio da série mais pesada e a de partida serve para a primeira.
+  const strength = (reps: number, p: WeekPrescription) => 1 + (reps + 10 - p.rpe) / 30;
+  const v = (w * strength(repsNumber(from), from)) / strength(firstReps(to), to);
   return Math.floor(Math.min(v, w) * 2 + 1e-9) / 2;
 }
 

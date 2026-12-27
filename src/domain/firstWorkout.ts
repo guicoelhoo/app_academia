@@ -3,7 +3,7 @@ import { parseNumber } from "./format";
 import {
   codeAt,
   exerciseList,
-  repsNumber,
+  firstReps,
   setKeys,
   weekOf,
   type PlannedExercise,
@@ -75,7 +75,7 @@ export function nextLoad(
   const left = SPARE.find((x) => x.id === spare)!.reps;
   const asked = 10 - p.rpe;
   if (left != null && Math.abs(left - asked) <= 1) return { kg, verdict: "right" };
-  const r = repsNumber(p);
+  const r = firstReps(p);
   const strength = (reps: number) => 1 + reps / 30;
   const raw = left == null ? 0.85 : strength(r + left) / strength(r + asked);
   // Halteres e cargas pequenas mudam de quilo em quilo; o resto, de 2,5 em 2,5.

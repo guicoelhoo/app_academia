@@ -53,9 +53,9 @@ export function topLoad(s: SessionLog, e: PlannedExercise): number | null {
   return top > 0 ? top : null;
 }
 
-/** "10–12 por perna" → número grande "10–12" e "por perna" menor; o tempo fica junto ("40 s"). */
+/** "10–12 por perna" → número grande "10–12" e "por perna" menor; o tempo ("40 s") e a pirâmide ficam juntos. */
 export function splitReps(r: string): { big: string; rest: string } {
-  const m = /^(\d+(?:\s*[–-]\s*\d+)?(?:\s*(?:s|min)\b)?)\s*(.*)$/.exec(r.trim());
+  const m = /^(\d+(?:(?:\/\d+)+|\s*[–-]\s*\d+)?(?:\s*(?:s|min)\b)?)\s*(.*)$/.exec(r.trim());
   if (!m) return { big: r, rest: "" };
   return { big: m[1], rest: m[2].replace(/^\((.*)\)$/, "$1") };
 }

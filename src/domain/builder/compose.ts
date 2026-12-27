@@ -5,7 +5,7 @@ import { DOW_P } from "../format";
 import { buildProgram, checkProgram } from "../program/build";
 import type { Program } from "../program/schema";
 import { GOAL_LABEL, LEVEL_LABEL, type Onboarding } from "../targets";
-import { generateBase, type Plan } from "./generate";
+import { IMPORTED, generateBase, type Plan } from "./generate";
 import { TEMPLATE } from "./templates";
 
 export function composeProgram(input: {
@@ -22,7 +22,9 @@ export function composeProgram(input: {
     .map((c, i) => (c ? DOW_P[i] : null))
     .filter(Boolean)
     .map((d) => d!.slice(0, 3).replace(/^./, (x) => x.toUpperCase()));
-  const split = TEMPLATE[plan.templateId]?.name ?? "Treino montado no app";
+  const split =
+    TEMPLATE[plan.templateId]?.name ??
+    (plan.templateId === IMPORTED ? "Ficha importada" : "Treino montado no app");
   const profile = {
     name: "Bloco de 4 semanas",
     subtitle: split,

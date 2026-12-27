@@ -1,7 +1,7 @@
 // Rascunhos do primeiro acesso, guardados no aparelho até a pessoa terminar. Um formato antigo ou
 // estragado é ignorado (volta ao começo) em vez de travar a tela.
 import { z } from "zod";
-import { planSchema } from "./builder/generate";
+import { IMPORTED, planSchema } from "./builder/generate";
 import { TEMPLATE } from "./builder/templates";
 import { bodySchema, targetsSchema } from "./targets";
 
@@ -40,7 +40,7 @@ export const NO_ANSWERS: Answers = {
 };
 
 export const planDraftSchema = z.object({
-  templateId: z.string().refine((id) => id in TEMPLATE),
+  templateId: z.string().refine((id) => id === IMPORTED || id in TEMPLATE),
   days: z.number().int(),
   plan: planSchema,
 });
