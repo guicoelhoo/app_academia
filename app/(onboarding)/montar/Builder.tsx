@@ -25,11 +25,14 @@ import { planDraftSchema, type PlanDraft } from "@/domain/firstAccess";
 import { DOW_P, fmt } from "@/domain/format";
 import { onboardingFor, startOptions } from "@/domain/nextBlock";
 import { estimateMinutes } from "@/domain/program/build";
+import { parseWorkoutText } from "@/domain/import/parse";
 import {
   importDraftSchema,
   NO_IMPORT,
   onlyScheduled,
   type ImportDraft,
+  planFromImport,
+  reviewImport,
 } from "@/domain/import/plan";
 import { onboardingSchema, type Onboarding } from "@/domain/targets";
 import { useAccount } from "@/lib/session/useAccount";
@@ -134,7 +137,11 @@ function Builder({
   // O próximo bloco começa pela importação no lugar do modelo.
   const [importing, setImporting] = useState(openImport);
   // A última ficha importada: confirmar de novo sem mudar nada não desfaz os ajustes.
-  const [lastImport, setLastImport] = useState("");
+  const [lastImport, setLastImport] = useState(() => {
+    if (!sheetDraft || draft?.templateId !== IMPORTED) return "";
+    const review = reviewImport(parseWorkoutText(sheetDraft.text), sheetDraft);
+    return review.problems.length ? "" : JSON.stringify(planFromImport(review, body.days));
+  });
   const [templateId, setTemplateId] = useState(() => draft?.templateId ?? suggestTemplate(body));
   const [days, setDays] = useState(draft?.days ?? body.days);
   // Dias que a pessoa pediu; um modelo que não aceita esse número usa o mais próximo.

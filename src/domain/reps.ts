@@ -42,7 +42,9 @@ export function topSets(s: Log, e: PlannedExercise): { w: number; reps: number |
   if (!top.some((x) => typedReps(s, e.id, x.k) != null)) return { w, reps: null };
   // Carga digitada numa série que nem foi feita não conta como repetições da ficha.
   const did = top.filter((x) => s?.checked?.[x.k] || typedReps(s, e.id, x.k) != null);
-  return { w, reps: did.reduce((a, x) => a + repsDone(s, e, x.k), 0) / did.length };
+  // Pela diferença para o pedido em cada série: numa pirâmide, a média das repetições não diz nada.
+  const off = did.reduce((a, x) => a + repsDone(s, e, x.k) - setReps(e.p, x.k), 0) / did.length;
+  return { w, reps: repsNumber(e.p) + off };
 }
 
 /** Menor e maior número da ficha: "8–10" → 8 e 10; "8" → 8 e 8. */

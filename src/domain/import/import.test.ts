@@ -5,7 +5,7 @@ import { LIBRARY } from "../builder/library";
 import { addDays } from "../dates";
 import { convertLoad } from "../nextBlock";
 import { exerciseList, firstReps, repsNumber, setReps } from "../program/calendar";
-import { repsFactor } from "../reps";
+import { repsFactor, topSets } from "../reps";
 import { buildSchedule } from "../schedule";
 import { suggestTargets, type Body } from "../targets";
 import { flat, matchExercise } from "./match";
@@ -140,6 +140,64 @@ describe("separar as fichas", () => {
     });
   });
 
+  it.each([
+    [
+      "A\nSupino reto 4 10\nLeg press 45 4 12\nB\nStiff 3 10",
+      [["supino-reto-barra", "leg-press"], ["stiff-barra"]],
+    ],
+    ["Supino reto\t4\t10\nLeg press 45\t4\t12", [["supino-reto-barra", "leg-press"]]],
+    ["Treino A\nLeg press\n4x12\nMesa flexora\n3x12", [["leg-press", "mesa-flexora"]]],
+    [
+      "Treino A\nMesa flexora\n3x12\nPanturrilha\n4x15\nAbdominal\n3x15",
+      [["mesa-flexora", "panturrilha-pe", "abdominal-polia"]],
+    ],
+    [
+      "Pull over\nSupino reto\nLeg press unilateral\nTodos 3x12",
+      [["pullover", "supino-reto-barra", "leg-press"]],
+    ],
+  ])("exercício não vira título de ficha: %j", (text, keys) => {
+    const r = parseWorkoutText(text);
+    expect(r.sheets.map((s) => s.exercises.map((x) => x.match?.key))).toEqual(keys);
+    for (const x of r.sheets.flatMap((s) => s.exercises)) expect(x.sets).toBeGreaterThan(2);
+  });
+
+  it("Push, Pull e Legs continuam títulos", () => {
+    const r = parseWorkoutText(
+      "Push\nSupino reto 3x8\nPull\nRemada baixa 3x8\nLegs\nLeg press 3x8",
+    );
+    expect(r.sheets.map((s) => s.name)).toEqual(["Push", "Pull", "Legs"]);
+  });
+
+  it("nenhuma linha some: ou foi usada, ou aparece como não usada", () => {
+    const text = `Treino do mês
+Segunda: Peito
+Supino reto 4x10
+Tríceps
+Tríceps corda
+3x12
+Panturrilha
+Terça: descanso
+Upper
+Lower
+Leg press
+Leg press 45 4 12
+Série: 4x12
+Rosca direta + rosca martelo 3x10
+Quarta
+Abdominal
+Treino Z
+Alongar bastante
+12
+Treino C
+Nada aqui`;
+    const r = parseWorkoutText(text);
+    const seen = [
+      ...r.ignored,
+      ...r.sheets.flatMap((s) => [...s.heads, ...s.exercises.map((x) => x.raw)]),
+    ].join("\n");
+    for (const l of text.split("\n")) expect(seen, l).toContain(l);
+  });
+
   it("texto sem treino não inventa nada", () => {
     expect(parseWorkoutText("Oi, tudo bem? Amanhã te mando o treino.").sheets).toEqual([]);
     expect(parseWorkoutText("").sheets).toEqual([]);
@@ -192,6 +250,27 @@ describe("virar um treino do app", () => {
     const p = { s: 4, r: "12/10/8/6", rpe: 8 };
     expect([1, 2, 3, 4, 5].map((n) => setReps(p, `ua1-${n}`))).toEqual([12, 10, 8, 6, 6]);
     expect([repsNumber(p), firstReps(p)]).toEqual([6, 12]);
+    // Mesma carga nas 4 séries: seguir a ficha não muda nada, e faltar nunca sobe a carga.
+    const plan = planOf("Supino reto 4x12/10/8/6");
+    const { program } = composeProgram({
+      plan,
+      onboarding: { body, targets },
+      name: "Pessoa",
+      startDate: "2026-12-28",
+      today: "2026-12-28",
+    });
+    const e = exerciseList(program, "UA", 0)[0];
+    const factor = (reps: number[]) => {
+      const weights: Record<string, string> = {};
+      reps.forEach((n, i) => {
+        weights[`${e.id}-${i + 1}`] = "60";
+        weights[`rep:${e.id}-${i + 1}`] = String(n);
+      });
+      return repsFactor(e.p, topSets({ weights, checked: {} }, e)!.reps);
+    };
+    expect(factor([12, 10, 8, 6])).toBe(1);
+    expect(factor([12, 10, 8, 5])).toBe(1);
+    expect(factor([10, 8, 6, 4])).toBeLessThan(1);
     // 60 kg nas 6 da última série, como pedido: não é motivo para baixar a carga.
     expect(repsFactor(p, 6)).toBe(1);
     // Para começar o bloco, uma carga que dê para as 12 da primeira.

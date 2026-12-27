@@ -23,6 +23,8 @@ export type ReadSheet = {
   /** Dias da semana escritos na ficha (0 = segunda). */
   days: number[];
   exercises: ReadExercise[];
+  /** As linhas que deram o nome e os subtítulos. */
+  heads: string[];
 };
 export type ReadPlan = { sheets: ReadSheet[]; ignored: string[] };
 
@@ -58,10 +60,12 @@ const DAY_N: Record<string, number> = { seg: 0, ter: 1, qua: 2, qui: 3, sex: 4, 
 const DAYS_HEAD =
   /^(?:(?:segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado|domingo|seg|ter|qua|qui|sex|s[aá]b|dom)(?:[- ]?feiras?)?\.?(?:\s*(?:,|\/|\+|&|\be\b)\s*|\s+(?=(?:segunda|ter[cç]a|quarta|quinta|sexta|s[aá]b|dom)))?)+\s*[-–—:]?\s*/i;
 const LABEL =
-  /^(?:(?:treino|ficha|sessao|dia|serie|workout|day)\s*[-:#nº°]*\s*)([a-g]|\d{1,2}|iv|v|i{1,3})(?![a-z0-9])/;
+  /^(?:(?:treino|ficha|sessao|dia|workout|day)\s*[-:#nº°]*\s*([a-g]|\d{1,2}|iv|v|i{1,3})|serie\s*[-:]*\s*([a-g]))(?![a-z0-9])/;
 const LETTER = /^([a-g])(?:\s*[-–—:.)]\s*|\s*$)/;
 const SPLIT_WORD =
   /^(?:treino (?:de |para )?)?(?:upper|lower|push|pull|legs?|superior(?:es)?|inferior(?:es)?|membros (?:superiores|inferiores)|full ?body|corpo (?:inteiro|todo))\b/;
+/** "Leg press", "Pull over", "Push up": exercícios, não a divisão Push/Pull/Legs. */
+const NOT_SPLIT = /^(?:leg|pull|push)s?[ -]?(?:press|curl|over|down|ups?|ext|\d)/;
 const ONLY_GROUPS =
   /\b(?:treino|de|do|da|dia|e|com|peito|peitoral|costas|dorsal|ombros?|deltoides?|trapezio|biceps|triceps|bracos?|antebracos?|pernas?|quadriceps|posterior(?:es)?|coxas?|gluteos?|panturrilhas?|abdomen|abdominal|abdominais|lombar|cardio|core|superior(?:es)?|inferior(?:es)?|completo)\b/g;
 const SKIP =
@@ -152,15 +156,13 @@ function dose(f: string): Dose | null {
     const nums = p[0].match(/\d+/g)!;
     return { sets: nums.length, reps: nums.join("/"), at: p.index!, end: p.index! + p[0].length };
   }
-  // Colunas que perderam os separadores: "Supino reto 4 10 60".
-  const cols = f.match(/(?<=[a-z)°º]\s)(\d{1,2})\s+(\d{1,3}(?:\s*(?:-|–|a)\s*\d{1,3})?)(?=\s|$)/);
-  if (cols && Number(cols[1]) <= 10)
-    return {
-      sets: Number(cols[1]),
-      reps: repsText(cols[2]),
-      at: cols.index!,
-      end: cols.index! + cols[0].length,
-    };
+  // Colunas que perderam os separadores: "Supino reto 4 10 60". No "Leg press 45 4 12", o 45 é nome.
+  const cols = /(?<=[a-z)°º\d]\s)(\d{1,2})\s+(\d{1,3}(?:\s*(?:-|–|a)\s*\d{1,3})?)(?=\s|$)/g;
+  for (let c = cols.exec(f); c; c = cols.exec(f)) {
+    if (Number(c[1]) <= 10)
+      return { sets: Number(c[1]), reps: repsText(c[2]), at: c.index, end: c.index + c[0].length };
+    cols.lastIndex = c.index + 1;
+  }
   const t = f.match(TIME);
   if (t && !/descans|interval|pausa/.test(f.slice(0, t.index)))
     return { sets: 1, reps: repsText(t[0]), at: t.index!, end: t.index! + t[0].length };
@@ -318,11 +320,21 @@ export function parseWorkoutText(input: string): ReadPlan {
   let hint: MuscleGroup | null = null;
 
   const lines = input.slice(0, MAX_TEXT).split(/\r?\n/).map(clean).filter(Boolean);
-  const headOf = (line: string) => {
+  /** Só "4x10", sem nome: as séries do exercício da linha de cima. */
+  const onlyDose = (line = "") => {
+    const x = readLine(line);
+    return !/[a-z]{3}/.test(flat(x.name)) && (x.sets != null || x.reps != null);
+  };
+  const headOf = (line: string, next?: string) => {
     const f = flat(line);
     if (dose(f.replace(LABEL, ""))) return null;
     const label = f.match(LABEL);
-    if (label) return { kind: "label" as const, id: label[1], rest: line.slice(label[0].length) };
+    if (label)
+      return {
+        kind: "label" as const,
+        id: label[1] ?? label[2],
+        rest: line.slice(label[0].length),
+      };
     const days = daysIn(f);
     if (
       days.length &&
@@ -333,7 +345,10 @@ export function parseWorkoutText(input: string): ReadPlan {
     // "A - Peito" abre uma ficha; "A) Supino reto" é só um item de lista.
     if (letter && !matchExercise(line.slice(letter[0].length))?.sure)
       return { kind: "label" as const, id: letter[1], rest: line.slice(letter[0].length) };
-    if (SPLIT_WORD.test(f)) return { kind: "split" as const, id: "", rest: line };
+    // Com as séries na linha de baixo, é um exercício ("Leg press", depois "4x12").
+    if (onlyDose(next)) return null;
+    if (SPLIT_WORD.test(f) && !NOT_SPLIT.test(f) && !matchExercise(line)?.sure)
+      return { kind: "split" as const, id: "", rest: line };
     if (!f.replace(ONLY_GROUPS, "").replace(/[^a-z0-9]/g, "") && groupsIn(f).length)
       return { kind: "groups" as const, id: "", rest: line };
     return null;
@@ -342,12 +357,19 @@ export function parseWorkoutText(input: string): ReadPlan {
   const strong = lines.some((l) => ["label", "day"].includes(headOf(l)?.kind ?? ""));
 
   const open = (name: string, title: string, days: number[]) => {
-    cur = { name: name.slice(0, 30), title: title.slice(0, 60), days, exercises: [] };
+    cur = { name: name.slice(0, 30), title: title.slice(0, 60), days, exercises: [], heads: [] };
     sheets.push(cur);
     hint = groupsIn(title)[0] ?? null;
   };
 
-  for (const line of lines) {
+  // Um subtítulo ("Panturrilha") sem exercício embaixo não separou nada: volta como não usado.
+  let subtitle: string | null = null;
+  const dropSubtitle = () => {
+    if (subtitle) ignored.push(subtitle);
+    subtitle = null;
+  };
+
+  for (const [at, line] of lines.entries()) {
     const f = flat(line);
     const cells = line.split("\t").map((c) => c.trim());
     if (cells.length > 1) {
@@ -357,10 +379,15 @@ export function parseWorkoutText(input: string): ReadPlan {
         continue;
       }
     }
-    const h = headOf(line);
+    const h = headOf(line, lines[at + 1]);
     // "Quarta: descanso" não abre ficha.
-    if (h?.kind === "day" && /^(?:descanso|off|folga|livre)\b/.test(flat(h.rest))) continue;
+    if (h?.kind === "day" && /^(?:descanso|off|folga|livre)\b/.test(flat(h.rest))) {
+      dropSubtitle();
+      ignored.push(line);
+      continue;
+    }
     if (h) {
+      dropSubtitle();
       const now = cur as ReadSheet | null;
       const title = tidy(
         h.rest
@@ -372,6 +399,8 @@ export function parseWorkoutText(input: string): ReadPlan {
         if (now && !now.exercises.length && now.title === now.name)
           now.title = `${now.name}: ${line}`.slice(0, 60);
         else if (!now) open(line, line, []);
+        if (now?.exercises.length) subtitle = line;
+        else cur!.heads.push(line);
         hint = groupsIn(line)[0] ?? hint;
         continue;
       }
@@ -389,6 +418,7 @@ export function parseWorkoutText(input: string): ReadPlan {
           .join(": ")
           .slice(0, 60);
         now.name = label.slice(0, 30);
+        now.heads.push(line);
         hint = groupsIn(line)[0] ?? hint;
         continue;
       }
@@ -399,6 +429,7 @@ export function parseWorkoutText(input: string): ReadPlan {
         const name = title || cap(line.split(/[-–—:]/)[0].trim());
         open(name, name, days);
       } else open(cap(line), cap(line), days);
+      cur!.heads.push(line);
       continue;
     }
     if (SKIP.test(f)) {
@@ -437,7 +468,11 @@ export function parseWorkoutText(input: string): ReadPlan {
       continue;
     }
     if (!now) open("Treino A", "Treino A", []);
+    if (subtitle) cur!.heads.push(subtitle);
+    subtitle = null;
     for (const x of known) cur!.exercises.push({ ...x, group: x.group ?? hint });
   }
+  dropSubtitle();
+  for (const s of sheets) if (!s.exercises.length) ignored.push(...s.heads);
   return { sheets: sheets.filter((s) => s.exercises.length), ignored };
 }
